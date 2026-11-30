@@ -1,0 +1,72 @@
+// "Nothing typed leaves the browser."
+//
+// 1. The builder runs with every network API replaced by a trap: none fire.
+// 2. The wizard's source uses no network API except loading HAX's own scripts,
+//    and never puts what the person typed into a URL.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { LAB_IDS } from '../src/kit.js'
+import { buildSite } from '../src/build-site.js'
+import { buildConfig } from '../src/build-config.js'
+import { zipFiles } from '../src/zip.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+test('building a Workbench makes no network calls', () => {
+  const calls = []
+  const trap = (name) => function () { calls.push(name); throw new Error(`${name} called`) }
+  const saved = {}
+  for (const name of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource']) {
+    saved[name] = globalThis[name]
+    globalThis[name] = trap(name)
+  }
+  const savedBeacon = globalThis.navigator.sendBeacon
+  try {
+    Object.defineProperty(globalThis.navigator, 'sendBeacon', { value: trap('sendBeacon'), configurable: true, writable: true })
+    const secretTitle = 'Alex Student private title 7f3a'
+    for (const ai of ['openrouter', 'ollama', 'none']) {
+      const { files } = buildSite({ title: secretTitle, ai, memoryGb: 128, labs: LAB_IDS }, { siteId: 'p', now: 1 })
+      zipFiles(files, 'x')
+      buildConfig({ ai, memoryGb: 128, labs: LAB_IDS })
+    }
+    assert.deepEqual(calls, [])
+  } finally {
+    for (const [k, v] of Object.entries(saved)) globalThis[k] = v
+    Object.defineProperty(globalThis.navigator, 'sendBeacon', { value: savedBeacon, configurable: true, writable: true })
+  }
+})
+
+const sources = () => ['wizard/app.js', ...fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`)]
+
+test('no network APIs in the wizard or builder source', () => {
+  for (const f of sources()) {
+    const code = fs.readFileSync(path.join(root, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')
+    for (const api of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'navigator.share', 'postMessage', 'localStorage', 'sessionStorage', 'document.cookie']) {
+      assert.ok(!code.includes(api), `${f} uses ${api}`)
+    }
+  }
+})
+
+test('the wizard only loads scripts from HAX, and never with what was typed', () => {
+  const code = fs.readFileSync(path.join(root, 'wizard/app.js'), 'utf8')
+  assert.equal(code.split('import(').length - 1, 3, 'exactly three dynamic imports')
+  for (const expected of [
+    "import('https://cdn.hax.cloud/cdn/build/es6/node_modules/@haxtheweb/d-d-d/lib/DDDStyles.js')",
+    "import(new URL('open-in-hax.js', target).href)",
+    "import(new URL('hax-site-check.js', target).href)",
+  ]) assert.ok(code.includes(expected), expected)
+  // target comes from a fixed <select>, never from typed text
+  assert.match(code, /const target = \$\('#target'\)\.value/)
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+  const targets = [...html.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(targets, ['https://browser.hax.cloud/', 'http://127.0.0.1:8080/haxcms-browser/'])
+  assert.ok(!/state\.answers\.title[^\n]*(URL|href|src|location)/.test(code), 'title is never put in a URL')
+  assert.ok(!/<form[^>]*action=/.test(html), 'the form never submits anywhere')
+})
+
+test('the source follows HAX JavaScript conventions (no optional chaining)', () => {
+  for (const f of sources()) assert.ok(!/\?\.[a-zA-Z_[(]/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} uses ?.`)
+})
