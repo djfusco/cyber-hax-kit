@@ -1,0 +1,138 @@
+// The Kit's rules: which questions the wizard asks, which labs a setup can run,
+// and the presets. Pure functions only (no DOM, no network), so the wizard and
+// the Node tests share them.
+
+import { AI, LAB } from './data/facts.js'
+
+export const GOALS = [
+  { id: 'linux', label: 'Linux', hint: 'Find your way around files and commands.' },
+  { id: 'soc', label: 'SOC analysis', hint: 'Read logs, investigate an incident, work with an AI analyst.' },
+  { id: 'crypto', label: 'Crypto basics', hint: 'Encoding, hashing and simple ciphers.' },
+  { id: 'everything', label: 'Everything', hint: 'All four labs.' },
+]
+
+export const OSES = [
+  { id: 'macos', label: 'macOS' },
+  { id: 'windows', label: 'Windows' },
+  { id: 'linux', label: 'Linux' },
+  { id: 'chromeos', label: 'ChromeOS' },
+]
+
+export const AI_CHOICES = [
+  { id: 'ollama', label: AI.ollama.label },
+  { id: 'openrouter', label: AI.openrouter.label },
+  { id: 'none', label: 'No AI for now' },
+]
+
+export const MEMORY_OPTIONS = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192]
+
+// Lab order is the order they appear in a Workbench.
+export const LAB_IDS = ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai']
+
+export const LAB_INFO = {
+  'linux-files': { number: 1, title: 'Linux file investigation', runs: 'In your browser (a Linux terminal on a web page)', goals: ['linux'] },
+  'log-reading': { number: 2, title: 'Reading logs by eye', runs: 'In your Workbench', goals: ['soc'] },
+  'crypto-basics': { number: 3, title: 'Encoding, hashing and crypto basics', runs: 'In your Workbench, with CyberChef in another tab', goals: ['crypto'] },
+  'soc-ai': { number: 4, title: 'SOC investigation with an AI analyst', runs: 'On your laptop, in Docker', goals: ['soc'] },
+}
+
+export const PRESETS = [
+  { id: 'linux-beginner', label: 'Linux beginner', labs: ['linux-files', 'crypto-basics'], goal: 'linux' },
+  { id: 'soc-starter', label: 'SOC analyst starter', labs: ['linux-files', 'log-reading', 'soc-ai'], goal: 'soc' },
+  { id: 'everything', label: 'Everything', labs: [...LAB_IDS], goal: 'everything' },
+]
+
+export const DEFAULT_ANSWERS = {
+  goal: 'everything',
+  os: 'macos',
+  memoryGb: 16,
+  appleSilicon: true,
+  ai: 'openrouter',
+  labs: [],
+  title: '',
+}
+
+const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
+
+/** Turn whatever the form (or a test) gives us into a complete, valid answer set. */
+export function normalizeAnswers(input = {}) {
+  const a = input && typeof input === 'object' ? input : {}
+  const os = pick(a.os, OSES.map((o) => o.id), DEFAULT_ANSWERS.os)
+  let memoryGb = Number.parseInt(a.memoryGb, 10)
+  if (!Number.isFinite(memoryGb) || memoryGb < 1) memoryGb = DEFAULT_ANSWERS.memoryGb
+  memoryGb = Math.min(memoryGb, 4096)
+  const labs = Array.isArray(a.labs) ? LAB_IDS.filter((id) => a.labs.includes(id)) : []
+  const title = typeof a.title === 'string' ? a.title.replace(/\s+/g, ' ').trim().slice(0, 80) : ''
+  return {
+    goal: pick(a.goal, GOALS.map((g) => g.id), DEFAULT_ANSWERS.goal),
+    os,
+    memoryGb,
+    appleSilicon: os === 'macos' ? a.appleSilicon !== false : false,
+    ai: pick(a.ai, AI_CHOICES.map((c) => c.id), DEFAULT_ANSWERS.ai),
+    labs,
+    title,
+  }
+}
+
+/** Labs that fit a goal, used to pre-tick step 3. */
+export function labsForGoal(goal) {
+  if (goal === 'everything') return [...LAB_IDS]
+  return LAB_IDS.filter((id) => LAB_INFO[id].goals.includes(goal))
+}
+
+/** Advice about the AI choice for this machine (step 2). */
+export function aiAdvice(answers) {
+  const a = normalizeAnswers(answers)
+  const notes = []
+  if (a.ai === 'ollama' && a.memoryGb < AI.ollama.minMemoryGb) {
+    notes.push({
+      level: 'steer',
+      text: `The local model (${AI.ollama.model}) needs about ${AI.ollama.minMemoryGb} GB of memory and your machine has ${a.memoryGb} GB. Choose cloud AI with OpenRouter instead, or "No AI for now".`,
+    })
+  }
+  if (a.ai === 'ollama' && a.os !== 'macos') {
+    notes.push({ level: 'info', text: 'Ollama runs on Windows and Linux too, but the SOC lab has only been tested on macOS.' })
+  }
+  return notes
+}
+
+/** Can this setup run a lab? Returns { ok, reason }. */
+export function labAvailability(labId, answers) {
+  const a = normalizeAnswers(answers)
+  if (labId !== 'soc-ai') return { ok: true, reason: '' }
+  if (a.os !== 'macos') {
+    return { ok: false, reason: `Lab 4 runs Splunk, the MCP server and Open WebUI in Docker, and has only been tested on macOS so far. It is not offered for ${OSES.find((o) => o.id === a.os).label} yet.` }
+  }
+  if (a.ai === 'none') {
+    return { ok: false, reason: 'Lab 4 is an investigation with an AI analyst, so it needs an AI choice. Pick local or cloud AI in step 2.' }
+  }
+  if (a.memoryGb < 16) {
+    return { ok: false, reason: `Lab 4 needs at least 16 GB of memory: Splunk alone uses 4 GB inside Docker. Your machine has ${a.memoryGb} GB.` }
+  }
+  if (a.ai === 'ollama' && a.memoryGb < AI.ollama.minMemoryGb) {
+    return { ok: false, reason: `With local AI, lab 4 needs about ${AI.ollama.minMemoryGb} GB of memory for the ${AI.ollama.modelSizeGb} GB model plus Docker. Your machine has ${a.memoryGb} GB, so choose cloud AI in step 2.` }
+  }
+  return { ok: true, reason: '' }
+}
+
+/** Everything the builder needs: answers plus the labs that will actually be built. */
+export function plan(answers) {
+  const a = normalizeAnswers(answers)
+  const chosen = a.labs.length ? a.labs : labsForGoal(a.goal)
+  const labs = []
+  const skipped = []
+  for (const id of chosen) {
+    const av = labAvailability(id, a)
+    if (av.ok) labs.push(id)
+    else skipped.push({ id, reason: av.reason })
+  }
+  return {
+    answers: a,
+    labs,
+    skipped,
+    docker: labs.includes('soc-ai'),
+    ai: a.ai,
+    title: a.title || 'My Cyber Workbench',
+    lab: LAB,
+  }
+}
