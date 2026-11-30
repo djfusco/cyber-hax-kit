@@ -13,6 +13,7 @@
     "test": "node --test test/*.test.js",
     "build:zips": "node scripts/build-zips.mjs",
     "vendor": "node scripts/vendor.mjs",
+    "check:checker": "node scripts/check-checker.mjs",
     "diagrams": "node scripts/render-diagrams.mjs",
     "precheck": "npm test && node scripts/build-zips.mjs --check"
   },
