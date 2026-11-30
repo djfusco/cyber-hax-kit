@@ -28,6 +28,7 @@ export function troubleshootingPage(plan) {
         ['`exec format error`, or Splunk is very slow to start', 'Rosetta is off.', 'Docker Desktop, Settings, General: turn on Rosetta for x86_64/amd64 emulation, then Apply & restart.'],
         ['Splunk keeps restarting or is killed', 'Docker has too little memory.', `Docker Desktop, Settings, Resources: at least ${LAB.dockerMemoryGb + 1} GB of memory.`],
         ['`port ... in use`', 'Another program or container uses a lab port.', 'Quit it, or stop the other container with `docker stop <name>`, then `make start`.'],
+        ['`make smoke` fails only `mcp-server` after several runs in a row', 'The MCP server\'s repeat guard: the same search a third time within two minutes is refused (`repeated_query`).', 'Wait two minutes, then run `make smoke` once.'],
         ['You changed passwords in `.env` and now cannot sign in to Open WebUI', 'Open WebUI saves the admin account on its first start.', 'Put the old values back, or ask your instructor how to reset Open WebUI\'s data.'],
       ], 'Docker problems'),
     )

@@ -136,12 +136,12 @@ export function setupConfigure(plan) {
       body: h(
         p('Open the file in TextEdit:'),
         code('open -e .env'),
-        p('Find the **AI provider** section and change these three lines so they read as follows, with your own key after the `=` (no spaces, no quotes):'),
+        p('Find the **AI provider** section. Lines that start with `#` are notes: leave them alone. Change the three lines that do **not** start with `#` so they read as follows, with your own key after the `=` (no spaces, no quotes):'),
         code(`AI_PROVIDER=openrouter\nOPENROUTER_API_KEY=<paste your key here>\nDEFAULT_MODEL=${AI.openrouter.model}`),
         p('Save (Command+S) and close TextEdit. Then check the two lines that are not secret:'),
         code("grep -E '^(AI_PROVIDER|DEFAULT_MODEL)=' .env"),
         expect(`AI_PROVIDER=openrouter\nDEFAULT_MODEL=${AI.openrouter.model}`),
-        ifNot(['Nothing printed: the lines were not saved. Open the file again and check there is no space before `AI_PROVIDER`.', 'TextEdit added a .rtf or .txt extension: choose Format, then Make Plain Text, and save as `.env` again.']),
+        ifNot(['Nothing printed: the lines were not saved. Open the file again and check there is no space before `AI_PROVIDER`.', 'Extra words after `openrouter` (for example `AI_PROVIDER=openrouter  cloud model...`): you edited a note line. Put the `#` back at its start and change the line that reads `AI_PROVIDER=ollama` instead.', 'TextEdit added a .rtf or .txt extension: choose Format, then Make Plain Text, and save as `.env` again.']),
         note('info', 'A different cloud model', 'Any OpenRouter model that supports tools can work. Use its exact id in DEFAULT_MODEL, never openrouter/auto.'),
       ),
     })
@@ -236,7 +236,7 @@ export function setupStart(plan) {
           '6/6 checks passed',
         ].join('\n')),
         p('**6/6 checks passed** means your lab is ready. Note the `\'| delete\' rejected` part: the MCP server refused a destructive search, which is exactly what it should do.'),
-        ifNot(['Any FAIL: run `make status`, then look up the check\'s name on the Troubleshooting page.']),
+        ifNot(['Any FAIL: run `make status`, then look up the check\'s name on the Troubleshooting page.', '`FAIL  mcp-server` right after running `make smoke` several times in a row: the MCP server refuses the same search a third time within two minutes (`repeated_query` in the audit log). That is a guardrail working. Wait two minutes and run `make smoke` once.']),
       ),
     },
     {
