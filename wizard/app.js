@@ -1,0 +1,300 @@
+// Cyber Kit Generator: the wizard (DOM only).
+//
+// The site itself is built by the same pure functions the Node tests use
+// (src/build-site.js, src/build-config.js). Nothing the visitor chooses or
+// types is sent anywhere: the only network requests this page makes are
+// loading HAX's own scripts (open-in-hax.js, hax-site-check.js, DDD styles),
+// and the finished zip goes to the HAX tab only after the person allows it
+// there.
+
+import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
+import { AI_CHOICES, DEFAULT_ANSWERS, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { buildSite, siteName } from '../src/build-site.js'
+import { buildConfig } from '../src/build-config.js'
+import { zipFiles } from '../src/zip.js'
+
+const $ = (sel) => document.querySelector(sel)
+const state = { step: 1, answers: { ...DEFAULT_ANSWERS, labs: labsForGoal(DEFAULT_ANSWERS.goal) }, preset: '', labsTouched: false }
+const TOTAL = 4
+
+// ---------------------------------------------------------------- DDD
+// Adopt DDD's :root variables from HAX's CDN when it is reachable. The CSS has
+// the same values as fallbacks, so the page is complete without it.
+import('https://cdn.hax.cloud/cdn/build/es6/node_modules/@haxtheweb/d-d-d/lib/DDDStyles.js')
+  .then((m) => {
+    if (m.DDDVariables && m.DDDVariables.styleSheet) document.adoptedStyleSheets = [...document.adoptedStyleSheets, m.DDDVariables.styleSheet]
+  })
+  .catch(() => {})
+
+// ---------------------------------------------------------------- render helpers
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue
+    if (k === 'text') node.textContent = v
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
+    else node.setAttribute(k, v === true ? '' : v)
+  }
+  for (const c of children.flat()) if (c != null && c !== false) node.append(c)
+  return node
+}
+
+function radioCard(name, value, title, hint, checked) {
+  const id = `${name}-${value}`
+  return el('label', { class: 'card', for: id },
+    el('input', { type: 'radio', id, name, value, checked }),
+    el('div', {}, el('strong', { text: title }), hint ? el('span', { text: hint }) : null))
+}
+
+// ---------------------------------------------------------------- steps
+function renderPresets() {
+  const row = $('#presets')
+  row.replaceChildren(...PRESETS.map((p) => el('button', {
+    type: 'button', class: 'secondary', 'aria-pressed': String(state.preset === p.id),
+    onclick: () => applyPreset(p),
+  }, `${p.label}: labs ${p.labs.map((id) => LAB_INFO[id].number).join(' + ')}`)))
+}
+
+function applyPreset(p) {
+  state.preset = p.id
+  state.labsTouched = true
+  state.answers = { ...state.answers, goal: p.goal, labs: [...p.labs] }
+  renderAll()
+  setResult(`Preset "${p.label}" chosen: labs ${p.labs.map((id) => LAB_INFO[id].number).join(', ')}. Check your setup in step 2.`, '')
+}
+
+function renderGoals() {
+  $('#goals').replaceChildren(...GOALS.map((g) => radioCard('goal', g.id, g.label, g.hint, state.answers.goal === g.id)))
+}
+
+function renderSetup() {
+  const a = state.answers
+  $('#oses').replaceChildren(...OSES.map((o) => el('label', { class: 'opt' }, el('input', { type: 'radio', name: 'os', value: o.id, checked: a.os === o.id }), ` ${o.label}`)))
+  $('#memory').replaceChildren(...MEMORY_OPTIONS.map((m) => el('option', { value: String(m), selected: a.memoryGb === m }, `${m} GB`)))
+  $('#chip-field').hidden = a.os !== 'macos'
+  for (const r of document.querySelectorAll('input[name="appleSilicon"]')) r.checked = (r.value === 'yes') === a.appleSilicon
+  const est = costEstimate()
+  const hints = {
+    ollama: `Private: runs on your computer, nothing leaves it. Free. Needs about ${AI.ollama.minMemoryGb} GB of memory for ${AI.ollama.model}.`,
+    openrouter: `Uses your own OpenRouter key. Your questions and the logs the AI reads go to the provider. About $${est.usd.toFixed(2)} for ${COST_MODEL.weeks} weeks of the SOC lab.`,
+    none: 'Every lab except the AI analyst works without it. You can add AI later.',
+  }
+  $('#ais').replaceChildren(...AI_CHOICES.map((c) => radioCard('ai', c.id, c.label, hints[c.id], a.ai === c.id)))
+  renderAdvice()
+}
+
+function renderAdvice() {
+  const a = state.answers
+  const box = $('#ai-advice')
+  const notes = aiAdvice(a).map((n) => el('div', { class: 'note' }, n.text))
+  if (a.ai === 'openrouter') {
+    const est = costEstimate()
+    notes.push(el('div', { class: 'note info' },
+      el('strong', { text: 'Cost before you choose: ' }),
+      `${AI.openrouter.modelName} on OpenRouter costs $${AI.openrouter.inputPerMillionUsd.toFixed(2)} per million input tokens and $${AI.openrouter.outputPerMillionUsd.toFixed(2)} per million output tokens (checked ${AI.openrouter.pricesChecked}). For ${COST_MODEL.weeks} weeks of the SOC lab at ${COST_MODEL.questionsPerWeek} investigation questions a week, that is about $${est.usd.toFixed(2)}. Set a credit limit on your key so it can never cost more than you choose.`))
+    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy: ' }), 'what you ask the AI, and the log lines it reads while investigating, are sent to OpenRouter and the model provider. The lab data is made up, so that is fine here.'))
+  } else if (a.ai === 'ollama') {
+    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy: ' }), 'the model runs on your computer. Your questions and the logs never leave it.'))
+  } else {
+    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy: ' }), 'no AI, so nothing is sent to any AI service.'))
+  }
+  box.replaceChildren(...notes)
+}
+
+function renderLabs() {
+  const a = state.answers
+  $('#labs').replaceChildren(...LAB_IDS.map((id) => {
+    const info = LAB_INFO[id]
+    const av = labAvailability(id, a)
+    const cid = `lab-${id}`
+    const whyId = `${cid}-why`
+    return el('div', { class: `lab${av.ok ? '' : ' unavailable'}` },
+      el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: av.ok && a.labs.includes(id), disabled: !av.ok, 'aria-describedby': av.ok ? `${cid}-runs` : `${cid}-runs ${whyId}` }),
+      el('label', { for: cid }, el('strong', { text: `Lab ${info.number}: ${info.title}` })),
+      el('p', { class: 'runs', id: `${cid}-runs`, text: `Runs: ${info.runs}.` }),
+      av.ok ? null : el('p', { class: 'why', id: whyId, text: `Not available: ${av.reason}` }))
+  }))
+}
+
+function renderSummary() {
+  const p = makePlan(state.answers)
+  const rows = [
+    ['Goal', GOALS.find((g) => g.id === p.answers.goal).label],
+    ['Computer', `${OSES.find((o) => o.id === p.answers.os).label}, ${p.answers.memoryGb} GB${p.answers.os === 'macos' ? (p.answers.appleSilicon ? ', Apple Silicon' : ', Intel') : ''}`],
+    ['AI', AI_CHOICES.find((c) => c.id === p.ai).label],
+    ['Labs', p.labs.length ? p.labs.map((id) => `Lab ${LAB_INFO[id].number}: ${LAB_INFO[id].title}`).join('; ') : 'None (your Workbench will still have the guides and notebook)'],
+  ]
+  const table = el('table', { class: 'summary-table' }, el('caption', { class: 'help', text: 'Your Workbench will be built for these choices.' }),
+    el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', text: k }), el('td', { text: v })))))
+  const skipped = p.skipped.map((s) => el('div', { class: 'note' }, `Lab ${LAB_INFO[s.id].number} left out: ${s.reason}`))
+  $('#summary').replaceChildren(table, ...skipped)
+  $('#download-config').hidden = !p.docker
+}
+
+function renderStepper() {
+  for (const b of document.querySelectorAll('#stepper button')) {
+    const n = Number(b.dataset.goto)
+    if (n === state.step) b.setAttribute('aria-current', 'step')
+    else b.removeAttribute('aria-current')
+  }
+  for (const s of document.querySelectorAll('.step')) s.hidden = Number(s.dataset.step) !== state.step
+  $('#back').hidden = state.step === 1
+  $('#next').hidden = state.step === TOTAL
+}
+
+function renderAll() {
+  renderPresets()
+  renderGoals()
+  renderSetup()
+  renderLabs()
+  if (state.step === TOTAL) prepareSite()
+  renderStepper()
+}
+
+function go(step) {
+  state.step = Math.max(1, Math.min(TOTAL, step))
+  if (state.step === TOTAL) {
+    renderSummary()
+    prepareSite()
+  }
+  renderStepper()
+  const h = document.querySelector(`.step[data-step="${state.step}"] h2`)
+  if (h) h.focus()
+}
+
+// ---------------------------------------------------------------- reading the form
+$('#wizard').addEventListener('change', (e) => {
+  const t = e.target
+  const a = state.answers
+  if (t.name === 'goal') {
+    a.goal = t.value
+    if (!state.labsTouched) a.labs = labsForGoal(a.goal)
+    state.preset = ''
+  } else if (t.name === 'os') a.os = t.value
+  else if (t.name === 'memoryGb') a.memoryGb = Number(t.value)
+  else if (t.name === 'appleSilicon') a.appleSilicon = t.value === 'yes'
+  else if (t.name === 'ai') a.ai = t.value
+  else if (t.name === 'labs') {
+    state.labsTouched = true
+    state.preset = ''
+    a.labs = [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value)
+  } else if (t.id === 'target') {
+    loadHax()
+    return
+  } else return
+  state.answers = normalizeAnswers(a)
+  if (t.name !== 'labs') renderLabs()
+  if (t.name === 'os' || t.name === 'memoryGb' || t.name === 'ai' || t.name === 'appleSilicon') {
+    $('#chip-field').hidden = state.answers.os !== 'macos'
+    renderAdvice()
+  }
+  renderPresets()
+})
+$('#title').addEventListener('input', (e) => { state.answers.title = e.target.value })
+$('#next').addEventListener('click', () => go(state.step + 1))
+$('#back').addEventListener('click', () => go(state.step - 1))
+for (const b of document.querySelectorAll('#stepper button')) b.addEventListener('click', () => go(Number(b.dataset.goto)))
+
+// ---------------------------------------------------------------- build, check, hand off
+let built = null // { name, zip: Blob, title, ok }
+let hax = { target: '', openInHax: null, check: null }
+
+function setResult(text, kind) {
+  const r = $('#result')
+  r.className = `result${kind ? ` ${kind}` : ''}`
+  r.textContent = text
+}
+
+async function loadHax() {
+  const target = $('#target').value
+  hax = { target, openInHax: null, check: null }
+  const [open, check] = await Promise.allSettled([
+    import(new URL('open-in-hax.js', target).href),
+    import(new URL('hax-site-check.js', target).href),
+  ])
+  if (hax.target !== target) return
+  hax.openInHax = open.status === 'fulfilled' ? open.value.openInHax : null
+  hax.check = check.status === 'fulfilled' && globalThis.HAXSiteCheck ? globalThis.HAXSiteCheck : null
+  if (state.step === TOTAL) prepareSite()
+}
+
+function prepareSite() {
+  const answers = normalizeAnswers(state.answers)
+  const { files, siteJson, plan } = buildSite(answers, { siteId: crypto.randomUUID(), now: Math.floor(Date.now() / 1000) })
+  const folder = siteName(siteJson.title)
+  const bytes = zipFiles(files, folder)
+  const paths = Object.keys(files).map((p) => `${folder}/${p}`)
+  const box = $('#check')
+  let ok = true
+  if (hax.check) {
+    const r = hax.check.checkHaxSite({ siteJson: files['site.json'], files: paths, zipBytes: bytes.byteLength })
+    ok = r.ok
+    const errors = r.problems.filter((p) => p.severity === 'error')
+    const warnings = r.problems.filter((p) => p.severity !== 'error')
+    box.replaceChildren(
+      el('p', { class: ok ? 'ok' : 'bad', text: ok
+        ? `Checked with HAX's own site checker (version ${r.version}): ${siteJson.items.length} pages, ready to open.`
+        : `HAX's site checker found ${errors.length} problem(s), so Open in HAX is turned off. Use the download, and tell your instructor:` }),
+      ...[...errors, ...warnings].map((p) => el('p', { class: p.severity === 'error' ? 'bad' : 'note', text: `${p.message} (${p.path || 'site.json'})` })))
+  } else {
+    box.replaceChildren(el('p', { class: 'note', text: `Your Workbench has ${siteJson.items.length} pages. HAX's site checker could not be loaded from ${hax.target || 'HAX'} (are you offline?), so Open in HAX will check it on arrival instead.` }))
+  }
+  built = { name: `${folder}.zip`, zip: new Blob([bytes], { type: 'application/zip' }), title: siteJson.title, ok, plan, answers }
+  $('#open-hax').disabled = !ok
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const link = el('a', { href: url, download: name })
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+
+const RESULTS = {
+  declined: 'You chose not to open it in HAX. Nothing was sent. You can try again, or use the download.',
+  'too-large': 'HAX said the Workbench is too large to open. Use the download instead.',
+  'not-a-zip': 'HAX could not read the Workbench file. Use the download, and tell your instructor.',
+  'invalid-site': 'HAX refused the Workbench as an invalid site. Use the download, and tell your instructor.',
+  timeout: 'HAX did not answer in time. Check the HAX tab finished loading, then try again.',
+  'import-failed': 'HAX could not import the Workbench. Try again, or use the download.',
+  'popup-blocked': 'Your browser blocked the new HAX tab. Allow pop-ups for this page and try again, or use the download.',
+  closed: 'The HAX tab was closed before it finished. Try again when you are ready.',
+}
+
+$('#open-hax').addEventListener('click', async () => {
+  if (!built || !built.ok) return
+  if (!hax.openInHax) {
+    setResult(`Could not load HAX from ${hax.target}. Check your connection, or use the download.`, 'bad')
+    return
+  }
+  setResult('Opening HAX in a new tab. Allow the import there to open your Workbench.', '')
+  const site = built
+  const res = await hax.openInHax({ getSite: async () => site.zip, title: site.title, generator: 'Cyber Kit Generator', target: hax.target })
+  if (res && res.ok) {
+    setResult(`Your Workbench "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
+  } else {
+    const code = (res && res.error) || 'import-failed'
+    setResult(RESULTS[code] || `HAX reported: ${code}. Use the download instead.`, 'bad')
+  }
+})
+
+$('#download-site').addEventListener('click', () => {
+  if (!built) prepareSite()
+  download(built.zip, built.name)
+  setResult(`Downloaded ${built.name}. In HAX, use "Import site" (or open it in browser.hax.cloud) to edit it.`, 'ok')
+})
+
+$('#download-config').addEventListener('click', () => {
+  const cfg = buildConfig(normalizeAnswers(state.answers))
+  if (!cfg) return
+  download(new Blob([zipFiles(cfg.files)], { type: 'application/zip' }), 'cyberlab-config.zip')
+  setResult('Downloaded cyberlab-config.zip. It holds no secrets: follow "Set up your lab" in your Workbench to use it.', 'ok')
+})
+
+// ---------------------------------------------------------------- start
+// ?hax=local selects the local HAX (haxcms-browser) for testing.
+if (new URLSearchParams(location.search).get('hax') === 'local') $('#target').value = 'http://127.0.0.1:8080/haxcms-browser/'
+renderAll()
+loadHax()

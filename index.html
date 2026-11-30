@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cyber Kit Generator</title>
+  <meta name="description" content="Pick what you want to practise and how your machine is set up. The Cyber Kit builds your Workbench, a HAX site, in your browser and opens it in HAX.">
+  <link rel="stylesheet" href="wizard/wizard.css">
+  <script type="module" src="wizard/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the wizard</a>
+  <header class="masthead">
+    <p class="kicker">HAX Cyber Kit</p>
+    <h1>Cyber Kit Generator</h1>
+    <p class="lede">Answer four questions. The Kit builds your <strong>Workbench</strong>, a HAX site where you learn, set up your tools, do the labs and keep your notes, and opens it in HAX.</p>
+    <p class="privacy"><span aria-hidden="true">🔒</span> Everything happens in this browser tab. Nothing you choose or type here is sent anywhere until you choose to open your Workbench in HAX.</p>
+  </header>
+
+  <main id="main">
+    <section class="presets" aria-labelledby="presets-title">
+      <h2 id="presets-title">Start from an example</h2>
+      <div class="preset-row" id="presets"></div>
+    </section>
+
+    <nav aria-label="Wizard steps">
+      <ol class="stepper" id="stepper">
+        <li><button type="button" data-goto="1">1. Goal</button></li>
+        <li><button type="button" data-goto="2">2. Your setup</button></li>
+        <li><button type="button" data-goto="3">3. Pick your labs</button></li>
+        <li><button type="button" data-goto="4">4. Take it home</button></li>
+      </ol>
+    </nav>
+
+    <form id="wizard" novalidate>
+      <section class="step" data-step="1" aria-labelledby="s1">
+        <h2 id="s1" tabindex="-1">What do you want to practise?</h2>
+        <fieldset>
+          <legend>Choose one goal</legend>
+          <div class="cards" id="goals"></div>
+        </fieldset>
+        <div class="field">
+          <label for="title">Name your Workbench <span class="optional">(optional)</span></label>
+          <input id="title" name="title" type="text" maxlength="80" autocomplete="off" placeholder="My Cyber Workbench">
+          <p class="help" id="title-help">This stays in your browser and becomes the title of your site.</p>
+        </div>
+      </section>
+
+      <section class="step" data-step="2" aria-labelledby="s2" hidden>
+        <h2 id="s2" tabindex="-1">Your setup</h2>
+        <fieldset>
+          <legend>Your computer</legend>
+          <div class="inline-options" id="oses"></div>
+          <div class="field">
+            <label for="memory">Memory (RAM)</label>
+            <select id="memory" name="memoryGb" aria-describedby="memory-help"></select>
+            <p class="help" id="memory-help">On a Mac: Apple menu, About This Mac, Memory.</p>
+          </div>
+          <div class="field" id="chip-field">
+            <span class="label" id="chip-label">Processor</span>
+            <div class="inline-options" role="radiogroup" aria-labelledby="chip-label">
+              <label class="opt"><input type="radio" name="appleSilicon" value="yes" checked> Apple Silicon (M1 or newer)</label>
+              <label class="opt"><input type="radio" name="appleSilicon" value="no"> Intel</label>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>AI for your labs</legend>
+          <div class="cards" id="ais"></div>
+        </fieldset>
+        <div id="ai-advice" class="advice" aria-live="polite"></div>
+      </section>
+
+      <section class="step" data-step="3" aria-labelledby="s3" hidden>
+        <h2 id="s3" tabindex="-1">Pick your labs</h2>
+        <fieldset>
+          <legend>Labs (choose one or more)</legend>
+          <div class="labs" id="labs"></div>
+        </fieldset>
+      </section>
+
+      <section class="step" data-step="4" aria-labelledby="s4" hidden>
+        <h2 id="s4" tabindex="-1">Take it home</h2>
+        <div id="summary"></div>
+        <div id="check" class="check" aria-live="polite"></div>
+        <div class="actions">
+          <button type="button" id="open-hax" class="primary">Open in HAX</button>
+          <button type="button" id="download-site" class="secondary">Download Workbench (.zip)</button>
+          <button type="button" id="download-config" class="secondary" hidden>Download lab config (.zip)</button>
+        </div>
+        <p id="result" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: which HAX to open</summary>
+          <div class="field">
+            <label for="target">HAX address</label>
+            <select id="target">
+              <option value="https://browser.hax.cloud/">browser.hax.cloud (recommended)</option>
+              <option value="http://127.0.0.1:8080/haxcms-browser/">HAX on this computer (haxcms-browser, npm start)</option>
+            </select>
+            <p class="help">Open in HAX uses the HAX you pick here. The download works without any HAX.</p>
+          </div>
+        </details>
+      </section>
+
+      <div class="nav-buttons">
+        <button type="button" id="back" class="secondary">Back</button>
+        <button type="button" id="next" class="primary">Next</button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="foot">
+    <p>Made with <a href="https://haxtheweb.org/">HAX</a>. The Kit is Apache-2.0; it links to the tools your labs use rather than copying them.</p>
+  </footer>
+</body>
+</html>
