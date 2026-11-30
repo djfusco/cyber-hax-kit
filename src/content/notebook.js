@@ -52,11 +52,11 @@ export function licensesPage(plan) {
     ['This Workbench', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
-  if (plan.labs.includes('linux-files')) rows.push([TERMINAL.name, `${TERMINAL.repoWeb}. Its licence has not been published yet: ask your instructor before reusing it.`, 'Linked'])
+  if (plan.labs.includes('linux-files')) rows.push([TERMINAL.name, `Apache-2.0 (${TERMINAL.repoWeb}). The Linux image inside it bundles GPL-2.0 software (the kernel and BusyBox).`, 'Linked'])
   if (plan.labs.includes('crypto-basics')) rows.push([TOOLS.cyberchef.name, 'Apache-2.0, by GCHQ.', 'Linked'])
   if (plan.docker) {
     rows.push(
-      [LAB.name, `${LAB.repoWeb}. Its licence has not been published yet: ask your instructor before reusing it.`, 'You download it'],
+      [LAB.name, `Apache-2.0 (${LAB.repoWeb}).`, 'You download it'],
       ['Splunk Enterprise', 'Proprietary. You accept the Splunk General Terms during setup. New installs run a 60-day trial (500 MB a day); after that, Splunk Free turns off sign-in and roles.', 'Docker downloads it from Splunk'],
       ['Open WebUI', 'The Open WebUI License: BSD-3-Clause terms plus a clause that keeps its branding.', 'Docker downloads it'],
       ['Docker Desktop', 'Proprietary. Free for personal use, education and small businesses under Docker\'s terms.', 'You install it'],

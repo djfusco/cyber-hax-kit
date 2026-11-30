@@ -42,13 +42,13 @@ alone:
   Only you can accept them.
 - **The OpenRouter key.** You paste your own key into `.env`.
 
-Until `openrouter-provider` is merged and pushed (the repo is private), clone
-from your local checkout instead of GitHub. That clone line is the only change
-from the page:
+The lab is public and the OpenRouter support is on `main`, so the page's clone
+command works as written. (The earlier test cloned the branch from the local
+checkout.)
 
 ```bash
 cd ~
-git clone --branch openrouter-provider ~/code/local-ai-cyberlab local-ai-cyberlab
+git clone https://github.com/djfusco/local-ai-cyberlab.git
 cd local-ai-cyberlab
 make env          # type y after reading the terms
 # Ollama run: no edits.  OpenRouter run: set AI_PROVIDER, OPENROUTER_API_KEY, DEFAULT_MODEL

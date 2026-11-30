@@ -31,13 +31,11 @@ How the Workbench's "Licences and credits" page describes each tool:
 | qwen3-coder-next | Apache-2.0 model weights. |
 | OpenRouter and its models | Paid online services under their own terms. Your key, your account. |
 | CyberChef | Apache-2.0, by GCHQ. |
-| ai-polylab, local-ai-cyberlab | No licence published yet ("ask your instructor before reusing it"). |
+| ai-polylab, local-ai-cyberlab | Apache-2.0 (added 30 November 2026). |
 
 ## Open items for the owner
 
-1. **Repository licences.** `local-ai-cyberlab` and `ai-polylab` have no LICENSE
-   file. Adding one (MIT or Apache-2.0) would let the Workbench drop "ask your
-   instructor".
+1. **Repository licences.** Done: both lab repositories are Apache-2.0.
 2. **GPL sources in ai-polylab.** Its VM image bundles a Linux kernel and BusyBox
    (GPL-2.0) and SeaBIOS (LGPL). Redistributing those binaries needs a source
    offer; the Kit only links to the hosted lab.

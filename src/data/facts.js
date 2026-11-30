@@ -9,9 +9,9 @@
 export const LAB = {
   name: 'Local AI Cyberlab',
   repoHttps: 'https://github.com/djfusco/local-ai-cyberlab.git',
-  // OpenRouter support and `make env` are on this branch until it is merged;
-  // set to '' once they are on main.
-  branch: 'openrouter-provider',
+  // A branch to clone instead of main ('' = main). OpenRouter support and
+  // `make env` were merged to main on 30 November 2026.
+  branch: '',
   repoWeb: 'https://github.com/djfusco/local-ai-cyberlab',
   folder: 'local-ai-cyberlab',
   composeProject: 'cyberlab',
@@ -82,7 +82,7 @@ export const SOURCETYPES = [
 ]
 
 // AI choices. Model ids are pinned (never openrouter/auto).
-// Source: local-ai-cyberlab .env.example (openrouter-provider branch); OpenRouter
+// Source: local-ai-cyberlab .env.example; OpenRouter
 // /api/v1/models checked 2026-11-30 (price per token: 0.0000001 in, 0.0000005 out).
 export const AI = {
   ollama: {
