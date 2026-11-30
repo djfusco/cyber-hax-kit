@@ -1,0 +1,22 @@
+{
+  "name": "cyber-hax-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cyber Kit Generator: a wizard that builds a student's HAXcms Workbench for cyber labs, in the browser.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test test/*.test.js",
+    "build:zips": "node scripts/build-zips.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "precheck": "npm test && node scripts/build-zips.mjs --check"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0",
+    "fflate": "0.8.3"
+  }
+}

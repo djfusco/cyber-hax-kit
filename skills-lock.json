@@ -1,0 +1,411 @@
+{
+  "version": 2,
+  "skills": {
+    "audio-program-hax": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/audio-program-hax/SKILL.md",
+      "computedHash": "d343c1735a81ee06ac6d2a71b3587c9054872c77f860e9a0ac3731ce208dec33"
+    },
+    "audio-program-transcribe": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/audio-program-transcribe/SKILL.md",
+      "computedHash": "75aa5c81b1189c0e42ad58ced7bc1f7908a95d6deb43105fa8e7d4f8c2ed4934"
+    },
+    "grad-blooms": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/grad-blooms/SKILL.md",
+      "computedHash": "0d5d73b63084b503d68e983e5ce4c7253a0ef431d4b2d985bbd246c5f5415132"
+    },
+    "hax": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "plugins/hax-onboarding/skills/hax/SKILL.md",
+      "computedHash": "32826758c006b24114b72cec1ac3bb7968f2a859342c12c8d7e5330cc255139b"
+    },
+    "hax-a11y-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-a11y-audit/SKILL.md",
+      "computedHash": "a117d82adc59f1d8fc5d01e1ecfe6a888eae63108a8b307077407f25fe543a68"
+    },
+    "hax-backend-dev": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-backend-dev/SKILL.md",
+      "computedHash": "bc349f1bc69690606b9b05b209c2d3e5d17c011154afa65b1980b3dc71d2b994"
+    },
+    "hax-content-authoring": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-content-authoring/SKILL.md",
+      "computedHash": "ca87f6e8b3b17f5f5bfd8fa62c4cd3c40ee73df6961d54cbb31c432d4ea588e9"
+    },
+    "hax-content-chunking-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-content-chunking-audit/SKILL.md",
+      "computedHash": "6b2a89a2442cbbef85b59e89430f5099df62a377968bab58460e8495f7abc8b7"
+    },
+    "hax-design-system": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-design-system/SKILL.md",
+      "computedHash": "d444208462db08b65e09bd516c311052d9f4640df54ab170aa53cdbf7a2956a9"
+    },
+    "hax-design-system-ingest": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-design-system-ingest/SKILL.md",
+      "computedHash": "89eab47185e4342e67f76c5c6f888280225b26d2b94d827eccdb8ce021f17937"
+    },
+    "hax-design-system-sync": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-design-system-sync/SKILL.md",
+      "computedHash": "ea2bc15bd88be6c4778be204d3ba4c74a7a711671256d75bea485b39c14cd6b6"
+    },
+    "hax-element-demo": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-element-demo/SKILL.md",
+      "computedHash": "4a2e2f7ed3ca5787c79af0693dbce56648fa4be3a60ce0f544df747bf8d1959d"
+    },
+    "hax-feedback-design": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-feedback-design/SKILL.md",
+      "computedHash": "54d70171294d351adb92d4a0e19c9330ed2b7ae4716724a4e1bfbaf817e09a92"
+    },
+    "hax-i18n-translate": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-i18n-translate/SKILL.md",
+      "computedHash": "7c3b8f0767668e007014b1b5a2eea972774e23d6666a8211f7a6bbe53ed1b2eb"
+    },
+    "hax-importer-dev": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-importer-dev/SKILL.md",
+      "computedHash": "12cce5344338491ce2e65587d91491e809f8544fda96fba8eb5aab5e535fb941"
+    },
+    "hax-instructional-element": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-instructional-element/SKILL.md",
+      "computedHash": "436054953506004f2204c9591fb76f1b5d387270d832371006e811274533877f"
+    },
+    "hax-instructional-events-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-instructional-events-audit/SKILL.md",
+      "computedHash": "bbcf534e858901cc78ba07874498cdb5ca4ffb8263cc7846d71f786e60b4fc32"
+    },
+    "hax-issue-analysis": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-issue-analysis/SKILL.md",
+      "computedHash": "aac90998ba65c67165a3b0fc5cd8a7610592e6c235e43f557571f22f528ba68c"
+    },
+    "hax-issue-research": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-issue-research/SKILL.md",
+      "computedHash": "c4298c93db150dda1df123379433bcb25f9828f28f9f09f8a57a56fc1f34081b"
+    },
+    "hax-managed-files": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-managed-files/SKILL.md",
+      "computedHash": "f5b6a314b0c0112ba480b4c45d4b92b08628e0aae15a49d3458a4be286040400"
+    },
+    "hax-mental-model": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-mental-model/SKILL.md",
+      "computedHash": "4040e4becd4acea450daf062b9c59428b25c9c3164668905fa6e14ad8f29f966"
+    },
+    "hax-multimedia-principles-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-multimedia-principles-audit/SKILL.md",
+      "computedHash": "c39cfd02ce91ac4c5b077fede1478ca5075505be7bd3a94696a33f3c56d1d0a9"
+    },
+    "hax-openstax2hax": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-openstax2hax/SKILL.md",
+      "computedHash": "147a909357c8b06b8f9f838b32a7e879b3c75289541cf89751aab7dccb119bfd"
+    },
+    "hax-parity-agent-leg": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-parity-agent-leg/SKILL.md",
+      "computedHash": "5c912392ad687826f17aa132efd304e7f9011cdaf76a9337a2b86f0dc49a7b3e"
+    },
+    "hax-pattern-library-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-pattern-library-audit/SKILL.md",
+      "computedHash": "79183fa8659764e21a71de1adf6641a6b34c0b4ff9cee999a677a2ac9a467b32"
+    },
+    "hax-practice-and-retrieval": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-practice-and-retrieval/SKILL.md",
+      "computedHash": "523bd18c3654809c8bae69888e649c8c64a7345bfec882b07ec1b0f8a3f06315"
+    },
+    "hax-proficiency-scaffolding": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-proficiency-scaffolding/SKILL.md",
+      "computedHash": "8bc99a29e4155eed1315dbd17f4a57e2d4a932134a58d867d960ab3e3d3ffeb9"
+    },
+    "hax-reflection-prompts": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-reflection-prompts/SKILL.md",
+      "computedHash": "71d29b4e8156731a46d8b150dc74c5157170ef44d7a821bef8ac0a7fb4a7d48f"
+    },
+    "hax-release-prep": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-release-prep/SKILL.md",
+      "computedHash": "b8878dad4d6cb827126ee1812c205623d68c80c55fa727754783fe2eaddfadc2"
+    },
+    "hax-rule-management": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-rule-management/SKILL.md",
+      "computedHash": "d96f9def63d371e98b22b00986d04148a0cac85d6cdb290edaf0e537393bcc06"
+    },
+    "hax-site-generator": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-site-generator/SKILL.md",
+      "computedHash": "479a179872cdfb80ed8e9aa16cc6e421c817b3b433dc892b2fe6ad29963e694d"
+    },
+    "hax-site-ops": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "plugins/hax-site-ops/skills/hax-site-ops/SKILL.md",
+      "computedHash": "0115205a0fa03b991b5198152a56322ee4451e227df91c66363f0cc047091d3c"
+    },
+    "hax-site-structure": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-site-structure/SKILL.md",
+      "computedHash": "3b055c8a46b1857685cd7ff119b8157a8f155260236d31774abb40d5c8245be5"
+    },
+    "hax-testing": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-testing/SKILL.md",
+      "computedHash": "b62a9745d68d55a1b0cb4d9875042229b2d9b3f29170bb07a8f74c9404dd97ba"
+    },
+    "hax-theme-builder": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-theme-builder/SKILL.md",
+      "computedHash": "aa4e42906e64f717badaa68eb46fe3e6aa4eff624b8959e9bdd256659638f4bf"
+    },
+    "hax-tutorial-site": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-tutorial-site/SKILL.md",
+      "computedHash": "054f3ea4459fabc4d2d644cc54b4e23dad713ecf1cb2ecd929bbf5982da7b3e5"
+    },
+    "hax-ubd-backward-design": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-backward-design/SKILL.md",
+      "computedHash": "f851c09ac450be1a16d32a84c60f0ff87eb0497140ca2437d69937a85d6bf52a"
+    },
+    "hax-ubd-essential-questions": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-essential-questions/SKILL.md",
+      "computedHash": "d5904df22e62e84dc7991076cd0bf6aefcf650594049410fe4b104f1cc57d11c"
+    },
+    "hax-ubd-grasps": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-grasps/SKILL.md",
+      "computedHash": "f1f2f3bc6144d0e9b661b79d51f66fe7a61aeb2d19d7f601046deb5808ec4ea5"
+    },
+    "hax-ubd-six-facets": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-six-facets/SKILL.md",
+      "computedHash": "49ccdcabf58de30abb81ff532f99f39bc5d91b44598307683109f2700bd8cf65"
+    },
+    "hax-ubd-stage1": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-stage1/SKILL.md",
+      "computedHash": "388fdd2da53c3e66dbf882f86e2a7c54328deeb4dd5e46353c02ad80ebfe1f3b"
+    },
+    "hax-ubd-stage2": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-stage2/SKILL.md",
+      "computedHash": "cb80f5e94c515f4ab5371b939bc953e6cd761412268a846abc11bb9143136a60"
+    },
+    "hax-ubd-stage3": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-stage3/SKILL.md",
+      "computedHash": "1bda88a16bdbf4193ddf6102b09538b15adfd4bb3d55517517b12e4fff8305b1"
+    },
+    "hax-ubd-unit-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ubd-unit-audit/SKILL.md",
+      "computedHash": "7cee37387afd64c66ee8a5d53f1b8a22c90c53f107b8ec26d44dbe9c0a2f6ba0"
+    },
+    "hax-udl-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-udl-audit/SKILL.md",
+      "computedHash": "9d4cee578384938f04a5553b471dfe541dce3ebed2be1452001829b38f4b79c6"
+    },
+    "hax-url-migration": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-url-migration/SKILL.md",
+      "computedHash": "1743dfff9c338a0b8d7282161d6c14a93a2cea87728ada59a29dca81a1b550f4"
+    },
+    "hax-ux-study": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/hax-ux-study/SKILL.md",
+      "computedHash": "ec4f65cbb302dba1de91a3d8bda504b76fe2f061327adc82b7ed6935946862fa"
+    },
+    "haxcms-lrs-rater": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/haxcms-lrs-rater/SKILL.md",
+      "computedHash": "93a0c930f45ccd6da5e7d4ecc4465849610edffea18d762a989229e5eb72f8b0"
+    },
+    "haxcms-prototype": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/haxcms-prototype/SKILL.md",
+      "computedHash": "83eb2a02501ad5b80eedb4a9b78abfaac336393a1d400f6d97e0fe581547bd51"
+    },
+    "heosat": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/heosat/SKILL.md",
+      "computedHash": "edb910169ee2f6f97f6d1ce6668a3418fef5a78f69c49ab7d79cb2384436c157"
+    },
+    "heosat-report-site": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/heosat-report-site/SKILL.md",
+      "computedHash": "5771cd46ba819e1c9157ca71fcde19dc3a00fbb3d06206b467c6150de419e34b"
+    },
+    "oerschema-audit": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/oerschema-audit/SKILL.md",
+      "computedHash": "c9129e4cefd144fb3add52ad14e3b562758689cd3553687fe70bc9399abd5ac5"
+    },
+    "oerschema-integration-finder": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/oerschema-integration-finder/SKILL.md",
+      "computedHash": "891e554b6d60320256efbbb5a06c7e9b8810fb0fc14fcdbfcec7e5c9ed43ff44"
+    },
+    "openstax2hax": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "plugins/openstax2hax/skills/openstax2hax/SKILL.md",
+      "computedHash": "dd111856b8411929a0d3cff153580817cfc2ce242d5e7e1f1a8a98e20d6fc4ae"
+    },
+    "praw-connection-ingest": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/praw-connection-ingest/SKILL.md",
+      "computedHash": "d330daa2a136d90cfa1482f5338ad7d605b7bb907a0c9078988bdf750e5ddcaf"
+    },
+    "reading-notes": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/reading-notes/SKILL.md",
+      "computedHash": "6d50bc59063be0913d8bd5e7fcd837947a5c26b1aca2dac9d4da421fbdabdafd"
+    },
+    "siip-course-alignment": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/siip-course-alignment/SKILL.md",
+      "computedHash": "e2504cbf22593b9f4e2dae34aa9ea4b25464cc829480f87894aa903f4f8d42d6"
+    },
+    "youtube-vtt": {
+      "source": "haxtheweb/praw",
+      "commit": "d6595078dfd3affc7b0d780a5f672f517a60d46e",
+      "sourceType": "github",
+      "skillPath": "skills/youtube-vtt/SKILL.md",
+      "computedHash": "52ea8982aab98080cdd3dbbe084edb8ee5791daf68fd46a7bd116b14dd07acb9"
+    }
+  }
+}

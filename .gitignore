@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+*.log
+/out/
+/test-results/
+.env
+.env.*
+!.env.example
+# Installed agent skills (pinned in skills-lock.json; reinstall with `npx skills add haxtheweb/praw --all`)
+.agents/
+.claude/skills/
+.claude/settings.local.json
+agent/
