@@ -133,7 +133,9 @@ export function buildSite(answers, options = {}) {
       author: {},
       site: {
         name: siteName(plan.title),
-        settings: { lang: 'en-US', publishPagesOn: true, canonical: true, pathauto: true },
+        // pathauto off: HAX would otherwise re-slug a page from its title on save,
+        // breaking the Kit's links between pages (for example a lab to its notebook).
+        settings: { lang: 'en-US', publishPagesOn: true, canonical: true, pathauto: false },
         created: now,
         updated: now,
       },

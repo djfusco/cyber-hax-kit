@@ -52,9 +52,13 @@ export function table(head, rows, caption) {
   return raw(`<table>${caption ? `\n  <caption>${esc(caption)}</caption>` : ''}\n  <thead><tr>${th}</tr></thead>\n  <tbody>\n${tr}\n  </tbody>\n</table>`)
 }
 
-/** Commands or file contents, with a copy button. */
-export function code(text, type) {
-  const t = type ? ` type="${esc(type)}"` : ''
+/**
+ * Commands or file contents, with a copy button. code-sample defaults to
+ * type="html" and has no shell type, so commands and output get an empty type
+ * (header label "Code") unless a real one is given.
+ */
+export function code(text, type = '') {
+  const t = ` type="${esc(type)}"`
   return raw(`<code-sample copy-clipboard-button${t}><template preserve-content="preserve-content">${esc(text)}</template></code-sample>`)
 }
 

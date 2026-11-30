@@ -32,6 +32,19 @@ test('site.json follows the JSON Outline Schema rules HAX imports', () => {
   }
   assert.equal(siteJson.metadata.theme.element, 'polaris-flex-theme')
   assert.equal(siteJson.metadata.site.name, 'my-cyber-workbench')
+  assert.equal(siteJson.metadata.site.settings.pathauto, false, 'slugs survive edits, so internal links keep working')
+})
+
+test('every internal link points at a page that exists', () => {
+  const { siteJson, files } = buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32 }, { siteId: 's', now: 1 })
+  const slugs = new Set(siteJson.items.map((i) => i.slug))
+  for (const [p, html] of Object.entries(files)) {
+    if (!p.endsWith('.html')) continue
+    for (const m of html.matchAll(/href="([^"]+)"/g)) {
+      if (/^(https?:|mailto:|#)/.test(m[1])) continue
+      assert.ok(slugs.has(m[1]), `${p}: link to ${m[1]}`)
+    }
+  }
 })
 
 test('ids are stable: same site id and answers give the same files', () => {
