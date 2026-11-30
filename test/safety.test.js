@@ -18,7 +18,8 @@ const SECRET_PATTERNS = [
 function everything(answers) {
   const site = buildSite(answers, { siteId: 'safety', now: 1 }).files
   const cfg = buildConfig(answers)
-  return { ...site, ...(cfg ? cfg.files : {}) }
+  const all = { ...site, ...(cfg ? cfg.files : {}) }
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => typeof v === 'string'))
 }
 
 for (const [name, machine] of Object.entries(MACHINES)) {

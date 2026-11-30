@@ -9,7 +9,8 @@
 import { HAX } from './data/facts.js'
 import { LAB_INFO, plan as makePlan } from './kit.js'
 import { aiPage, dockerPage, knowIndex, mcpPage, safetyPage, splunkPage } from './content/know.js'
-import { diagramSvg, startPage } from './content/start.js'
+import { diagramKey, startPage } from './content/start.js'
+import { DIAGRAM_PNG } from './data/diagrams.js'
 import { setupConfigure, setupIndex, setupInstall, setupStart } from './content/setup.js'
 import { controlsPage } from './content/controls.js'
 import { troubleshootingPage } from './content/troubleshooting.js'
@@ -28,7 +29,7 @@ export function outline(plan) {
   ].filter(Boolean)
 
   const tree = [
-    page('start-here', 'Start here', 'What you chose, what runs where, and the order to do things in.', startPage(plan), [], ['files/what-runs-where.svg']),
+    page('start-here', 'Start here', 'What you chose, what runs where, and the order to do things in.', startPage(plan), [], ['files/what-runs-where.png']),
     page('know-before-you-build', 'Know before you build', 'Short pages to read first.', knowIndex(plan), know),
   ]
   if (plan.docker) {
@@ -83,6 +84,13 @@ export function itemId(siteId, slug) {
   return `item-${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`
 }
 
+function base64Bytes(b64) {
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
 /** A folder-safe site name (metadata.site.name must match the folder name). */
 export function siteName(title) {
   const s = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '')
@@ -93,7 +101,7 @@ export function siteName(title) {
  * Build a Workbench.
  * @param {object} answers wizard answers (any shape; normalised first)
  * @param {{ siteId: string, now: number }} options siteId (a UUID) and now (Unix seconds)
- * @returns {{ plan, siteJson, files: Record<string, string> }}
+ * @returns {{ plan, siteJson, files: Record<string, string | Uint8Array> }}
  */
 export function buildSite(answers, options = {}) {
   const plan = makePlan(answers)
@@ -113,7 +121,7 @@ export function buildSite(answers, options = {}) {
     })
   }
   walk(outline(plan), null, 0)
-  files['files/what-runs-where.svg'] = diagramSvg(plan)
+  files['files/what-runs-where.png'] = base64Bytes(DIAGRAM_PNG[diagramKey(plan)])
 
   const siteJson = {
     id: siteId,

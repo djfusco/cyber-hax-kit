@@ -8,7 +8,10 @@ const AI_SUMMARY = {
   none: 'No AI for now. Every lab here works without it; you can add AI later.',
 }
 
-/** The picture of what runs where, as an SVG file in files/. */
+/** Which picture a plan uses (one PNG per variant, see scripts/render-diagrams.mjs). */
+export const diagramKey = (plan) => `${plan.docker ? 'docker' : 'browser'}-${plan.ai}`
+
+/** The picture of what runs where, as SVG (rendered to PNG for the site). */
 export function diagramSvg(plan) {
   const cloud = plan.ai === 'openrouter'
   const local = plan.ai === 'ollama'
@@ -19,7 +22,7 @@ export function diagramSvg(plan) {
     lines.map((l, i) => `<text x="${x + 14}" y="${y + 54 + i * 22}" font-size="15" fill="#262626">${esc(l)}</text>`).join('') +
     '</g>'
   const parts = []
-  parts.push(box(20, 20, 300, 170, 'Your browser', ['This Workbench (HAX)', 'Lab 1 terminal web page', 'CyberChef (lab 3)'], '#e4e5e7'))
+  parts.push(box(20, 20, 300, 170, 'Your browser', ['This Workbench (HAX)', 'Web tools your labs', 'link to'], '#e4e5e7'))
   const laptopLines = []
   if (docker) laptopLines.push('Docker: Splunk, MCP server,', '  Open WebUI (all on 127.0.0.1)')
   if (local) laptopLines.push(`Ollama: ${AI.ollama.model}`)
@@ -79,7 +82,7 @@ export function startPage(plan) {
     ], 'Your choices'),
     skipped,
     h2('What runs where'),
-    raw(`<media-image source="files/what-runs-where.svg" alt="${esc(describeDiagram(plan))}" caption="What runs where for your choices."></media-image>`),
+    raw(`<media-image source="files/what-runs-where.png" alt="${esc(describeDiagram(plan))}" caption="What runs where for your choices."></media-image>`),
     rows.length ? table(['Lab', 'Where it runs'], rows, 'Your labs') : '',
     h2('Do things in this order'),
     ol(order),
