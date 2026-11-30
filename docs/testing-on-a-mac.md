@@ -86,6 +86,7 @@ If any expected output on the page differs from what you see, the fix belongs in
   - AI help through local Ollama answers from the browser.
 - **Lab 4 preflight.** On the `openrouter-provider` branch, Ollama mode passes,
   matching the page's expected output.
-- **Not run (needs you):**
-  - lab 4 `make setup` through `make smoke`, in both modes;
-  - OpenRouter preflight and lab 1 with OpenRouter (your key).
+- **Lab 4 end to end, following the Workbench pages** (clone of `openrouter-provider`):
+  - OpenRouter: `make preflight` passed, then `make setup`, `make ingest` and `make status`, and `make smoke` gave 6/6;
+  - Ollama (same clone, AI lines switched, `make start`): `make smoke` gave 6/6;
+  - fixed along the way: the `.env.example` comments looked like settings; python.org Python has no root certificates (smoke now uses certifi); and repeated smoke runs trip the repeat guard (now documented).
