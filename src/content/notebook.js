@@ -67,6 +67,6 @@ export function licensesPage(plan) {
   return h(
     p('What each tool is and where it comes from. Nothing proprietary is copied into your Workbench: the Kit only links to these tools or tells you how to install them.'),
     table(['Tool', 'Licence or terms', 'How you get it'], rows, 'Licences'),
-    raw(`<p>Read the ${ext('https://www.splunk.com/en_us/legal/splunk-general-terms.html', 'Splunk General Terms')} before you accept them in setup.</p>`),
+    plan.docker ? raw(`<p>Read the ${ext('https://www.splunk.com/en_us/legal/splunk-general-terms.html', 'Splunk General Terms')} before you accept them in setup.</p>`) : '',
   )
 }
