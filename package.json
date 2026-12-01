@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "fast-check": "4.11.0",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "puppeteer-core": "25.19.0"
   }
 }

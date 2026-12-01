@@ -182,3 +182,12 @@ test('settings survive blocked storage', () => {
   assert.equal(loadSettings(broken).provider, 'none')
   assert.doesNotThrow(() => saveSettings({ provider: 'ollama' }, broken))
 })
+
+test('the console works in HAX\'s sandboxed iframe: no forms, no dialogs, no storage beyond this tab', async () => {
+  const fs = await import('node:fs')
+  const html = fs.readFileSync(new URL('../labs/soc/index.html', import.meta.url), 'utf8')
+  const js = fs.readFileSync(new URL('../labs/soc/app.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')
+  assert.ok(!/<form\b/i.test(html), 'iframe-loader sandboxes without allow-forms, so a form would never submit')
+  for (const api of ['alert(', 'confirm(', 'prompt(', 'window.open', 'localStorage', 'requestSubmit', '.download =']) assert.ok(!js.includes(api), `app.js uses ${api}`)
+  assert.ok(!/innerHTML\s*=/.test(js), 'log data and model output are never rendered as HTML')
+})

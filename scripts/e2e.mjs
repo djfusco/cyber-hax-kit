@@ -1,0 +1,255 @@
+// End-to-end checks of the built Kit in a real Chrome (puppeteer-core, a
+// throwaway profile). Needs `npm start` (or serve.mjs on dist/) running.
+//
+//   node scripts/e2e.mjs                 labs opened directly
+//   node scripts/e2e.mjs --ollama        also ask the SOC analyst through local Ollama (slow: loads the model)
+//   node scripts/e2e.mjs --hax           also hand a Workbench to HAX and use the embedded labs
+//   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ ...
+//
+// No paid model calls: OpenRouter is never used here.
+import puppeteer from 'puppeteer-core'
+
+const KIT = process.env.KIT || 'http://127.0.0.1:5173/'
+const HAX = process.env.HAX || 'https://browser.hax.cloud/'
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const args = process.argv.slice(2)
+const results = []
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok })
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  ${detail}` : ''}`)
+}
+const step = async (name, fn) => {
+  try {
+    await fn()
+  } catch (e) {
+    check(name, false, String(e && e.message ? e.message : e).slice(0, 2500))
+    // keep evidence: a screenshot and the text of every open page
+    const fs = await import('node:fs')
+    fs.mkdirSync('/tmp/kit-e2e', { recursive: true })
+    let i = 0
+    for (const pg of await browser.pages()) {
+      i++
+      await pg.screenshot({ path: `/tmp/kit-e2e/${name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {})
+      const text = await pg.evaluate(() => document.body.innerText.slice(0, 1500)).catch(() => '')
+      console.log(`  [page ${i}] ${pg.url()}\n    ${text.replace(/\s+/g, ' ').slice(0, 400)}`)
+    }
+  }
+}
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900'], defaultViewport: { width: 1280, height: 900 } })
+const ctx = browser.defaultBrowserContext()
+
+// ---------------------------------------------------------- SOC console, direct
+await step('SOC console', async () => {
+  const page = await browser.newPage()
+  await page.goto(new URL('labs/soc/', KIT).href, { waitUntil: 'networkidle0' })
+  await page.waitForFunction(() => /events loaded/.test(document.querySelector('#data-status').textContent), { timeout: 30000 })
+  check('SOC console loads the scenario', true, await page.$eval('#data-status', (e) => e.textContent.slice(0, 60)))
+  await page.click('#search-btn')
+  await page.waitForSelector('#search-out table')
+  const top = await page.$$eval('#search-out tbody tr', (rows) => rows.map((r) => [...r.cells].map((c) => c.textContent)))
+  check('Search runs in the browser', top.length > 0 && top[0][0] === '203.0.113.77', JSON.stringify(top[0]))
+  await page.$eval('#query', (e) => { e.value = 'index=cyberlab | delete' })
+  await page.click('#search-btn')
+  await page.waitForSelector('#search-out .note.bad')
+  check('| delete is refused', /command_prohibited/.test(await page.$eval('#search-out', (e) => e.textContent)))
+  const audit = await page.$eval('#audit-count', (e) => Number(e.textContent))
+  check('Audit log records every call', audit >= 4, `${audit} records`)
+  if (args.includes('--ollama')) {
+    await page.click('#tab-ai')
+    await page.select('#provider', 'ollama')
+    await page.$eval('#question', (e) => { e.value = 'What indexes and data sources are available in Splunk? Use your tools.' })
+    await page.click('#ask-btn')
+    await page.waitForSelector('#chat .answer, #chat .note.bad', { timeout: 600000 })
+    const tools = await page.$$eval('#chat details.tool summary', (s) => s.map((x) => x.textContent.trim()))
+    const answer = await page.$eval('#chat', (e) => e.textContent)
+    check('SOC analyst answers through local Ollama, using tools', tools.length > 0 && !/Could not reach/.test(answer), `${tools.length} tool calls: ${tools.slice(0, 3).join(' | ').slice(0, 160)}`)
+  }
+  await page.close()
+})
+
+// ---------------------------------------------------------- terminal, direct
+await step('terminal', async () => {
+  const page = await browser.newPage()
+  await page.goto(new URL('labs/linux/', KIT).href, { waitUntil: 'networkidle0' })
+  const [start] = await page.$$('xpath/.//button[contains(., "Start disposable lab")]')
+  if (start) await start.click()
+  await page.waitForFunction(() => /bash-[\d.]+#|System ready/.test(document.body.innerText), { timeout: 180000 })
+  check('Linux terminal boots from the Kit', true)
+  await page.click('.xterm, .xterm-screen, [class*=terminal]')
+  await page.keyboard.type('file /root/lab/dispatch.bin\n', { delay: 15 })
+  await page.waitForFunction(() => /XZ compressed data/.test(document.body.innerText), { timeout: 60000 })
+  check('Lab 1 command runs in the browser VM', true, 'file reports XZ compressed data')
+  await page.close()
+})
+
+// ---------------------------------------------------------- CyberChef, direct
+await step('CyberChef', async () => {
+  const page = await browser.newPage()
+  await page.goto(new URL('labs/cyberchef/', KIT).href, { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => /CyberChef/.test(document.title) && document.querySelector('#input-text, #input'), { timeout: 60000 })
+  check('CyberChef loads from the Kit', true, await page.title())
+  await page.close()
+})
+
+// ---------------------------------------------------------- a Workbench in HAX, labs embedded
+if (args.includes('--hax')) {
+  await step('Workbench in HAX', async () => {
+    const wiz = await browser.newPage()
+    await wiz.goto(`${KIT}?hax=${HAX.includes('127.0.0.1:8080') ? 'local' : 'cloud'}`, { waitUntil: 'networkidle0' })
+    await wiz.$eval('#target', (e, v) => { e.value = v }, HAX)
+    await wiz.evaluate(() => document.querySelector('#target').dispatchEvent(new Event('change', { bubbles: true })))
+    await wiz.evaluate(() => [...document.querySelectorAll('#presets button')][2].click())
+    await wiz.click('#stepper button[data-goto="2"]')
+    await wiz.click('input[name=ai][value=ollama]')
+    await wiz.select('#memory', '128')
+    await wiz.click('#stepper button[data-goto="4"]')
+    await wiz.waitForFunction(() => /ready to open/.test(document.querySelector('#check').textContent), { timeout: 30000 })
+    check('Wizard builds and checks the Workbench', true, await wiz.$eval('#check', (e) => e.textContent.slice(0, 70)))
+    const failures = []
+    browser.on('targetcreated', async (t) => {
+      const pg = await t.page().catch(() => null)
+      if (pg) pg.on('requestfailed', (r) => failures.push(`${r.url().slice(0, 80)} -> ${r.failure() && r.failure().errorText}`))
+    })
+    globalThis.__failures = failures
+    const opened = new Promise((resolve) => browser.once('targetcreated', (t) => resolve(t)))
+    await wiz.click('#open-hax')
+    const hax = await (await opened).page()
+    const consoleErrors = []
+    hax.on('console', (m) => { if (['error', 'warn'].includes(m.type())) consoleErrors.push(`${m.type()}: ${m.text().slice(0, 200)}`) })
+    hax.on('pageerror', (e) => consoleErrors.push(`pageerror: ${String(e.message).slice(0, 200)}`))
+    globalThis.__consoleErrors = consoleErrors
+    const allow = await hax.waitForSelector('xpath/.//button[contains(., "Allow and open it")]', { timeout: 90000, visible: true })
+    await new Promise((r) => setTimeout(r, 800)) // the dialog animates in
+    await allow.evaluate((b) => b.click())
+    // The import itself is proven below by the site opening in HAX. The wizard's
+    // own result message is reported for information (in headless Chrome the
+    // reply can stay pending; in a normal browser it arrives as ok: true).
+    await wiz.waitForFunction(() => { const t = document.querySelector('#result').textContent; return t && !/^Opening HAX/.test(t) }, { timeout: 30000 }).catch(() => {})
+    console.log(`INFO  wizard says: ${await wiz.$eval('#result', (e) => e.textContent.slice(0, 100))}`)
+
+    const siteFrame = async () => {
+      for (let i = 0; i < 60; i++) {
+        const f = hax.frames().find((x) => /\/_sites\/[^/]+\//.test(x.url()))
+        if (f) return f
+        await new Promise((r) => setTimeout(r, 1000))
+      }
+      throw new Error('the Workbench never opened in HAX')
+    }
+    await siteFrame()
+    check('HAX imports and opens the Workbench', true)
+    const labFrames = { 'labs/linux-files/tasks': 'labs/linux/', 'labs/crypto-basics/tasks': 'labs/cyberchef/', 'labs/soc-ai/tasks': 'labs/soc/' }
+    for (const [slug, lab] of Object.entries(labFrames)) {
+      const site = await siteFrame()
+      const base = site.url().replace(/(\/_sites\/[^/]+\/).*/, '$1')
+      await site.goto(base + slug, { waitUntil: 'domcontentloaded' })
+      let page = await siteFrame()
+      for (let i = 0; i < 60 && !page.url().endsWith(slug); i++) {
+        await new Promise((r) => setTimeout(r, 500))
+        page = await siteFrame()
+      }
+      await page.waitForFunction(() => document.querySelector('iframe-loader'), { timeout: 60000 })
+      // iframe-loader loads lazily, when it scrolls into view, as it would for a student
+      await page.evaluate(() => document.querySelector('iframe-loader').scrollIntoView({ block: 'center' }))
+      // HAX asks before loading third-party embeds: allow it, as a student would
+      for (let i = 0; i < 20; i++) {
+        const clicked = await page.evaluate(() => {
+          const deep = (root, out = []) => { root.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+          const btn = deep(document).find((e) => e.tagName === 'BUTTON' && /allow|load|show/i.test(e.textContent) && e.closest && (e.getRootNode().host || e).closest('hax-consent-gate, iframe-loader'))
+          if (btn) { btn.click(); return btn.textContent.trim() }
+          return null
+        })
+        if (clicked || hax.frames().some((f) => f.url().startsWith(new URL(lab, KIT).href))) break
+        await new Promise((r) => setTimeout(r, 500))
+      }
+      let frame
+      for (let i = 0; i < 60 && !frame; i++) {
+        frame = hax.frames().find((f) => f.url().startsWith(new URL(lab, KIT).href))
+        if (!frame) await new Promise((r) => setTimeout(r, 1000))
+      }
+      if (!frame) {
+        const info = await page.evaluate(() => {
+          const il = document.querySelector('iframe-loader') || [...document.querySelectorAll('*')].map((e) => e.shadowRoot && e.shadowRoot.querySelector('iframe-loader')).find(Boolean)
+          const deep = (root, out = []) => { root.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+          const all = deep(document)
+          const loaders = all.filter((e) => e.tagName === 'IFRAME-LOADER')
+          const iframes = all.filter((e) => e.tagName === 'IFRAME').map((f) => ({ src: f.getAttribute('src'), sandbox: f.getAttribute('sandbox'), allow: f.getAttribute('allow') }))
+          const gates = all.filter((e) => e.tagName === 'HAX-CONSENT-GATE').map((g) => (g.shadowRoot ? g.shadowRoot.textContent : g.textContent).replace(/\s+/g, ' ').slice(0, 300))
+          return { loaders: loaders.map((l) => l.outerHTML.slice(0, 300)), iframes, gates, hadDirect: !!il }
+        })
+        throw new Error(`${slug}: the embedded ${lab} never loaded. gates=${JSON.stringify(info.gates)} iframes=${JSON.stringify(info.iframes)} frames=${JSON.stringify(hax.frames().map((f) => f.url()))} isolated=${await page.evaluate(() => globalThis.crossOriginIsolated)} coep=${await page.evaluate(async () => { try { const r = await fetch(location.href); return r.headers.get('cross-origin-embedder-policy') + '/' + r.headers.get('cross-origin-opener-policy') + '/csp=' + r.headers.get('content-security-policy') } catch (e) { return String(e) } })} failed=${JSON.stringify(globalThis.__failures.filter((f) => f.includes('5173')))} allFrames=${JSON.stringify((await Promise.all((await browser.pages()).map((pg) => pg.frames()))).flat().map((f) => f.url()).filter((u) => u.includes('5173')))}`)
+      }
+      // iframe-loader may reload the frame once (consent settles); always use the current one
+      const current = async () => {
+        for (let i = 0; i < 60; i++) {
+          const f = hax.frames().find((x) => x.url().startsWith(new URL(lab, KIT).href) && !x.detached)
+          if (f) return f
+          await new Promise((r) => setTimeout(r, 500))
+        }
+        throw new Error(`${lab} frame disappeared`)
+      }
+      const retry = async (fn) => {
+        for (let attempt = 1; ; attempt++) {
+          try {
+            return await fn(await current())
+          } catch (e) {
+            if (attempt >= 4 || !/detached|destroyed|Target closed/.test(String(e.message))) throw e
+            await new Promise((r) => setTimeout(r, 1500))
+          }
+        }
+      }
+      if (args.includes('--count-reloads')) {
+        let navs = 0
+        const onNav = (f) => { if (f.url().startsWith(new URL(lab, KIT).href)) navs++ }
+        hax.on('framenavigated', onNav)
+        await new Promise((r) => setTimeout(r, 20000))
+        hax.off('framenavigated', onNav)
+        console.log(`INFO  ${lab}: ${navs} navigation(s) in 20 s`)
+        const f0 = await current()
+        await f0.evaluate(() => { globalThis.__kitMarker = 'still here' }).catch(() => {})
+        await new Promise((r) => setTimeout(r, 10000))
+        const f1 = await current()
+        const kept = await f1.evaluate(() => globalThis.__kitMarker || 'reloaded').catch((e) => `error ${e.message}`)
+        console.log(`INFO  ${lab}: after 10 s the page is ${kept}; same frame object: ${f0 === f1}; iframe src now ${await page.evaluate(() => { const d = (r, o = []) => { r.querySelectorAll('*').forEach((e) => { o.push(e); if (e.shadowRoot) d(e.shadowRoot, o) }); return o }; const fr = d(document).find((e) => e.tagName === 'IFRAME'); return fr ? fr.getAttribute('src') : null })}`)
+      }
+      await new Promise((r) => setTimeout(r, 2000))
+      frame = await current()
+      if (lab === 'labs/soc/') {
+        // the first loads settle as the consent gate finishes; then run a search, retrying through any reload
+        await retry(async (f) => {
+          await f.waitForFunction(() => /events loaded/.test(document.querySelector('#data-status').textContent), { timeout: 60000 })
+          await new Promise((r) => setTimeout(r, 3000))
+          const g = await current()
+          await g.waitForFunction(() => /events loaded/.test(document.querySelector('#data-status').textContent), { timeout: 60000 })
+          await g.$eval('#search-btn', (b) => b.click())
+          await g.waitForSelector('#search-out table', { timeout: 15000 }).catch(async () => {
+            const st = await g.evaluate(() => ({ out: document.querySelector('#search-out').innerHTML.slice(0, 400), status: document.querySelector('#data-status').textContent.slice(0, 80), panel: getComputedStyle(document.querySelector('#panel-search')).display, hidden: document.querySelector('#panel-search').hidden }))
+            throw new Error(`no table. state=${JSON.stringify(st)} errors=${JSON.stringify(globalThis.__consoleErrors.filter((e) => !/favicon/.test(e)).slice(-8))}`)
+          })
+        })
+        frame = await current()
+        check('SOC console runs inside the Workbench', true, 'scenario loaded, search ran')
+        if (args.includes('--ollama')) {
+          await frame.$eval('#tab-ai', (b) => b.click())
+          await frame.select('#provider', 'ollama')
+          await frame.$eval('#question', (e) => { e.value = 'What indexes are available? Use your tools.' })
+          await frame.$eval('#ask-btn', (b) => b.click())
+          await frame.waitForSelector('#chat .answer, #chat .note.bad', { timeout: 600000 })
+          const text = await frame.$eval('#chat', (e) => e.textContent)
+          check('SOC analyst reaches local Ollama from inside HAX', !/Could not reach|refused/.test(text), text.slice(0, 140).replace(/\s+/g, ' '))
+        }
+      } else if (lab === 'labs/linux/') {
+        await frame.waitForFunction(() => /Start disposable lab|Linux/.test(document.body.innerText), { timeout: 60000 })
+        check('Linux terminal loads inside the Workbench', true)
+      } else {
+        await frame.waitForFunction(() => /CyberChef/.test(document.title), { timeout: 60000 })
+        check('CyberChef loads inside the Workbench', true)
+      }
+    }
+  })
+}
+
+await browser.close()
+const failed = results.filter((r) => !r.ok).length
+console.log(`\n${results.length - failed}/${results.length} checks passed`)
+process.exit(failed ? 1 : 0)

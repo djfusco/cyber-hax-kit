@@ -1,6 +1,10 @@
 // SOC console UI (DOM only). Logic lives in engine.js, guardrails.js, tools.js
 // and ai.js, which the Node tests cover. Every piece of log data and model
 // output is rendered as text (textContent), never as HTML.
+//
+// No <form> submissions: HAX embeds this page in a sandboxed iframe without
+// allow-forms, where a form submit is blocked before any handler runs. The
+// buttons and the Enter key call the handlers directly.
 
 import { AI, COST_MODEL, SCENARIOS, costEstimate } from '../../src/data/facts.js'
 import { loadEvents } from './engine.js'
@@ -97,9 +101,10 @@ function errorBox(result) {
 }
 
 // ------------------------------------------------------------ search tab
-$('#examples').replaceChildren(...EXAMPLES.map((q) => el('li', {}, el('button', { type: 'button', class: 'link', onclick: () => { $('#query').value = q; $('#search-form').requestSubmit() } }, q))))
-$('#search-form').addEventListener('submit', (e) => {
-  e.preventDefault()
+$('#examples').replaceChildren(...EXAMPLES.map((q) => el('li', {}, el('button', { type: 'button', class: 'link', onclick: () => { $('#query').value = q; runUserSearch() } }, q))))
+$('#search-btn').addEventListener('click', () => runUserSearch())
+$('#query').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runUserSearch() } })
+function runUserSearch() {
   if (!state.tools) return
   const r = state.tools.searchSplunk({ query: $('#query').value, earliest_time: $('#earliest').value, latest_time: $('#latest').value, max_results: 500 })
   const out = $('#search-out')
@@ -107,7 +112,7 @@ $('#search-form').addEventListener('submit', (e) => {
   out.replaceChildren(
     el('p', { class: 'muted', text: `${r.result_count} result${r.result_count === 1 ? '' : 's'}${r.truncated ? ' (showing the first 500)' : ''} · ran: ${r.executed_query}` }),
     resultTable(r.results))
-})
+}
 
 // ------------------------------------------------------------ audit tab
 function addAudit(rec) {
@@ -157,8 +162,9 @@ function toolBox(step) {
   return el('details', { class: `tool ${r.ok === false ? 'refused' : ''}` }, el('summary', {}, el('span', { class: 'tool-icon', 'aria-hidden': 'true', text: r.ok === false ? '⛔' : '🔎' }), ` ${summary}`), ...body)
 }
 
-$('#ask-form').addEventListener('submit', async (e) => {
-  e.preventDefault()
+$('#ask-btn').addEventListener('click', () => askQuestion())
+$('#question').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); askQuestion() } })
+async function askQuestion() {
   const question = $('#question').value.trim()
   if (!question || state.busy || !state.tools) return
   state.busy = true
@@ -188,6 +194,6 @@ $('#ask-form').addEventListener('submit', async (e) => {
     state.busy = false
     $('#ask-btn').disabled = false
   }
-})
+}
 
 loadScenario($('#scenario').value)

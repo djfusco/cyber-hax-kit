@@ -26,11 +26,11 @@
 
   <main>
     <section id="panel-search" role="tabpanel" aria-labelledby="tab-search">
-      <form id="search-form" class="search">
+      <div id="search-form" class="search" role="search">
         <label for="query">Search (read-only SPL, the same rules the AI must follow)</label>
         <div class="row">
           <input id="query" type="text" spellcheck="false" autocomplete="off" value="index=cyberlab sourcetype=linux_secure action=failure | stats count by src | sort - count | head 5">
-          <button type="submit" class="primary">Search</button>
+          <button type="button" class="primary" id="search-btn">Search</button>
         </div>
         <details class="more">
           <summary>Time range and examples</summary>
@@ -40,7 +40,7 @@
           </div>
           <ul id="examples" class="examples"></ul>
         </details>
-      </form>
+      </div>
       <div id="search-out" aria-live="polite"></div>
     </section>
 
@@ -72,15 +72,16 @@
         </div>
       </details>
       <div id="chat" class="chat" aria-live="polite"></div>
-      <form id="ask-form" class="ask">
+      <div id="ask-form" class="ask">
         <label for="question">Ask the Cyberlab SOC Analyst</label>
-        <textarea id="question" rows="2"></textarea>
+        <textarea id="question" rows="2" aria-describedby="ask-help"></textarea>
+        <p class="help" id="ask-help">Press Ctrl+Enter (or Command+Enter) to ask.</p>
         <div class="row">
-          <button type="submit" class="primary" id="ask-btn">Ask</button>
+          <button type="button" class="primary" id="ask-btn">Ask</button>
           <button type="button" class="secondary" id="new-chat">New chat</button>
         </div>
         <ul id="suggestions" class="examples"></ul>
-      </form>
+      </div>
     </section>
 
     <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
