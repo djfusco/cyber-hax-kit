@@ -82,6 +82,11 @@ export function steps(items) {
   return raw(`<ddd-steps-list>\n${li}\n</ddd-steps-list>`)
 }
 
+/** Embed a Kit lab page in the Workbench (HAX iframe-loader), with a new-tab link. */
+export function embed(src, title, height = '720px') {
+  return raw(`<iframe-loader source="${esc(src)}" height="${esc(height)}" width="100%"></iframe-loader>\n<p>${out(ext(src, `Open ${title} in its own tab`))}: use this if the frame is too small, or for local Ollama if your browser blocks it inside the page.</p>`)
+}
+
 export function cta(link, label) {
   return raw(`<simple-cta link="${esc(link)}" label="${esc(label)}"></simple-cta>`)
 }

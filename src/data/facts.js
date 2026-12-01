@@ -126,11 +126,16 @@ export function costEstimate(model = COST_MODEL, ai = AI.openrouter) {
   return { questions, inputTokens, outputTokens, usd: Math.round(usd * 100) / 100 }
 }
 
-// Lab 1. Source: ai-polylab browser-linux-ai-lab (README, app/page.tsx).
+// Where the Kit itself is published. The wizard passes its own address to the
+// builder, so a Workbench embeds the labs from the same Kit that made it.
+export const KIT = {
+  defaultUrl: 'https://djfusco.github.io/cyber-hax-kit/',
+  labs: { linux: 'labs/linux/', soc: 'labs/soc/', cyberchef: 'labs/cyberchef/', dockerZip: 'labs/soc-docker/local-ai-cyberlab.zip', linuxSources: 'labs/linux/SOURCES.md' },
+}
+
+// Lab 1. Copied from ai-polylab browser-linux-ai-lab (labs/linux/app).
 export const TERMINAL = {
   name: 'Browser Linux AI Lab',
-  url: 'https://ai-polylab.vercel.app/',
-  localUrl: 'http://localhost:3100/',
   repoWeb: 'https://github.com/djfusco/ai-polylab',
 }
 

@@ -8,12 +8,14 @@
 // there.
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
-import { AI_CHOICES, DEFAULT_ANSWERS, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { AI_CHOICES, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
 import { buildSite, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
 
 const $ = (sel) => document.querySelector(sel)
+// Where this Kit is published: the labs are embedded from here (see src/kit-links.js).
+const KIT_URL = new URL('./', location.href).href
 const state = { step: 1, answers: { ...DEFAULT_ANSWERS, labs: labsForGoal(DEFAULT_ANSWERS.goal) }, preset: '', labsTouched: false }
 const TOTAL = 4
 
@@ -114,6 +116,20 @@ function renderLabs() {
       el('p', { class: 'runs', id: `${cid}-runs`, text: `Runs: ${info.runs}.` }),
       av.ok ? null : el('p', { class: 'why', id: whyId, text: `Not available: ${av.reason}` }))
   }))
+  renderDocker()
+}
+
+function renderDocker() {
+  const a = state.answers
+  const av = dockerAvailability(a)
+  const needsLab4 = !a.labs.includes('soc-ai')
+  const ok = av.ok && !needsLab4
+  const reason = needsLab4 ? 'Pick lab 4 first: the real Splunk lab is its advanced version.' : av.reason
+  $('#docker-opt').replaceChildren(el('div', { class: `lab${ok ? '' : ' unavailable'}` },
+    el('input', { type: 'checkbox', id: 'docker', name: 'docker', checked: ok && a.docker, disabled: !ok, 'aria-describedby': ok ? 'docker-runs' : 'docker-runs docker-why' }),
+    el('label', { for: 'docker' }, el('strong', { text: `Lab ${DOCKER_LAB.number}: ${DOCKER_LAB.title}` })),
+    el('p', { class: 'runs', id: 'docker-runs', text: 'Runs: Splunk, the MCP server and Open WebUI in Docker on your laptop, with the same logs as lab 4. Needs Docker Desktop and about 20 GB of disk. Every other lab runs in the Workbench.' }),
+    ok ? null : el('p', { class: 'why', id: 'docker-why', text: `Not available: ${reason}` })))
 }
 
 function renderSummary() {
@@ -123,10 +139,11 @@ function renderSummary() {
     ['Computer', `${OSES.find((o) => o.id === p.answers.os).label}, ${p.answers.memoryGb} GB${p.answers.os === 'macos' ? (p.answers.appleSilicon ? ', Apple Silicon' : ', Intel') : ''}`],
     ['AI', AI_CHOICES.find((c) => c.id === p.ai).label],
     ['Labs', p.labs.length ? p.labs.map((id) => `Lab ${LAB_INFO[id].number}: ${LAB_INFO[id].title}`).join('; ') : 'None (your Workbench will still have the guides and notebook)'],
+    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (lab 4 runs in the Workbench)'],
   ]
   const table = el('table', { class: 'summary-table' }, el('caption', { class: 'help', text: 'Your Workbench will be built for these choices.' }),
     el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', text: k }), el('td', { text: v })))))
-  const skipped = p.skipped.map((s) => el('div', { class: 'note' }, `Lab ${LAB_INFO[s.id].number} left out: ${s.reason}`))
+  const skipped = p.skipped.map((s) => el('div', { class: 'note' }, `Lab ${(LAB_INFO[s.id] || DOCKER_LAB).number} left out: ${s.reason}`))
   $('#summary').replaceChildren(table, ...skipped)
   $('#download-config').hidden = !p.docker
 }
@@ -174,6 +191,7 @@ $('#wizard').addEventListener('change', (e) => {
   else if (t.name === 'memoryGb') a.memoryGb = Number(t.value)
   else if (t.name === 'appleSilicon') a.appleSilicon = t.value === 'yes'
   else if (t.name === 'ai') a.ai = t.value
+  else if (t.name === 'docker') a.docker = t.checked
   else if (t.name === 'labs') {
     state.labsTouched = true
     state.preset = ''
@@ -183,7 +201,8 @@ $('#wizard').addEventListener('change', (e) => {
     return
   } else return
   state.answers = normalizeAnswers(a)
-  if (t.name !== 'labs') renderLabs()
+  if (t.name !== 'labs' && t.name !== 'docker') renderLabs()
+  else if (t.name === 'labs') renderDocker()
   if (t.name === 'os' || t.name === 'memoryGb' || t.name === 'ai' || t.name === 'appleSilicon') {
     $('#chip-field').hidden = state.answers.os !== 'macos'
     renderAdvice()
@@ -220,7 +239,7 @@ async function loadHax() {
 
 function prepareSite() {
   const answers = normalizeAnswers(state.answers)
-  const { files, siteJson, plan } = buildSite(answers, { siteId: crypto.randomUUID(), now: Math.floor(Date.now() / 1000) })
+  const { files, siteJson, plan } = buildSite(answers, { siteId: crypto.randomUUID(), now: Math.floor(Date.now() / 1000), kitUrl: KIT_URL })
   const folder = siteName(siteJson.title)
   const bytes = zipFiles(files, folder)
   const paths = Object.keys(files).map((p) => `${folder}/${p}`)
@@ -287,7 +306,7 @@ $('#download-site').addEventListener('click', () => {
 })
 
 $('#download-config').addEventListener('click', () => {
-  const cfg = buildConfig(normalizeAnswers(state.answers))
+  const cfg = buildConfig(normalizeAnswers(state.answers), { kitUrl: KIT_URL })
   if (!cfg) return
   download(new Blob([zipFiles(cfg.files)], { type: 'application/zip' }), 'cyberlab-config.zip')
   setResult('Downloaded cyberlab-config.zip. It holds no secrets: follow "Set up your lab" in your Workbench to use it.', 'ok')

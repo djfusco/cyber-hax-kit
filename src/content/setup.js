@@ -6,9 +6,9 @@
 import { AI, CLI_TOOLS, LAB, SCENARIOS, TOOLS } from '../data/facts.js'
 import { code, collapse, ext, h, h2, note, p, raw, steps, ul } from '../html.js'
 
-export function cloneCommand() {
-  const b = LAB.branch ? `--branch ${LAB.branch} ` : ''
-  return `cd ~\ngit clone ${b}${LAB.repoHttps}\ncd ${LAB.folder}`
+/** Download the lab from this Kit (labs/soc-docker), unpack it and go into it. */
+export function downloadCommand(kit) {
+  return `cd ~\ncurl -fLO ${kit.dockerZip}\nunzip -q ${LAB.folder}.zip\ncd ${LAB.folder}`
 }
 
 const expect = (text) => h(p('**You should see** something like:'), code(text))
@@ -99,15 +99,17 @@ export function setupInstall(plan) {
 }
 
 export function setupConfigure(plan) {
+  if (!plan.kit) throw new Error('setupConfigure needs plan.kit')
   const local = plan.ai === 'ollama'
   const list = []
   list.push({
     title: 'Download the lab',
     body: h(
-      code(cloneCommand()),
-      expect(`Cloning into '${LAB.folder}'...`),
+      p('The lab comes with this Kit, as a zip. Download it and unpack it in your home folder:'),
+      code(downloadCommand(plan.kit)),
+      p('**You should see** no output from these commands (curl shows a short progress line). Then `ls` shows `Makefile`, `docker-compose.yml` and the other lab files.'),
       p(`Every lab command from now on is run inside this folder. If you open a new Terminal window, run \`cd ~/${LAB.folder}\` first.`),
-      ifNot([`\`Repository not found\` or a password prompt: ask your instructor for access to ${LAB.repoWeb}.`, '`destination path already exists`: you downloaded it before. Run `cd ~/' + LAB.folder + '` and `git pull`, then go on.']),
+      ifNot(['`curl: (22) ... 404`: the address is wrong; copy the command again from this page.', '`replace local-ai-cyberlab/...? [y]es, [n]o`: you unpacked it before. Type `n`, then `cd ~/' + LAB.folder + '` and go on, or move the old folder away first to start fresh.']),
     ),
   })
   list.push({

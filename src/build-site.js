@@ -8,6 +8,7 @@
 
 import { HAX } from './data/facts.js'
 import { LAB_INFO, plan as makePlan } from './kit.js'
+import { kitLinks } from './kit-links.js'
 import { aiPage, dockerPage, knowIndex, mcpPage, safetyPage, splunkPage } from './content/know.js'
 import { diagramKey, startPage } from './content/start.js'
 import { DIAGRAM_PNG } from './data/diagrams.js'
@@ -18,12 +19,13 @@ import { labNotebook, licensesPage, notebookIndex, portfolioPage } from './conte
 import { LABS } from './content/labs.js'
 
 /** The page tree for a plan: [{ slug, title, description, html, files, children }]. */
-export function outline(plan) {
+export function outline(planIn) {
+  const plan = planIn.kit ? planIn : { ...planIn, kit: kitLinks() }
   const page = (slug, title, description, html, children = [], files = []) => ({ slug, title, description, html: String(html), children, files })
   const know = [
     plan.docker && page('know-before-you-build/docker', 'Docker', 'Images, containers, Compose, ports, volumes and why everything binds to 127.0.0.1.', dockerPage(plan)),
-    plan.docker && page('know-before-you-build/splunk', 'Splunk', 'What a SIEM is, indexes and sourcetypes, the read-only service account, licensing.', splunkPage(plan)),
-    plan.docker && page('know-before-you-build/mcp-server', 'The MCP server', 'The five read-only tools and the guardrail layers.', mcpPage(plan)),
+    plan.labs.includes('soc-ai') && page('know-before-you-build/splunk', 'Splunk', 'What a SIEM is, indexes and sourcetypes, the read-only service account, licensing.', splunkPage(plan)),
+    plan.labs.includes('soc-ai') && page('know-before-you-build/mcp-server', 'The MCP server', 'The five read-only tools and the guardrail layers.', mcpPage(plan)),
     page('know-before-you-build/ai-choices', 'AI choices', 'Local Ollama or cloud OpenRouter: privacy, cost, hardware, keys.', aiPage(plan)),
     page('know-before-you-build/lab-safety', 'Lab safety', 'The rules every lab follows.', safetyPage(plan)),
   ].filter(Boolean)
@@ -100,11 +102,12 @@ export function siteName(title) {
 /**
  * Build a Workbench.
  * @param {object} answers wizard answers (any shape; normalised first)
- * @param {{ siteId: string, now: number }} options siteId (a UUID) and now (Unix seconds)
+ * @param {{ siteId: string, now: number, kitUrl?: string }} options siteId (a UUID), now (Unix seconds),
+ *   kitUrl (where this Kit is published; the labs are embedded from there)
  * @returns {{ plan, siteJson, files: Record<string, string | Uint8Array> }}
  */
 export function buildSite(answers, options = {}) {
-  const plan = makePlan(answers)
+  const plan = { ...makePlan(answers), kit: kitLinks(options.kitUrl) }
   const siteId = typeof options.siteId === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/.test(options.siteId) ? options.siteId : '00000000-0000-4000-8000-000000000000'
   const now = Number.isFinite(options.now) ? Math.floor(options.now) : 0
   const files = {}

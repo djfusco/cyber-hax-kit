@@ -33,8 +33,11 @@ export const LAB_INFO = {
   'linux-files': { number: 1, title: 'Linux file investigation', runs: 'In your browser (a Linux terminal on a web page)', goals: ['linux'] },
   'log-reading': { number: 2, title: 'Reading logs by eye', runs: 'In your Workbench', goals: ['soc'] },
   'crypto-basics': { number: 3, title: 'Encoding, hashing and crypto basics', runs: 'In your Workbench, with CyberChef in another tab', goals: ['crypto'] },
-  'soc-ai': { number: 4, title: 'SOC investigation with an AI analyst', runs: 'On your laptop, in Docker', goals: ['soc'] },
+  'soc-ai': { number: 4, title: 'SOC investigation with an AI analyst', runs: 'In your Workbench (a SOC console in the page)', goals: ['soc'] },
 }
+
+// Optional with lab 4: the real Splunk, MCP server and Open WebUI in Docker.
+export const DOCKER_LAB = { id: 'soc-docker', number: '4+', title: 'The real Splunk lab on your laptop (advanced)', runs: 'On your laptop, in Docker' }
 
 export const PRESETS = [
   { id: 'linux-beginner', label: 'Linux beginner', labs: ['linux-files', 'crypto-basics'], goal: 'linux' },
@@ -49,6 +52,7 @@ export const DEFAULT_ANSWERS = {
   appleSilicon: true,
   ai: 'openrouter',
   labs: [],
+  docker: false,
   title: '',
 }
 
@@ -70,6 +74,7 @@ export function normalizeAnswers(input = {}) {
     appleSilicon: os === 'macos' ? a.appleSilicon !== false : false,
     ai: pick(a.ai, AI_CHOICES.map((c) => c.id), DEFAULT_ANSWERS.ai),
     labs,
+    docker: a.docker === true,
     title,
   }
 }
@@ -96,21 +101,26 @@ export function aiAdvice(answers) {
   return notes
 }
 
-/** Can this setup run a lab? Returns { ok, reason }. */
+/** Can this setup run a lab? Every lab now runs in the browser. Returns { ok, reason }. */
 export function labAvailability(labId, answers) {
+  normalizeAnswers(answers)
+  return { ok: true, reason: '' }
+}
+
+/** Can this machine run the optional Docker lab (real Splunk)? Returns { ok, reason }. */
+export function dockerAvailability(answers) {
   const a = normalizeAnswers(answers)
-  if (labId !== 'soc-ai') return { ok: true, reason: '' }
   if (a.os !== 'macos') {
-    return { ok: false, reason: `Lab 4 runs Splunk, the MCP server and Open WebUI in Docker, and has only been tested on macOS so far. It is not offered for ${OSES.find((o) => o.id === a.os).label} yet.` }
+    return { ok: false, reason: `The real Splunk lab runs Splunk, the MCP server and Open WebUI in Docker, and has only been tested on macOS so far. It is not offered for ${OSES.find((o) => o.id === a.os).label} yet. The SOC console in your Workbench works on any computer.` }
   }
   if (a.ai === 'none') {
-    return { ok: false, reason: 'Lab 4 is an investigation with an AI analyst, so it needs an AI choice. Pick local or cloud AI in step 2.' }
+    return { ok: false, reason: 'The real Splunk lab is built around an AI analyst, so it needs an AI choice. Pick local or cloud AI in step 2.' }
   }
   if (a.memoryGb < 16) {
-    return { ok: false, reason: `Lab 4 needs at least 16 GB of memory: Splunk alone uses 4 GB inside Docker. Your machine has ${a.memoryGb} GB.` }
+    return { ok: false, reason: `The real Splunk lab needs at least 16 GB of memory: Splunk alone uses 4 GB inside Docker. Your machine has ${a.memoryGb} GB.` }
   }
   if (a.ai === 'ollama' && a.memoryGb < AI.ollama.minMemoryGb) {
-    return { ok: false, reason: `With local AI, lab 4 needs about ${AI.ollama.minMemoryGb} GB of memory for the ${AI.ollama.modelSizeGb} GB model plus Docker. Your machine has ${a.memoryGb} GB, so choose cloud AI in step 2.` }
+    return { ok: false, reason: `With local AI, the real Splunk lab needs about ${AI.ollama.minMemoryGb} GB of memory for the ${AI.ollama.modelSizeGb} GB model plus Docker. Your machine has ${a.memoryGb} GB, so choose cloud AI in step 2.` }
   }
   return { ok: true, reason: '' }
 }
@@ -126,11 +136,17 @@ export function plan(answers) {
     if (av.ok) labs.push(id)
     else skipped.push({ id, reason: av.reason })
   }
+  let docker = false
+  if (a.docker && labs.includes('soc-ai')) {
+    const av = dockerAvailability(a)
+    if (av.ok) docker = true
+    else skipped.push({ id: DOCKER_LAB.id, reason: av.reason })
+  }
   return {
     answers: a,
     labs,
     skipped,
-    docker: labs.includes('soc-ai'),
+    docker,
     ai: a.ai,
     title: a.title || 'My Cyber Workbench',
     lab: LAB,

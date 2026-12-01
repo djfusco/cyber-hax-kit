@@ -2,12 +2,13 @@
 // check. Learners are novices, so feedback states the right answer and why
 // (hax-feedback-design, outcome / elaborative level) and attempts are unlimited.
 
-import { AI, COST_MODEL, LAB, MCP_LIMITS, MCP_TOOLS, SERVICES, SOURCETYPES, TERMINAL, costEstimate } from '../data/facts.js'
+import { AI, COST_MODEL, LAB, MCP_LIMITS, MCP_TOOLS, SERVICES, SOURCETYPES, costEstimate } from '../data/facts.js'
 import { choice, code, collapse, ext, h, h2, h3, note, p, practiceNote, raw, selfCheck, sorting, table, ul } from '../html.js'
 
 export function knowIndex(plan) {
   const items = []
-  if (plan.docker) items.push('**Docker**: how the lab runs on your laptop.', '**Splunk**: where the logs live.', '**The MCP server**: how the AI is allowed to search, and nothing more.')
+  if (plan.docker) items.push('**Docker**: how the real Splunk lab runs on your laptop.')
+  if (plan.labs.includes('soc-ai')) items.push('**Splunk**: what a SIEM is, and how the logs are organised.', '**The MCP server**: how the AI is allowed to search, and nothing more.')
   items.push('**AI choices**: local or cloud, privacy, cost and keys.', '**Lab safety**: the rules that keep you and your machine safe.')
   return h(
     p('Each page here is short and ends with a practice question. Read them before you set anything up: knowing what each piece does makes the error messages make sense later.'),
@@ -72,9 +73,9 @@ export function splunkPage(plan) {
       `\`${LAB.serviceAccount}\`: the **read-only service account** the AI uses through the MCP server. It can search the \`${LAB.index}\` index and nothing else: it cannot delete, write or change settings.`,
     ]),
     p('This is called **least privilege**: give each account only what it needs. If the AI is tricked, the worst it can do is read logs it was already allowed to read.'),
-    h2('Licensing'),
-    p('Splunk Enterprise is proprietary software. The lab does not include it: Docker downloads Splunk\'s own image, and `make setup` asks you to read and accept Splunk\'s terms first. A new install runs as a 60-day trial (500 MB of data a day; one scenario is about 4 MB).'),
-    note('warning', 'After the 60-day trial', 'When the trial ends, Splunk can switch to Splunk Free, which turns off sign-in and roles. The read-only service account would then no longer be enforced by Splunk itself. Ask your instructor before switching, and see the Splunk licensing page in this Workbench.'),
+    plan.docker ? h2('Licensing') : '',
+    plan.docker ? p('Splunk Enterprise is proprietary software. The lab does not include it: Docker downloads Splunk\'s own image, and `make setup` asks you to read and accept Splunk\'s terms first. A new install runs as a 60-day trial (500 MB of data a day; one scenario is about 4 MB).') : '',
+    plan.docker ? note('warning', 'After the 60-day trial', 'When the trial ends, Splunk can switch to Splunk Free, which turns off sign-in and roles. The read-only service account would then no longer be enforced by Splunk itself. Ask your instructor before switching, and see the Splunk licensing page in this Workbench.') : '',
     h2('Check your understanding'),
     practiceNote(),
     choice(`The AI searches Splunk as ${LAB.serviceAccount}. Which of these can that account do?`, [
@@ -97,7 +98,7 @@ export function mcpPage(plan) {
   return h(
     p('**MCP** (Model Context Protocol) is a standard way for an AI chat app to offer an AI a set of **tools** it may call. The lab\'s MCP server offers five tools, and every one only reads.'),
     table(['Tool', 'What it does'], MCP_TOOLS.map((t) => [`\`${t.name}\``, t.does]), 'The five MCP tools'),
-    p('When you ask the analyst a question in Open WebUI, the AI decides which tools to call. You can open each tool call in the chat to see the exact search it ran and what came back.'),
+    p('When you ask the analyst a question, the AI decides which tools to call. You can open each tool call to see the exact search it ran and what came back. In your Workbench, the SOC console runs these five tools, with the same rules, inside the page; in the real Splunk lab, the MCP server runs them in Docker.'),
     h2('Why the guardrails are in code'),
     p('A prompt is a request; code is a rule. If the only thing stopping the AI from running a dangerous search were its instructions, one cleverly worded log line could talk it out of them. So the lab stacks several layers, and each one would stop a mistake on its own:'),
     table(['Layer', 'What it does', 'If it fails'], [
@@ -169,12 +170,12 @@ export function aiPage(plan) {
       raw(`OpenRouter: browse ${ext(AI.openrouter.modelsUrl, 'models that support tools')} and copy the exact model id, such as <code>${AI.openrouter.model}</code>.`),
     ]),
     p('The **Set up your lab** and **My lab\'s controls** pages show where to put the model name.'),
-    local || plan.labs.includes('linux-files') ? h(
+    plan.ai !== 'openrouter' || plan.labs.includes('linux-files') || plan.labs.includes('soc-ai') ? h(
       h2('Using Ollama from a web page'),
-      p(`Lab 1's terminal is a web page that can ask your local Ollama for hints. Two one-time fixes make that work:`),
+      p(`The labs in your Workbench (the terminal's hints and the SOC analyst) ask your local Ollama from the browser. Two one-time fixes make that work:`),
       collapse('Fix 1: let the web page talk to Ollama (OLLAMA_ORIGINS)', h(
         p('Ollama only answers web pages from your own computer unless you allow another site. The Ollama app runs in the background, so set the value with launchctl and then quit and reopen Ollama:'),
-        code(`launchctl setenv OLLAMA_ORIGINS "${new URL(TERMINAL.url).origin}"`),
+        code(`launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}"`),
         p('Typing `export OLLAMA_ORIGINS=...` in a terminal does not reach the Ollama app that is already running, which is the most common reason this fix seems not to work.'),
       )),
       collapse('Fix 2: allow Chrome\'s local network prompt', p('The first time a web page reaches Ollama on your computer, Chrome asks whether the site may access devices on your local network. Choose **Allow**. Chrome remembers the answer for that site.')),

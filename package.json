@@ -9,7 +9,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node scripts/serve.mjs",
+    "start": "node scripts/build-pages.mjs --skip-linux && node scripts/serve.mjs 5173 dist",
+    "build:pages": "node scripts/build-pages.mjs",
     "test": "node --test test/*.test.js",
     "build:zips": "node scripts/build-zips.mjs",
     "vendor": "node scripts/vendor.mjs",

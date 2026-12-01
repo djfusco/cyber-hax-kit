@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOC Console</title>
+  <meta name="description" content="Investigate the Cyber Kit's lab logs in your browser, by hand or with an AI analyst that uses five read-only tools.">
+  <link rel="stylesheet" href="soc.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1>SOC console <span class="tag">browser lab</span></h1>
+    <div class="field inline">
+      <label for="scenario">Scenario</label>
+      <select id="scenario"></select>
+    </div>
+    <p id="data-status" class="status" role="status" aria-live="polite">Loading the logs…</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Console views">
+    <button role="tab" id="tab-search" aria-controls="panel-search" aria-selected="true">Search</button>
+    <button role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="false" tabindex="-1">AI analyst</button>
+    <button role="tab" id="tab-audit" aria-controls="panel-audit" aria-selected="false" tabindex="-1">Audit log <span id="audit-count" class="pill">0</span></button>
+  </nav>
+
+  <main>
+    <section id="panel-search" role="tabpanel" aria-labelledby="tab-search">
+      <form id="search-form" class="search">
+        <label for="query">Search (read-only SPL, the same rules the AI must follow)</label>
+        <div class="row">
+          <input id="query" type="text" spellcheck="false" autocomplete="off" value="index=cyberlab sourcetype=linux_secure action=failure | stats count by src | sort - count | head 5">
+          <button type="submit" class="primary">Search</button>
+        </div>
+        <details class="more">
+          <summary>Time range and examples</summary>
+          <div class="row">
+            <div class="field"><label for="earliest">Earliest</label><input id="earliest" type="text" value="-365d"></div>
+            <div class="field"><label for="latest">Latest</label><input id="latest" type="text" value="now"></div>
+          </div>
+          <ul id="examples" class="examples"></ul>
+        </details>
+      </form>
+      <div id="search-out" aria-live="polite"></div>
+    </section>
+
+    <section id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+      <details id="ai-settings" class="settings">
+        <summary>AI settings <span id="ai-current"></span></summary>
+        <div class="field">
+          <label for="provider">AI provider</label>
+          <select id="provider">
+            <option value="none">Off</option>
+            <option value="ollama">Ollama on my computer</option>
+            <option value="openrouter">OpenRouter with my key</option>
+          </select>
+        </div>
+        <div data-for="ollama">
+          <div class="field"><label for="ollama-url">Ollama URL</label><input id="ollama-url" type="url"></div>
+          <div class="field"><label for="ollama-model">Ollama model (must support tools)</label><input id="ollama-model" type="text" spellcheck="false"></div>
+          <p class="note info">Privacy: with Ollama, your questions and the logs stay on your computer.</p>
+        </div>
+        <div data-for="openrouter">
+          <div class="field"><label for="or-model">OpenRouter model (pin one; never openrouter/auto)</label><input id="or-model" type="text" spellcheck="false"></div>
+          <div class="field">
+            <label for="or-key">OpenRouter API key</label>
+            <div class="row"><input id="or-key" type="password" autocomplete="off" spellcheck="false"><button type="button" id="or-clear" class="secondary">Clear key</button></div>
+            <p class="help">Stored only in this browser tab (sessionStorage) and sent only to openrouter.ai.</p>
+          </div>
+          <p class="note warn">Privacy: with OpenRouter, your questions and the log events the AI reads go to OpenRouter and the model provider. That is fine for this made-up data, never for real logs.</p>
+          <p class="note info" id="cost-note"></p>
+        </div>
+      </details>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <form id="ask-form" class="ask">
+        <label for="question">Ask the Cyberlab SOC Analyst</label>
+        <textarea id="question" rows="2"></textarea>
+        <div class="row">
+          <button type="submit" class="primary" id="ask-btn">Ask</button>
+          <button type="button" class="secondary" id="new-chat">New chat</button>
+        </div>
+        <ul id="suggestions" class="examples"></ul>
+      </form>
+    </section>
+
+    <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
+      <p>Every tool call, as the MCP server's audit log (<code>logs/mcp-audit.jsonl</code>) records it in the Docker lab.</p>
+      <div class="table-wrap"><table class="audit"><caption class="sr">Audit log</caption><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Tool</th><th scope="col">Query or reason</th></tr></thead><tbody id="audit-body"></tbody></table></div>
+    </section>
+  </main>
+</body>
+</html>

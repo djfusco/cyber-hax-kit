@@ -6,7 +6,8 @@
 
 import { AI, LAB, SERVICES } from './data/facts.js'
 import { plan as makePlan } from './kit.js'
-import { cloneCommand } from './content/setup.js'
+import { downloadCommand } from './content/setup.js'
+import { kitLinks } from './kit-links.js'
 
 export const PLACEHOLDER = '<generated-by-make-env>'
 export const KEY_PLACEHOLDER = '<paste-your-own-key-into-.env-never-here>'
@@ -23,8 +24,8 @@ export function aiSettings(answers) {
 /**
  * @returns {null | { files: Record<string, string> }} null when the plan has no Docker lab
  */
-export function buildConfig(answers) {
-  const plan = makePlan(answers)
+export function buildConfig(answers, options = {}) {
+  const plan = { ...makePlan(answers), kit: kitLinks(options.kitUrl) }
   if (!plan.docker) return null
   const ai = aiSettings(answers)
   const env = [
@@ -77,7 +78,7 @@ never goes here.
 Follow the **Set up your lab** pages in your Workbench. In short:
 
 \`\`\`
-${cloneCommand()}
+${downloadCommand(plan.kit)}
 make env
 \`\`\`
 

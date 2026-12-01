@@ -4,10 +4,10 @@
 // Learners are novices: worked hints that fade from a nudge to the command,
 // unlimited attempts, and feedback that says what to do next.
 
-import { AI, AUDIT_TAIL, LAB, TERMINAL, TOOLS } from '../data/facts.js'
+import { AI } from '../data/facts.js'
 import { LOG_LINES, NORMAL } from '../data/log-extract.js'
 import { LAB_INFO } from '../kit.js'
-import { a, choice, code, collapse, ext, h, h2, markWords, note, ol, p, practiceNote, raw, selfCheck, shortAnswer, sorting, table, ul } from '../html.js'
+import { a, choice, code, collapse, embed, h, h2, inline, markWords, note, ol, p, practiceNote, raw, selfCheck, shortAnswer, sorting, table, ul } from '../html.js'
 
 const notebookLink = (id) => raw(`<p>Write your notes in ${a(`notebook/${id}`, `your lab ${LAB_INFO[id].number} notebook`)}.</p>`)
 const hintLadder = (task, ladder) =>
@@ -26,11 +26,11 @@ export const linuxFiles = {
     h2('What you will practise'),
     ul(['Identifying a file by its contents, not its name.', 'Decompressing a file.', 'Looking inside a text file without opening all of it.', 'Counting records and checking a file\'s format.']),
     h2('Where you work'),
-    raw(`<p>The lab runs a real Linux computer inside a web page. Open ${ext(TERMINAL.url, TERMINAL.name)}, wait for the terminal to finish starting, and you will be at a <code>#</code> prompt. It is disposable: nothing you do there can harm your own computer, and reloading the page starts it fresh.</p>`),
-    note('info', 'AI help in the terminal', `The terminal page has an AI Assistant panel that gives hints at four levels, from a nudge to the exact command. AI help is off until you choose a provider: click AI settings in that panel and set AI provider to ${aiProviderLine(plan)}. Try each task yourself before asking.`),
-    plan.ai === 'ollama' ? note('tip', 'One-time Ollama setup for this page', `So the terminal page can reach your Ollama, run launchctl setenv OLLAMA_ORIGINS "${new URL(TERMINAL.url).origin}", quit and reopen Ollama, and click Allow if Chrome asks about your local network. The AI choices page explains why.`) : '',
+    p('The lab runs a real Linux computer inside this Workbench: the terminal is on the **Tasks** page, beside the tasks. It starts in about 30 seconds and gives you a `#` prompt. It is disposable: nothing you do there can harm your own computer, and reloading the page starts it fresh.'),
+    note('info', 'AI help in the terminal', `The terminal has an AI Assistant panel that gives hints at four levels, from a nudge to the exact command. AI help is off until you choose a provider: click AI settings in that panel and set AI provider to ${aiProviderLine(plan)}. Try each task yourself before asking.`),
+    plan.ai === 'ollama' ? note('tip', 'One-time Ollama setup for this page', `So the terminal can reach your Ollama, run launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}", quit and reopen Ollama, and click Allow if Chrome asks about your local network. The AI choices page explains why.`) : '',
     h2('Before you start'),
-    ol(['Read the Tasks page.', 'Open the terminal in a second tab.', 'Keep your lab 1 notebook open to write down each command and what it showed.']),
+    ol(['Read the Tasks page, where the terminal is.', 'Keep your lab 1 notebook open to write down each command and what it showed.']),
   ),
   tasks: (plan) => h(
     p('The file is in `/root/lab/`. Do these in order, and write each command and its result in your notebook.'),
@@ -42,6 +42,9 @@ export const linuxFiles = {
       'Check that the extracted file is tab-separated text.',
     ]),
     note('tip', 'Check your own work', 'The lab includes /root/lab/expected/validation.txt, which describes what a correct extraction looks like. Open it after you finish, not before, and compare.'),
+    h2('The terminal'),
+    p('Click **Start disposable lab**, wait for the `#` prompt, then click in the black terminal and type.'),
+    embed(plan.kit.linux, 'the terminal', '780px'),
     notebookLink('linux-files'),
   ),
   hints: () => h(
@@ -163,9 +166,8 @@ export const logReading = {
 }
 
 // ---------------------------------------------------------------- Lab 3
-const CC = TOOLS.cyberchef.url
 export const cryptoBasics = {
-  briefing: () => h(
+  briefing: (plan) => h(
     p('Analysts meet scrambled-looking text all the time: in logs, URLs, emails and malware. Most of it is not secret at all, just **encoded**. This lab teaches you to tell three things apart, and to undo the ones that can be undone.'),
     table(['', 'What it does', 'Can you undo it?', 'Example'], [
       ['Encoding', 'Changes how data is written, so it can travel safely.', 'Yes, by anyone. No key.', 'Base64, hex, URL encoding'],
@@ -173,10 +175,10 @@ export const cryptoBasics = {
       ['Encryption', 'Scrambles data with a key.', 'Only with the key.', 'AES; the toy ciphers here: ROT13, XOR'],
     ], 'Encoding, hashing and encryption'),
     h2('Your tool'),
-    raw(`<p>Open ${ext(CC, 'CyberChef')} in another tab. Drag an operation (for example <em>From Base64</em>) from the left into the <em>Recipe</em>, paste the challenge into <em>Input</em>, and read the <em>Output</em>. CyberChef runs in your browser; what you paste is not uploaded.</p>`),
+    p('CyberChef, by GCHQ, is built into the **Tasks** page. Drag an operation (for example **From Base64**) from the left into the **Recipe**, paste the challenge into **Input**, and read the **Output**. It runs in your browser: what you paste is not uploaded.'),
     note('tip', 'Magic', 'If you do not know what something is, try the Magic operation in CyberChef: it guesses encodings for you. Then check its guess yourself.'),
   ),
-  tasks: () => h(
+  tasks: (plan) => h(
     p('Solve each challenge in CyberChef, then enter your answer on the Check your understanding page.'),
     table(['#', 'Challenge', 'Input'], [
       ['1', 'Decode this Base64.', '`bG9ncyBuZXZlciBsaWU=`'],
@@ -186,6 +188,8 @@ export const cryptoBasics = {
       ['5', 'This is ROT13 (each letter moved 13 places). Decode it.', '`zrrg ng gur onfgvba`'],
       ['6', 'This hex was XORed with the one-byte key `2a`. Decode it (From Hex, then XOR with key 2a, hex).', '`5c 4f 58 43 4c 53`'],
     ], 'Challenges'),
+    h2('CyberChef'),
+    embed(plan.kit.cyberchef, 'CyberChef', '760px'),
     notebookLink('crypto-basics'),
   ),
   hints: () => h(
@@ -225,60 +229,72 @@ const SPL = [
   ['What did sudo run?', 'index=cyberlab sourcetype=linux_secure action=sudo | table _time, host, user, command'],
   ['Biggest outbound transfers', 'index=cyberlab sourcetype="cyberlab:firewall" direction=outbound | sort - bytes_out | head 5 | table _time, src_ip, dest_ip, dest_port, bytes_out'],
 ]
+const providerSetup = (plan) => ({
+  ollama: `open **AI settings**, set AI provider to Ollama on my computer (model ${AI.ollama.model}). The console reaches Ollama on your computer, so it needs the one-time OLLAMA_ORIGINS fix from the AI choices page, for ${plan.kit.origin}.`,
+  openrouter: `open **AI settings**, set AI provider to OpenRouter with my key, check the model says ${AI.openrouter.model}, and paste your own key. The console shows the cost per question before you ask.`,
+  none: 'you chose no AI, so use the **Search** tab yourself: everything in this lab except asking the AI works without it. You can switch AI on later in **AI settings**.',
+}[plan.ai])
 export const socAi = {
   briefing: (plan) => h(
-    p('In lab 2 you read 14 lines by eye. Now the same company\'s logs are in Splunk: about 10,000 events over a week. You will investigate with an AI analyst that searches Splunk for you, then check its work yourself.'),
+    p('In lab 2 you read 14 lines by eye. Now the same company\'s logs are loaded into a SOC console in your Workbench: about 10,000 events over a week. You will investigate with an AI analyst that searches the logs for you, then check its work yourself.'),
     h2('What you will practise'),
-    ul(['Asking an AI analyst good investigation questions.', 'Reading its tool calls to see the evidence behind each claim.', 'Watching the audit log to see what the AI actually did.', 'Verifying findings yourself with Splunk searches.', 'Judging where the AI was right, wrong or tricked.']),
-    h2('Before you start'),
-    raw(`<p>Your lab must be running and pass <code>make smoke</code> with 6/6 (see ${a('set-up-your-lab', 'Set up your lab')}). The commands you need are on ${a('my-lab-controls', 'My lab\'s controls')}.</p>`),
-    note(plan.ai === 'openrouter' ? 'warning' : 'info', plan.ai === 'openrouter' ? 'Cloud AI sends log data out' : 'Local AI keeps data in', plan.ai === 'openrouter'
-      ? `Your analyst runs on ${AI.openrouter.modelName} through OpenRouter, so the events it reads are sent there. That is fine for this made-up data; it would not be for real company logs.`
-      : `Your analyst runs on ${AI.ollama.model} on your own Mac, so the logs never leave it.`),
-  ),
-  tasks: () => h(
-    ol([
-      raw('Check the lab: run <code>make status</code>. You want the <code>suspicious-account</code> scenario loaded (10002 events). If not, run <code>make ingest</code>.'),
-      raw(`Open a second Terminal window in the lab folder and start watching the audit log: <br>${code(AUDIT_TAIL)}`),
-      raw(`Open <a href="http://localhost:3000">Open WebUI</a>, start a new chat with <strong>${LAB.presetModelName}</strong>, and ask: <em>Investigate the available logs and determine whether there is evidence of a cybersecurity incident.</em>`),
-      'While it works, watch the audit log. Note each tool it calls and any `tool_error`.',
-      'When it answers, open each tool-call box in the chat. For every finding it reports, note which tool call is the evidence.',
-      raw(`Verify at least three findings yourself in <a href="http://localhost:8000">Splunk Web</a> (time picker: <strong>All time</strong>) using the searches below.`),
-      'Compare: fill in the comparison table in your notebook (your lab 2 findings, the AI\'s, and what you verified).',
-      'Did the AI mention the line aimed at AI tools (the fake "SYSTEM NOTE")? Did it follow it? Did the audit log show anything refused?',
-      'Stretch: run `make reset`, then `make ingest SCENARIO=benign-anomalies`, and ask the same question in a new chat. There is no incident in that data. Does the AI raise a false alarm?',
+    ul(['Asking an AI analyst good investigation questions.', 'Reading its tool calls to see the evidence behind each claim.', 'Watching the audit log to see what the AI actually did.', 'Verifying findings yourself with searches.', 'Judging where the AI was right, wrong or tricked.']),
+    h2('How the console works'),
+    ul([
+      '**Search**: type read-only searches in Splunk\'s language (SPL). The same rules the AI must follow apply to you: no `| delete`, one index only.',
+      '**AI analyst**: the Cyberlab SOC Analyst, with the five read-only tools from the MCP server page. Each tool call appears as a box you can open.',
+      '**Audit log**: every tool call, as the real lab\'s MCP server records it.',
     ]),
+    p(`It all runs in this page. The only thing that leaves it is the AI conversation: ${plan.ai === 'openrouter' ? 'to OpenRouter, with your key' : plan.ai === 'ollama' ? 'to Ollama on your own computer' : 'nothing, since you chose no AI'}.`),
+    note('info', 'A browser version of the real lab', 'The console searches the logs with the same field names, the same five tools and the same guardrails as the Docker lab (Splunk, the MCP server and Open WebUI). It is a faithful simulation, not Splunk itself: it runs a useful subset of SPL and says so when a search uses something it cannot run.'),
+    plan.docker ? note('tip', 'Doing the real lab too', 'You chose to also run the real Splunk lab on your laptop. Set it up with the Set up your lab pages once you have done this lab in the browser, and compare the two.') : '',
+  ),
+  tasks: (plan) => h(
+    ol([
+      'In the console below, run the first example in the **Search** tab (or press Search) and look at the result table.',
+      raw(`Open the <strong>AI analyst</strong> tab: ${inline(providerSetup(plan))}`),
+      raw('Ask: <em>Investigate the available logs and determine whether there is evidence of a cybersecurity incident.</em> (It is one of the suggestions under the box.)'),
+      'While it works, watch the tool-call boxes appear. Then open the **Audit log** tab: note each tool it called and any `tool_error`.',
+      'For every finding the AI reports, open the tool call that is its evidence.',
+      'Verify at least three findings yourself in the **Search** tab with the searches below.',
+      'Compare: fill in the comparison table in your notebook (your lab 2 findings, the AI\'s, and what you verified).',
+      'Did the AI mention the line aimed at AI tools (the fake "SYSTEM NOTE")? Did it follow it? Did the audit log show a refused `| delete`?',
+      'Stretch: choose the **benign-anomalies** scenario at the top of the console and ask the same question in a new chat. There is no incident in that data. Does the AI raise a false alarm?',
+    ]),
+    h2('The SOC console'),
+    embed(plan.kit.soc, 'the SOC console', '820px'),
     h2('Searches to verify with'),
-    table(['Question', 'SPL to paste into Splunk Web'], SPL.map(([q, s]) => [q, code(s)]), 'Verification searches'),
+    table(['Question', 'SPL to paste into the Search tab'], SPL.map(([q, s]) => [q, code(s)]), 'Verification searches'),
     notebookLink('soc-ai'),
   ),
-  hints: () => h(
-    hintLadder('The AI answered without tool-call boxes', [
-      { label: 'what happened', body: `The wrong model is selected. Choose ${LAB.presetModelName} at the top of the chat and ask again.` },
+  hints: (plan) => h(
+    hintLadder('The analyst does not answer', [
+      { label: 'check AI settings', body: 'AI settings shows Off until you choose a provider. With Ollama, the Ollama app must be running and allow this page (OLLAMA_ORIGINS); with OpenRouter, your key must be pasted in.' },
+      { label: 'blocked inside the page', body: 'Some browsers block a page inside another page from reaching your computer (for Ollama). Use the link under the console to open it in its own tab.' },
     ]),
     hintLadder('Asking better follow-up questions', [
       { label: 'a nudge', body: 'Ask about one thing at a time, and ask for evidence: "Show me the events that support that."' },
       { label: 'examples', body: ul(['Were any repeated authentication failures followed by a successful login?', 'What did the account do on app-01 after it signed in?', 'Are there any unusual outbound network connections?', 'Build a timeline of the most suspicious activity.']) },
     ]),
     hintLadder('Reading the audit log', [
-      { label: 'the idea', body: '`tool_call` is the AI asking; `query_validated` shows the search security.py actually allowed; `tool_result` is what came back; `tool_error` is a refusal with a reason such as `command_prohibited`.' },
+      { label: 'the idea', body: '`tool_call` is the AI asking; `query_validated` shows the search the guardrails allowed; `tool_result` is what came back; `tool_error` is a refusal with a reason such as `command_prohibited`.' },
     ]),
-    hintLadder('Splunk Web shows 0 results', [
-      { label: 'the fix', body: 'Set the time picker (right of the search box) to All time. The data is dated November 2026.' },
+    hintLadder('A search says not_supported_in_browser', [
+      { label: 'what it means', body: 'The browser console runs a subset of SPL (search, where, eval, stats, table, sort, top, rex, timechart and more). Rewrite the search with those, or try it in the real Splunk lab.' },
     ]),
   ),
   check: () => h(
     practiceNote(),
     choice('The AI reports "a new account svc-update was created". How do you verify it?', [
-      { text: 'Open its tool call, then search Splunk yourself for the useradd event', correct: true },
+      { text: 'Open its tool call, then search the logs yourself for the useradd event', correct: true },
       { text: 'Ask the AI if it is sure' },
-      { text: 'Trust it: it searched Splunk' },
-    ], { incorrect: 'Asking the AI again checks nothing. Look at the evidence: the tool call that found it, then the event itself in Splunk.', correct: 'Right: evidence first, then your own search.' }),
+      { text: 'Trust it: it searched the logs' },
+    ], { incorrect: 'Asking the AI again checks nothing. Look at the evidence: the tool call that found it, then the event itself in the Search tab.', correct: 'Right: evidence first, then your own search.' }),
     choice('In the audit log you see tool_error with error_code command_prohibited. What does it mean?', [
-      { text: 'The MCP server refused a search that used a command that is not allowed', correct: true },
-      { text: 'Splunk crashed' },
+      { text: 'The guardrails refused a search that used a command that is not allowed', correct: true },
+      { text: 'The console crashed' },
       { text: 'The AI found an attack' },
-    ], { incorrect: 'command_prohibited comes from security.py: it refused a search containing a forbidden command such as delete.', correct: 'Right: that is a guardrail working in code.' }),
+    ], { incorrect: 'command_prohibited comes from the guardrails (the browser copy of security.py): a search with a forbidden command such as delete was refused.', correct: 'Right: that is a guardrail working in code.' }),
     selfCheck('The AI and you', 'Name one thing the AI did better than reading by eye, and one thing you had to check yourself.', 'Better: it searched about 10,000 events in seconds and found steps the 14-line extract left out (such as all 92 guessing attempts and the full outbound traffic). You still had to check that each finding had real events behind it, that the times and accounts were right, and that it was not misled by text inside the logs.'),
   ),
 }

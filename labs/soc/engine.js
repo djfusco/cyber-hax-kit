@@ -164,6 +164,20 @@ export function compileSearch(clause) {
       pos++
       return inner
     }
+    if (toks[pos + 1] && toks[pos + 1].toUpperCase() === 'IN' && toks[pos + 2] === '(') {
+      const field = toks[pos]
+      pos += 3
+      const values = []
+      while (peek() && peek() !== ')') {
+        if (peek() !== ',') values.push(unquote(peek()))
+        pos++
+      }
+      if (peek() !== ')') fail('parse_error', `Missing ) after ${field} IN (.`)
+      pos++
+      if (field.toLowerCase() === 'index') return (e) => values.some((v) => v.toLowerCase() === String(e.index).toLowerCase())
+      const res = values.map(globToRe)
+      return (e) => e[field] !== undefined && res.some((re) => re.test(String(e[field])))
+    }
     return term(toks[pos++])
   }
   const term = (tok) => {
@@ -383,12 +397,39 @@ const fieldOrder = (rows) => {
 
 // stats-style aggregation, shared by stats / top / rare / timechart / tstats
 function parseAggs(spec) {
+  // fn(arg) [as name], where arg may itself contain parentheses: count(eval(x!="y"))
   const aggs = []
-  const re = /(\w+)(?:\(([^)]*)\))?(?:\s+as\s+([\w.]+))?/gi
-  for (const m of spec.matchAll(re)) {
+  let i = 0
+  const src = spec.trim()
+  while (i < src.length) {
+    while (i < src.length && /[\s,]/.test(src[i])) i++
+    const m = /^(\w+)/.exec(src.slice(i))
+    if (!m) break
     const fn = m[1].toLowerCase()
-    if (fn === 'as' || fn === 'by') continue
-    aggs.push({ fn, field: m[2] ? m[2].trim() : null, as: m[3] || (m[2] ? `${fn}(${m[2].trim()})` : fn) })
+    i += m[1].length
+    let arg = null
+    if (src[i] === '(') {
+      let depth = 0
+      let inQ = false
+      const start = i + 1
+      for (; i < src.length; i++) {
+        if (src[i] === '"' && src[i - 1] !== '\\') inQ = !inQ
+        if (inQ) continue
+        if (src[i] === '(') depth++
+        if (src[i] === ')' && --depth === 0) break
+      }
+      if (depth !== 0) fail('parse_error', `Missing ) in ${fn}().`)
+      arg = src.slice(start, i).trim()
+      i++
+    }
+    let as = arg === null ? fn : `${fn}(${arg})`
+    const asM = /^\s+as\s+("[^"]+"|[\w.]+)/i.exec(src.slice(i))
+    if (asM) {
+      as = unquote(asM[1])
+      i += asM[0].length
+    }
+    const evalM = arg && /^eval\(([\s\S]*)\)$/i.exec(arg)
+    aggs.push({ fn, field: evalM ? null : arg, cond: evalM ? compileExpr(evalM[1]) : null, as })
   }
   return aggs
 }
@@ -443,7 +484,7 @@ function aggregate(rows, aggs, by) {
     for (const a of aggs) {
       const fn = AGG[a.fn]
       if (!fn) fail('not_supported_in_browser', `stats function ${a.fn}() is not available in the browser lab.`)
-      row[a.as] = fn(g, a.field)
+      row[a.as] = a.cond ? fn(g.filter((r) => truthy(a.cond(r))), null) : fn(g, a.field)
     }
     out.push(row)
   }

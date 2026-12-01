@@ -1,4 +1,5 @@
-// Serve the wizard locally: node scripts/serve.mjs [port]   (default 5173)
+// Serve the Kit locally: node scripts/serve.mjs [port] [dir]   (default 5173, dist)
+// Build dist/ first with `npm run build:pages` (npm start does both).
 // Static files only, on 127.0.0.1. No Cross-Origin-Opener-Policy header, which
 // would cut the link between the wizard tab and the HAX tab it opens.
 import http from 'node:http'
@@ -6,10 +7,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const port = Number(process.argv[2]) || 5173
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.zip': 'application/zip', '.md': 'text/markdown; charset=utf-8' }
-const allowed = ['index.html', 'wizard/', 'src/', 'vendor/', 'labs/']
+const root = path.resolve(repo, process.argv[3] || 'dist')
+if (!root.startsWith(repo)) throw new Error('serve only folders inside the repo')
+const types = { '.wasm': 'application/wasm', '.gz': 'application/gzip', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.zip': 'application/zip', '.md': 'text/markdown; charset=utf-8' }
 
 http
   .createServer((req, res) => {
@@ -22,7 +24,7 @@ http
       return
     }
     const file = path.resolve(root, rel)
-    if (!file.startsWith(root + path.sep) || !allowed.some((a) => rel === a || rel.startsWith(a))) {
+    if (!file.startsWith(root + path.sep)) {
       res.writeHead(404).end('not found')
       return
     }

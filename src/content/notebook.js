@@ -1,9 +1,9 @@
 // Notebook and portfolio pages the student writes in. Reflection prompts are
 // matched to novices (summarise, give an example), per hax-reflection-prompts.
 
-import { LAB, TERMINAL, TOOLS } from '../data/facts.js'
+import { LAB, TERMINAL } from '../data/facts.js'
 import { LAB_INFO } from '../kit.js'
-import { ext, h, h2, note, p, raw, table, ul } from '../html.js'
+import { esc, ext, h, h2, note, p, raw, table, ul } from '../html.js'
 
 const write = (prompt) => h(h2(prompt), p('Write here.'))
 
@@ -52,20 +52,21 @@ export function licensesPage(plan) {
     ['This Workbench', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
-  if (plan.labs.includes('linux-files')) rows.push([TERMINAL.name, `Apache-2.0 (${TERMINAL.repoWeb}). The Linux image inside it bundles GPL-2.0 software (the kernel and BusyBox).`, 'Linked'])
-  if (plan.labs.includes('crypto-basics')) rows.push([TOOLS.cyberchef.name, 'Apache-2.0, by GCHQ.', 'Linked'])
+  if (plan.labs.includes('linux-files')) rows.push([`${TERMINAL.name} (lab 1)`, raw(`Apache-2.0, copied from ${esc(TERMINAL.repoWeb)}. Its Linux image bundles GPL-2.0 software (the kernel and BusyBox) and LGPL BIOS files: see ${ext(plan.kit.linuxSources, 'the source offer')}.`), 'Part of this Kit'])
+  if (plan.labs.includes('crypto-basics')) rows.push(['CyberChef (lab 3)', 'Apache-2.0, by GCHQ: the official release, unchanged.', 'Part of this Kit'])
+  if (plan.labs.includes('soc-ai')) rows.push(['SOC console (lab 4)', `Apache-2.0. Its guardrails, tools, prompt and practice data come from ${LAB.name} (Apache-2.0).`, 'Part of this Kit'])
   if (plan.docker) {
     rows.push(
-      [LAB.name, `Apache-2.0 (${LAB.repoWeb}).`, 'You download it'],
+      [LAB.name, 'Apache-2.0. The lab files come with this Kit as a zip.', 'You download it from the Kit'],
       ['Splunk Enterprise', 'Proprietary. You accept the Splunk General Terms during setup. New installs run a 60-day trial (500 MB a day); after that, Splunk Free turns off sign-in and roles.', 'Docker downloads it from Splunk'],
       ['Open WebUI', 'The Open WebUI License: BSD-3-Clause terms plus a clause that keeps its branding.', 'Docker downloads it'],
       ['Docker Desktop', 'Proprietary. Free for personal use, education and small businesses under Docker\'s terms.', 'You install it'],
     )
   }
-  if (plan.ai === 'ollama' || plan.labs.includes('linux-files')) rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
-  if (plan.ai === 'openrouter' || plan.labs.includes('linux-files')) rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
+  if (plan.ai === 'ollama') rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
+  if (plan.ai === 'openrouter') rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
   return h(
-    p('What each tool is and where it comes from. Nothing proprietary is copied into your Workbench: the Kit only links to these tools or tells you how to install them.'),
+    p('What each tool is and where it comes from. The labs are part of this Kit; the services they talk to (your AI provider, and Splunk and Docker for the optional real lab) are not.'),
     table(['Tool', 'Licence or terms', 'How you get it'], rows, 'Licences'),
     plan.docker ? raw(`<p>Read the ${ext('https://www.splunk.com/en_us/legal/splunk-general-terms.html', 'Splunk General Terms')} before you accept them in setup.</p>`) : '',
   )

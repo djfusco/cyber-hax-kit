@@ -27,7 +27,7 @@ export function buildAndCheck(answers, opts = { siteId: 'test-site', now: 179600
 // HAX elements the Kit may write. Each is in the HAX registry with
 // haxProperties (checked against hax 26.8.1; see docs/hax-elements.md).
 export const HAX_ELEMENTS = new Set([
-  'a11y-collapse', 'code-sample', 'ddd-steps-list', 'ddd-steps-list-item', 'lrndesign-sidenote', 'mark-the-words',
+  'a11y-collapse', 'code-sample', 'iframe-loader', 'ddd-steps-list', 'ddd-steps-list-item', 'lrndesign-sidenote', 'mark-the-words',
   'media-image', 'multiple-choice', 'self-check', 'short-answer-question', 'simple-cta', 'sorting-question', 'stop-note',
 ])
 export const HTML_ELEMENTS = new Set(['a', 'br', 'caption', 'code', 'div', 'em', 'h2', 'h3', 'input', 'li', 'ol', 'p', 'strong', 'table', 'tbody', 'td', 'template', 'th', 'thead', 'tr', 'ul'])

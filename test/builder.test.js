@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LAB_IDS, PRESETS, labAvailability, normalizeAnswers, plan } from '../src/kit.js'
+import { LAB_IDS, PRESETS, dockerAvailability, labAvailability, normalizeAnswers, plan } from '../src/kit.js'
+import { kitBase, kitLinks } from '../src/kit-links.js'
 import { buildSite, outline } from '../src/build-site.js'
 import { HAX_ELEMENTS, HTML_ELEMENTS, MACHINES, buildAndCheck, tagsIn } from './_helpers.js'
 
@@ -63,7 +64,7 @@ test('pages use only real HAX elements and plain HTML (no invented tags)', () =>
 })
 
 test('every question element has feedback and every Know page ends with a check', () => {
-  const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32 }))
+  const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32, docker: true }))
   const know = tree.find((n) => n.slug === 'know-before-you-build').children
   assert.equal(know.length, 5)
   for (const page of know) assert.match(page.html, /<h2>Check your understanding<\/h2>[\s\S]*(multiple-choice|self-check|sorting-question)/, page.slug)
@@ -84,25 +85,53 @@ test('labs have the same shape: briefing, tasks, hints, check, notebook', () => 
   for (const id of LAB_IDS) for (const s of [`labs/${id}`, `labs/${id}/tasks`, `labs/${id}/hints`, `labs/${id}/check`, `notebook/${id}`]) assert.ok(slugs.has(s), s)
 })
 
-test('Docker sections appear only with lab 4', () => {
-  const without = buildSite({ labs: ['linux-files', 'crypto-basics'] }, { siteId: 's', now: 1 }).siteJson.items.map((i) => i.slug)
+test('Docker sections appear only when the student opts in to the real lab', () => {
+  const slugs = (a) => buildSite(a, { siteId: 's', now: 1 }).siteJson.items.map((i) => i.slug)
+  const without = slugs({ labs: ['linux-files', 'crypto-basics'] })
   assert.ok(!without.includes('set-up-your-lab'))
   assert.ok(!without.includes('know-before-you-build/docker'))
-  const withLab4 = buildSite({ labs: ['soc-ai'], ai: 'openrouter', memoryGb: 16 }, { siteId: 's', now: 1 }).siteJson.items.map((i) => i.slug)
-  for (const s of ['set-up-your-lab', 'set-up-your-lab/install-the-tools', 'my-lab-controls', 'know-before-you-build/mcp-server']) assert.ok(withLab4.includes(s), s)
+  const browserOnly = slugs({ labs: ['soc-ai'], ai: 'openrouter', memoryGb: 16 })
+  assert.ok(browserOnly.includes('know-before-you-build/mcp-server'), 'lab 4 still explains the tools')
+  assert.ok(!browserOnly.includes('set-up-your-lab'), 'no Docker setup unless asked for')
+  const withDocker = slugs({ labs: ['soc-ai'], ai: 'openrouter', memoryGb: 16, docker: true })
+  for (const s of ['set-up-your-lab', 'set-up-your-lab/install-the-tools', 'my-lab-controls', 'know-before-you-build/docker']) assert.ok(withDocker.includes(s), s)
 })
 
-test('lab 4 availability follows the setup rules', () => {
-  const av = (a) => labAvailability('soc-ai', a).ok
+test('labs are embedded from the Kit itself, never from another site', () => {
+  const kitUrl = 'https://example.github.io/cyber-hax-kit/'
+  const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true }, { siteId: 's', now: 1, kitUrl })
+  const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
+  const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(sources.sort(), [`${kitUrl}labs/cyberchef/`, `${kitUrl}labs/linux/`, `${kitUrl}labs/soc/`])
+  assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
+  assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(html), 'no outside copies of the labs')
+  assert.ok(html.includes('OLLAMA_ORIGINS &quot;https://example.github.io&quot;'), 'Ollama fix names the Kit origin')
+})
+
+test('the Kit address cannot point the Workbench at an unsafe site', () => {
+  assert.equal(kitBase('https://djfusco.github.io/cyber-hax-kit/index.html?x=1#y'), 'https://djfusco.github.io/cyber-hax-kit/')
+  assert.equal(kitBase('http://127.0.0.1:5173/'), 'http://127.0.0.1:5173/')
+  assert.equal(kitBase('http://evil.example/'), 'https://djfusco.github.io/cyber-hax-kit/', 'plain http only on this computer')
+  assert.equal(kitBase('javascript:alert(1)'), 'https://djfusco.github.io/cyber-hax-kit/')
+  assert.equal(kitBase(42), 'https://djfusco.github.io/cyber-hax-kit/')
+  assert.equal(kitLinks('https://a.test/k/').linux, 'https://a.test/k/labs/linux/')
+})
+
+test('every lab runs in the browser; the Docker add-on keeps the machine rules', () => {
+  for (const id of LAB_IDS) for (const m of [{ os: 'windows', ai: 'none', memoryGb: 8 }, { os: 'chromeos' }]) assert.equal(labAvailability(id, m).ok, true, id)
+  const av = (a) => dockerAvailability(a).ok
   assert.equal(av({ os: 'macos', memoryGb: 16, ai: 'openrouter' }), true)
   assert.equal(av({ os: 'macos', memoryGb: 128, ai: 'ollama' }), true)
   assert.equal(av({ os: 'macos', memoryGb: 32, ai: 'ollama' }), false, 'local model needs 64 GB')
   assert.equal(av({ os: 'macos', memoryGb: 8, ai: 'openrouter' }), false, 'Docker needs 16 GB')
   assert.equal(av({ os: 'macos', memoryGb: 64, ai: 'none' }), false, 'needs AI')
   assert.equal(av({ os: 'windows', memoryGb: 64, ai: 'openrouter' }), false, 'macOS only for now')
-  assert.match(labAvailability('soc-ai', { os: 'macos', memoryGb: 32, ai: 'ollama' }).reason, /choose cloud AI/)
-  const p = plan({ os: 'macos', memoryGb: 32, ai: 'ollama', labs: LAB_IDS })
-  assert.deepEqual(p.skipped.map((s) => s.id), ['soc-ai'])
+  assert.match(dockerAvailability({ os: 'macos', memoryGb: 32, ai: 'ollama' }).reason, /choose cloud AI/)
+  const p = plan({ os: 'macos', memoryGb: 32, ai: 'ollama', labs: LAB_IDS, docker: true })
+  assert.deepEqual(p.labs, LAB_IDS, 'lab 4 itself is kept')
+  assert.deepEqual(p.skipped.map((s) => s.id), ['soc-docker'])
+  assert.equal(p.docker, false)
+  assert.equal(plan({ labs: ['linux-files'], docker: true, ai: 'openrouter' }).docker, false, 'Docker only comes with lab 4')
 })
 
 test('odd answers are normalised, never crash, and still build a valid site', () => {

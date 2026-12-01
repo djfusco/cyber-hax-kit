@@ -24,13 +24,13 @@ function everything(answers) {
 
 for (const [name, machine] of Object.entries(MACHINES)) {
   test(`${name}: nothing generated contains a secret`, () => {
-    for (const [p, text] of Object.entries(everything({ ...machine, labs: LAB_IDS }))) {
+    for (const [p, text] of Object.entries(everything({ ...machine, labs: LAB_IDS, docker: true }))) {
       for (const re of SECRET_PATTERNS) assert.ok(!re.test(text), `${p} matches ${re}`)
     }
   })
 
   test(`${name}: every service address is localhost only`, () => {
-    for (const [p, text] of Object.entries(everything({ ...machine, labs: LAB_IDS }))) {
+    for (const [p, text] of Object.entries(everything({ ...machine, labs: LAB_IDS, docker: true }))) {
       assert.ok(!text.includes('0.0.0.0'), `${p}: no 0.0.0.0`)
       for (const m of text.matchAll(/https?:\/\/([a-z0-9.-]+)(?::(\d+))?/gi)) {
         // Log extracts quote attacker addresses from the reserved documentation ranges (RFC 5737).
@@ -44,7 +44,7 @@ for (const [name, machine] of Object.entries(MACHINES)) {
 
 test('env.example has placeholders only for secrets, and the AI choice filled in', () => {
   for (const ai of ['openrouter', 'ollama']) {
-    const env = buildConfig({ os: 'macos', memoryGb: 128, ai, labs: ['soc-ai'] }).files['cyberlab-config/env.example']
+    const env = buildConfig({ os: 'macos', memoryGb: 128, ai, labs: ['soc-ai'], docker: true }).files['cyberlab-config/env.example']
     const vars = Object.fromEntries(env.split('\n').filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.split('=')[0], l.slice(l.indexOf('=') + 1)]))
     for (const k of SECRET_KEYS) {
       assert.ok(k in vars, `${k} present`)
@@ -58,7 +58,8 @@ test('env.example has placeholders only for secrets, and the AI choice filled in
 
 test('config download exists only for Docker labs and never copies lab code', () => {
   assert.equal(buildConfig({ labs: ['linux-files', 'crypto-basics'] }), null)
-  const cfg = buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'] })
+  assert.equal(buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'] }), null, 'browser-only lab 4 needs no config')
+  const cfg = buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'], docker: true })
   assert.deepEqual(Object.keys(cfg.files).sort(), ['cyberlab-config/README.md', 'cyberlab-config/env.example', 'cyberlab-config/openwebui-model.json'])
   const all = Object.values(cfg.files).join('\n')
   assert.ok(!/^(import |def |FROM |services:)/m.test(all), 'no code, Dockerfiles or compose files')
@@ -68,7 +69,7 @@ test('config download exists only for Docker labs and never copies lab code', ()
 })
 
 test('the AI is described as read-only and guardrails as code', () => {
-  const html = Object.values(buildSite({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'] }, { siteId: 's', now: 1 }).files).join('\n')
+  const html = Object.values(buildSite({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'] }, { siteId: 's', now: 1 }).files).filter((v) => typeof v === 'string').join('\n')
   assert.match(html, /read-only/)
   assert.match(html, /security\.py/)
   assert.match(html, /verify the AI/i)
