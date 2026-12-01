@@ -1,0 +1,51 @@
+{
+  "comment": "What scripts/sync-labs.mjs copies into labs/. Update a commit or checksum here, run `npm run sync:labs`, review the diff, commit. Never edit the copied folders by hand: change the upstream repo, or add a patch under labs/<lab>/patches/.",
+  "sources": {
+    "linux": {
+      "repo": "https://github.com/djfusco/ai-polylab.git",
+      "commit": "11f6794e43e3d9cf662e26b485a43edee3255de1",
+      "from": "browser-linux-ai-lab",
+      "to": "labs/linux/app",
+      "exclude": [
+        "node_modules",
+        ".next",
+        "out",
+        ".env.local",
+        ".env",
+        "next-env.d.ts",
+        "tsconfig.tsbuildinfo"
+      ],
+      "patches": "labs/linux/patches",
+      "alsoCopy": {
+        "LICENSE": "LICENSE"
+      }
+    },
+    "soc-docker": {
+      "repo": "https://github.com/djfusco/local-ai-cyberlab.git",
+      "commit": "1e441d8f11df04dbd25cfe338385089db4bda32e",
+      "from": ".",
+      "to": "labs/soc-docker/lab",
+      "exclude": [
+        ".git",
+        ".venv",
+        "logs",
+        "state",
+        "certs",
+        ".env",
+        "datasets/generated",
+        "datasets/ground-truth",
+        "tests/results",
+        "__pycache__",
+        ".pytest_cache"
+      ]
+    }
+  },
+  "downloads": {
+    "cyberchef": {
+      "url": "https://github.com/gchq/CyberChef/releases/download/v11.6.0/CyberChef_f464d62c7c943cda9749a765932a7548ba9bfb16.zip",
+      "sha256": "",
+      "to": "labs/cyberchef/dist",
+      "note": "Fetched at deploy time (83 MB), not committed. Apache-2.0, GCHQ."
+    }
+  }
+}

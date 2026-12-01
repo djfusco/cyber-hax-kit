@@ -11,3 +11,10 @@ node_modules/
 .claude/skills/
 .claude/settings.local.json
 agent/
+
+# Lab build output and dependencies (built by scripts/build-pages.mjs)
+labs/**/node_modules/
+labs/**/.next/
+labs/**/out/
+labs/cyberchef/dist/
+/dist/

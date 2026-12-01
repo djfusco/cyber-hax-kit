@@ -1,0 +1,8 @@
+{
+  "repo": "https://github.com/djfusco/ai-polylab.git",
+  "commit": "11f6794e43e3d9cf662e26b485a43edee3255de1",
+  "from": "browser-linux-ai-lab",
+  "patches": [
+    "0001-static-export-under-kit-base-path.patch"
+  ]
+}

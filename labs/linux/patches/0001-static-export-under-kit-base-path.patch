@@ -1,0 +1,62 @@
+diff --git a/app/page.tsx b/app/page.tsx
+index 44095fe..0616bdd 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -116,14 +116,17 @@ for instructional feedback.
+  * NOTE: these files are served from the public/ directory and are
+  * therefore publicly downloadable — they are non-sensitive VM images.
+  */
++/** Cyber Kit: assets live under the Kit's base path when exported. */
++const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
++
+ const MANIFEST: LinuxManifest = {
+   version:    'v1',
+-  kernel:     '/linux/v1/bzImage',
+-  filesystem: '/linux/v1/rootfs.cpio.gz',
+-  wasm:       '/linux/v1/v86.wasm',
+-  bios:       '/linux/v1/seabios.bin',
+-  vgaBios:    '/linux/v1/vgabios.bin',
+-  libv86:     '/linux/v1/libv86.js',
++  kernel:     `${BASE}/linux/v1/bzImage`,
++  filesystem: `${BASE}/linux/v1/rootfs.cpio.gz`,
++  wasm:       `${BASE}/linux/v1/v86.wasm`,
++  bios:       `${BASE}/linux/v1/seabios.bin`,
++  vgaBios:    `${BASE}/linux/v1/vgabios.bin`,
++  libv86:     `${BASE}/linux/v1/libv86.js`,
+ };
+ 
+ /** Soft cap on AI interactions retained in state (memory). */
+diff --git a/lib/v86-controller.ts b/lib/v86-controller.ts
+index 07bd7f7..abb6ceb 100644
+--- a/lib/v86-controller.ts
++++ b/lib/v86-controller.ts
+@@ -185,7 +185,7 @@ export class V86Controller {
+   // ----------------------------------------------------------------
+ 
+   private _loadV86Script(): Promise<void> {
+-    const src = this.options.manifest.libv86 ?? '/linux/v1/libv86.js';
++    const src = this.options.manifest.libv86 ?? `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/linux/v1/libv86.js`;
+     return new Promise<void>((resolve, reject) => {
+       const win = window as unknown as Record<string, unknown>;
+       // Already on window — nothing to do
+diff --git a/next.config.ts b/next.config.ts
+index 73f0b52..22818ae 100644
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -1,6 +1,16 @@
+ import type { NextConfig } from 'next';
+ 
++// Cyber Kit: build as static files served under the Kit's address
++// (KIT_BASE_PATH, for example /cyber-hax-kit/labs/linux), so the lab can be
++// embedded in a HAX Workbench page with iframe-loader.
++const basePath = process.env.KIT_BASE_PATH || '';
++
+ const nextConfig: NextConfig = {
++  output: 'export',
++  basePath,
++  trailingSlash: true,
++  images: { unoptimized: true },
++  env: { NEXT_PUBLIC_BASE_PATH: basePath },
+   /**
+    * v86 uses node:crypto and node:fs/promises internally,
+    * which webpack cannot bundle for the browser.
