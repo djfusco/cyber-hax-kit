@@ -113,3 +113,12 @@ If any expected output on the page differs from what you see, the fix belongs in
 
 - **Ollama from the live Kit.** The live Kit (https://cyber-hax-kit.vercel.app) asking local Ollama needs `launchctl setenv OLLAMA_ORIGINS "https://cyber-hax-kit.vercel.app"` and an Ollama restart on the Mac. Inside browser.hax.cloud, Chrome may also block it as a local-network request from an embedded page. If it does, the "open in its own tab" link is the way around, and the HAX team has an `iframe-loader` request (`docs/v2-elements.md`).
 - **OpenRouter in the SOC console.** That needs your own key, pasted into its AI settings.
+
+## Skills, missions and progress (verified 2 December 2026)
+
+| Run | Result |
+|---|---|
+| `npm test` | 96/96, including the catalog build (5 labs, 11 fixtures valid) |
+| `node scripts/e2e.mjs --ollama` (local Kit) | 24/24. The runner checks a terminal skill from the commands run (4 of 4, no AI), typed answers by hash (wrong 0 of 6, right 6 of 6, kept on reload) and a mission's notes (4 of 6 without AI). Local Ollama meets the two judgement milestones when the notes show them, and doesn't when they don't. My progress lists the labs and downloads with or without notes and answers. |
+| `KIT=https://cyber-hax-kit.vercel.app/ node scripts/e2e.mjs --hax` (live) | 30/30. The same without Ollama, plus Check my progress and My progress working inside a Workbench on browser.hax.cloud. |
+| CodeQL security-and-quality | 0 alerts |

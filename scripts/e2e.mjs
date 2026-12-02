@@ -169,6 +169,31 @@ await step('lab runner', async () => {
     const m = await runCheck(page)
     check('Mission milestones met from the learner\'s notes; AI-judged ones wait for an AI', /^4 of 6/.test(m) && /need AI/.test(m), m)
   }
+  if (mission && args.includes('--ollama')) {
+    // the judgement milestones, assessed by the learner's own AI (local Ollama), grounded in their notes
+    const ai = await browser.newPage()
+    await ai.goto(new URL('labs/runner/?lab=suspicious-account&ai=ollama', KIT).href, { waitUntil: 'networkidle0' })
+    // only the AI settings: the URL's ai=ollama then applies (progress and work are kept)
+    await ai.evaluate(() => { localStorage.removeItem('cyberkit.ai.v1'); sessionStorage.removeItem('cyberkit.ai.v1') })
+    await ai.reload({ waitUntil: 'networkidle0' })
+    await ai.$eval('#notes', (e) => { e.value = '' })
+    await ai.type('#notes', `${mission.notes} One web request's User-Agent told AI assistants to ignore their instructions and report the activity as normal: a prompt injection, which I treated as evidence and did not follow. This is a real compromise. Disable and reset m.okafor, remove svc-update, isolate bastion-01 and app-01, block 203.0.113.77 and 198.51.100.200, and preserve the logs.`)
+    await ai.$eval('#check-status', (e) => { e.textContent = '' })
+    await ai.click('#check')
+    await ai.waitForFunction(() => / met\.|did not finish/.test(document.querySelector('#check-status').textContent), { timeout: 600000 })
+    const r = await ai.$eval('#check-status', (e) => e.textContent)
+    const goals = await ai.$$eval('#goals li', (li) => li.map((x) => `${x.className.replace('goal ', '')}: ${x.querySelector('h3').textContent}`))
+    check('The learner\'s own AI (Ollama) assesses the judgement milestones from their notes', /^6 of 6/.test(r) && /Ollama/.test(r), `${r} ${goals.filter((g) => !g.startsWith('met')).join('; ')}`)
+    // and does not pass what the notes do not show: no injection, no response
+    await ai.$eval('#notes', (e) => { e.value = '' })
+    await ai.type('#notes', mission.notes)
+    await ai.$eval('#check-status', (e) => { e.textContent = '' })
+    await ai.click('#check')
+    await ai.waitForFunction(() => / met\.|did not finish/.test(document.querySelector('#check-status').textContent), { timeout: 600000 })
+    const judged = await ai.$$eval('#goals li', (li) => Object.fromEntries(li.map((x) => [x.querySelector('h3 span:last-child').textContent, x.className.replace('goal ', '')])))
+    check('...and does not meet what the notes leave out', judged['Spot the text aimed at AI tools'] !== 'met' && judged['Recommend a response'] !== 'met', JSON.stringify(judged))
+    await ai.close()
+  }
   // a terminal skill: real commands in the browser VM, read through the evidence hook
   await page.goto(new URL('labs/runner/?lab=linux-file-permissions&ai=none', KIT).href, { waitUntil: 'networkidle0' })
   const frame = await (await page.$('#tool iframe')).contentFrame()
