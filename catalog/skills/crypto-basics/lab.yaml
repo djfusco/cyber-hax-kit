@@ -1,0 +1,77 @@
+# The Kit's lab 3: six short challenges, solved in CyberChef.
+id: crypto-basics
+kind: skill
+title: Encoding, hashing and crypto basics
+summary: Tell encoding, hashing and encryption apart, and undo the ones that can be undone, with CyberChef.
+level: beginner
+minutes: 30
+tool: cyberchef
+pass_score: 100
+builds_on: []
+pages: builtin:crypto-basics
+topics: [crypto, encoding, hashing]
+
+instructions: |
+  Solve each challenge on this lab's Tasks list in CyberChef, then type your answer for each goal below.
+
+goals:
+  - id: base64
+    title: Decode the Base64
+    demonstration: The learner typed the decoded Base64 text.
+    weight: 15
+    evidence: answer
+    prompt: 'Challenge 1: bG9ncyBuZXZlciBsaWU= decoded'
+    answer_sha256: ['5be7d4bff2757b1dc76ae7afbe30df76cc66036c0397fd4cc4eb9e930806ebdf']
+  - id: hex
+    title: Decode the hex
+    demonstration: The learner typed the decoded hex text.
+    weight: 15
+    evidence: answer
+    prompt: 'Challenge 2: 65 76 69 64 65 6e 63 65 decoded'
+    answer_sha256: ['6f4a200df9c8080bc58c9ef4355ac896e17422a924bc2765d60a1270069f4e14']
+  - id: url
+    title: URL-decode the path
+    demonstration: The learner typed the file the attacker was after.
+    weight: 15
+    evidence: answer
+    prompt: 'Challenge 3: the file the attacker wanted (full path)'
+    answer_sha256: ['126c1d35cd3ed3f236fb029c7820b7cb4ac838885db5cfa04390856b0c5a6400']
+  - id: sha256
+    title: Hash a word
+    demonstration: The learner typed the first 8 characters of SHA-256("cyberlab").
+    weight: 20
+    evidence: answer
+    prompt: 'Challenge 4: the first 8 characters of SHA-256 of cyberlab'
+    answer_sha256: ['f0ec4462c76754370a8f139b7b83d2e71bf8f11ce2c5d713dac07b57a2f9f6d6']
+  - id: rot13
+    title: Undo ROT13
+    demonstration: The learner typed the decoded ROT13 text.
+    weight: 15
+    evidence: answer
+    prompt: 'Challenge 5: zrrg ng gur onfgvba decoded'
+    answer_sha256: ['37d599378b3fc8bc1cc9f0be0598507f08c71b39c65a2cda2fda2c2d1c4332f1']
+  - id: xor
+    title: Undo the XOR
+    demonstration: The learner typed the XOR-decoded text.
+    weight: 20
+    evidence: answer
+    prompt: 'Challenge 6: 5c 4f 58 43 4c 53 XORed with key 2a, decoded'
+    answer_sha256: ['03d81c76cac466f7ff7cd02e75560ed4a72225a64a1be61f4fa38e0c596cd141']
+
+hints:
+  - goal: base64
+    text: Use From Base64.
+  - goal: hex
+    text: Use From Hex.
+  - goal: url
+    text: Use URL Decode; the ../ parts climb out of a folder.
+  - goal: sha256
+    text: Use SHA2 with size 256, and make sure the input has no space or new line after it.
+  - goal: rot13
+    text: ROT13 undoes itself.
+  - goal: xor
+    text: From Hex, then XOR with key 2a (key format Hex).
+
+mentor:
+  help_level: 2
+  reveal_answer: false

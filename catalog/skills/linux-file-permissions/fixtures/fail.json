@@ -1,0 +1,21 @@
+{
+  "note": "777 is not private, and the directory was never made.",
+  "evidence": {
+    "commands": [
+      {
+        "command": "touch secrets.txt",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "chmod 777 secrets.txt",
+        "timestamp": "2026-12-02T10:00:00Z"
+      }
+    ]
+  },
+  "expect": {
+    "not_met": [
+      "directory_created",
+      "permissions_correct"
+    ]
+  }
+}

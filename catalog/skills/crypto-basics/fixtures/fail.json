@@ -1,0 +1,23 @@
+{
+  "note": "Wrong answers are rejected.",
+  "evidence": {
+    "answers": {
+      "base64": "logs never lie!!x",
+      "hex": "evidance",
+      "url": "/etc/shadow",
+      "sha256": "6f313bc1",
+      "rot13": "zrrg ng gur onfgvba",
+      "xor": "verity"
+    }
+  },
+  "expect": {
+    "not_met": [
+      "base64",
+      "hex",
+      "url",
+      "sha256",
+      "rot13",
+      "xor"
+    ]
+  }
+}

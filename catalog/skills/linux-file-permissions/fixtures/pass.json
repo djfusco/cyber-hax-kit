@@ -1,0 +1,39 @@
+{
+  "note": "A correct session.",
+  "evidence": {
+    "commands": [
+      {
+        "command": "cd ~",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "mkdir secure-data",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "cd secure-data",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "touch secrets.txt",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "chmod 600 secrets.txt",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "ls -l",
+        "timestamp": "2026-12-02T10:00:00Z"
+      }
+    ]
+  },
+  "expect": {
+    "met": [
+      "directory_created",
+      "file_created",
+      "permissions_correct",
+      "permissions_verified"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "note": "Naming only normal activity finds no milestone.",
+  "evidence": {
+    "notes": "I saw m.okafor typo a password on files-01 from 10.10.5.33 and a nightly backup to 198.51.100.25.",
+    "finals": {
+      "what_happened": "Nothing unusual."
+    }
+  },
+  "expect": {
+    "not_met": [
+      "initial_access",
+      "persistence",
+      "exfiltration",
+      "establish_scope"
+    ]
+  }
+}

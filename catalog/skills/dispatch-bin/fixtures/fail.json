@@ -1,0 +1,27 @@
+{
+  "note": "Guessing from the name, and wrong answers.",
+  "evidence": {
+    "commands": [
+      {
+        "command": "ls -l",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "cat dispatch.bin",
+        "timestamp": "2026-12-02T10:00:00Z"
+      }
+    ],
+    "answers": {
+      "format_named": "gzip",
+      "rows_counted": "26"
+    }
+  },
+  "expect": {
+    "not_met": [
+      "format_identified",
+      "extracted",
+      "format_named",
+      "rows_counted"
+    ]
+  }
+}

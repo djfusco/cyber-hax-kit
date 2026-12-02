@@ -1,0 +1,59 @@
+# The Kit's lab 2: 14 lines from the suspicious-account scenario, read by eye.
+id: log-reading
+kind: skill
+title: Reading logs by eye
+summary: Read 14 real log lines and work out what happened overnight, before any tool or AI helps.
+level: beginner
+minutes: 30
+tool: none
+pass_score: 100
+builds_on: []
+pages: builtin:log-reading
+topics: [logs, soc]
+
+instructions: |
+  Read the log extract on this lab's page, then answer each question below. Your answers are checked here and saved to your progress.
+
+goals:
+  - id: attacker_ip
+    title: The external IP behind the attack
+    demonstration: The learner typed the external IP address behind the attack.
+    weight: 25
+    evidence: answer
+    prompt: Which external IP address is behind the attack?
+    answer_sha256: ['706061e647be3ba3551f24bf3ae1804bc2d09242c07d3105fb4d5ab980ec188f']
+  - id: first_host
+    title: The first server the attacker got into
+    demonstration: The learner typed the first host the attacker signed in to.
+    weight: 25
+    evidence: answer
+    prompt: Which host did the attacker sign in to first?
+    answer_sha256: ['f28997aac3f62fc6088dc1dbfe12f79ed12c5c715fd0baf6ef7228d5f1037f05']
+  - id: new_account
+    title: The account made for persistence
+    demonstration: The learner typed the name of the account the attacker created.
+    weight: 25
+    evidence: answer
+    prompt: What account did the attacker create?
+    answer_sha256: ['58b5429f8dc9355ed061c7de8939043f34a41bb6fbf05c64a5cd11dc9e106d0d']
+  - id: exfil_destination
+    title: Where the data went
+    demonstration: The learner typed the IP address the large outbound transfer went to.
+    weight: 25
+    evidence: answer
+    prompt: To which IP address did the large outbound transfer go?
+    answer_sha256: ['9237745fbe3dedb36fa2d4eb0a56fdaeb88ef00332e0c9cea4a1b47fec16f877']
+
+hints:
+  - goal: attacker_ip
+    text: Addresses that start with 10. are inside the company. Look for one that is not.
+  - goal: first_host
+    text: Find the first "Accepted password" line from the outside address.
+  - goal: new_account
+    text: Look for the useradd line.
+  - goal: exfil_destination
+    text: Look at the firewall line with the biggest bytes_out.
+
+mentor:
+  help_level: 2
+  reveal_answer: false

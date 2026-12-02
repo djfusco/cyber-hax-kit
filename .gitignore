@@ -19,3 +19,6 @@ labs/**/out/
 labs/cyberchef/dist/
 /dist/
 .vercel
+
+# Fixtures that contain real answers (prove the hashes on the author's machine; never committed)
+catalog/**/fixtures/*.private.json

@@ -1,0 +1,19 @@
+{
+  "note": "Wrong answers are rejected.",
+  "evidence": {
+    "answers": {
+      "attacker_ip": "10.10.5.33",
+      "first_host": "files-01",
+      "new_account": "m.okafor",
+      "exfil_destination": "198.51.100.25"
+    }
+  },
+  "expect": {
+    "not_met": [
+      "attacker_ip",
+      "first_host",
+      "new_account",
+      "exfil_destination"
+    ]
+  }
+}

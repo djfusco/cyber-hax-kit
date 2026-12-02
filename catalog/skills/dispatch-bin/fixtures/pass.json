@@ -1,0 +1,39 @@
+{
+  "note": "A correct terminal session (answer goals are proved in pass.private.json).",
+  "evidence": {
+    "commands": [
+      {
+        "command": "cd /root/lab",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "file dispatch.bin",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "xz -dc dispatch.bin > dispatch.tsv",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "head -n 6 dispatch.tsv",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "wc -l dispatch.tsv",
+        "timestamp": "2026-12-02T10:00:00Z"
+      },
+      {
+        "command": "head -n 2 dispatch.tsv | hexdump -C",
+        "timestamp": "2026-12-02T10:00:00Z"
+      }
+    ]
+  },
+  "expect": {
+    "met": [
+      "format_identified",
+      "extracted",
+      "first_records",
+      "tabs_verified"
+    ]
+  }
+}

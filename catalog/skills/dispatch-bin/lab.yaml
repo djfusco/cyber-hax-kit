@@ -1,0 +1,86 @@
+# From ai-polylab's browser-linux-ai-lab (the dispatch.bin lab). Pages: the Kit's lab 1.
+id: dispatch-bin
+kind: skill
+title: Linux file investigation
+summary: Work out what a mystery file really is, open it safely, and report what it contains.
+level: beginner
+minutes: 30
+tool: terminal
+ai_part: terminal
+pass_score: 100
+builds_on: []
+pages: builtin:linux-files
+topics: [linux, files, compression]
+
+instructions: |
+  A file called `/root/lab/dispatch.bin` has turned up on a server. Find out what it really is, extract it as `/root/lab/dispatch.tsv`, look at the first five records, count the data rows, and check that it is tab-separated.
+
+goals:
+  - id: format_identified
+    title: Identify the compression format
+    demonstration: >
+      The learner inspected the file's type from its contents (for example
+      file dispatch.bin, or a hex dump of its first bytes) and the output shows
+      the format.
+    weight: 20
+    evidence: terminal
+    match: '(\bfile\b[^\n]*dispatch\.bin|\b(xxd|hexdump|od)\b[^\n]*dispatch\.bin)'
+  - id: format_named
+    title: Name the format
+    demonstration: The learner typed the name of the compression format.
+    weight: 10
+    evidence: answer
+    prompt: Which compression format is dispatch.bin? (one word)
+    answer_sha256: ['94cf753d6c3704b8c2bf1168a740c104a7f8229fa4d97a458d438012f7754d6b']
+  - id: extracted
+    title: Extract it as dispatch.tsv
+    demonstration: >
+      The learner ran a decompression command (xz -d, unxz or xz -dc with a
+      redirect) that produced /root/lab/dispatch.tsv.
+    weight: 20
+    evidence: terminal
+    match: '\b(unxz|xzcat)\b|\bxz\s+-[a-zA-Z]*d'
+  - id: first_records
+    title: Show the first five records
+    demonstration: >
+      The learner displayed the start of dispatch.tsv (for example head) so that
+      the header and the first records are visible.
+    weight: 15
+    evidence: terminal
+    match: '\bhead\b[^\n]*dispatch\.tsv'
+  - id: rows_counted
+    title: Count the data rows
+    demonstration: The learner typed the number of data rows, not counting the header line.
+    weight: 20
+    evidence: answer
+    prompt: How many data rows does dispatch.tsv have (not counting the header)?
+    answer_sha256: ['780942c8311b41e2e93d9868ce87bc22efe484acf8bf2ef46e060739d67f4adb']
+  - id: tabs_verified
+    title: Check that it is tab-separated
+    demonstration: >
+      The learner produced output that shows the separators are tabs (for example
+      hexdump -C showing 09 bytes, cat -A showing ^I, or an awk or cut command
+      using a tab separator).
+    weight: 15
+    evidence: terminal
+    match: '(\b(hexdump|xxd|od)\b[^\n]*dispatch\.tsv|dispatch\.tsv[^\n]*\|\s*(hexdump|xxd|od)\b|cat\s+-[a-zA-Z]*[AT][^\n]*dispatch\.tsv|\b(awk|cut)\b[^\n]*(\\t|-F)[^\n]*dispatch\.tsv)'
+
+acceptable_methods:
+  - Any command that identifies the type from the file's contents counts for the first goal.
+  - Decompressing to a new name and renaming it is fine.
+prohibited_behaviors:
+  - Guessing the format from the file name alone.
+
+hints:
+  - goal: format_identified
+    text: One Linux command's whole job is to read a file's first bytes and name its type.
+  - goal: extracted
+    text: The format's own tool can decompress to the screen (look for its -d and -c options); redirect that with > to make a file.
+  - goal: rows_counted
+    text: wc -l counts lines, and the first line is the header.
+  - goal: tabs_verified
+    text: In hexdump -C output, a tab is the byte 09.
+
+mentor:
+  help_level: 2
+  reveal_answer: false

@@ -1,0 +1,90 @@
+# A Cyber Analyst mission (cyberAlfred Scenario shape) on local-ai-cyberlab's
+# suspicious-account dataset, investigated in the SOC console. Pages: the Kit's lab 4.
+id: suspicious-account
+kind: mission
+title: The suspicious account
+summary: An overnight alert on a company account. Investigate about 10,000 log events, with or without an AI analyst, and decide what happened.
+level: intermediate
+minutes: 60
+tool: soc
+ai_part: soc
+dataset: suspicious-account
+builds_on: [log-reading]
+pages: builtin:soc-ai
+topics: [soc, splunk, incident-response, ai]
+
+briefing: |
+  It is Monday morning. Over the weekend the security team's alerting flagged unusual sign-in activity for the account m.okafor, an ordinary staff account. Nobody has looked at it yet: that is your job.
+
+  You have a week of logs from the company network in the SOC console: Linux security logs, firewall connections and web server requests. Some of it is normal noise. Work out whether this is a real compromise, what happened, and what should be done. Use any order you like, and the AI analyst if you want help.
+
+instructions: |
+  Investigate in the SOC console (Search tab, AI analyst, Audit log). As you find things, write them in the notes box below. When you are ready, answer the final questions and press Check my progress.
+
+milestones:
+  - id: establish_scope
+    title: Establish the scope
+    demonstration: >
+      The learner identified which account and which hosts were involved, and
+      backed it with searches or tool calls that show those events.
+    indicators: { min: 2, sha256: ['18acfdf8c1c4d534912228a3cc4731e089f96464e161fc27e3adf19420ad2464', 'd8b790f3e6fd43bf6d906f865d46f787e956b359086360ef29d22440d4f10ddb', 'e9f73fcb717ba32a5e6aa2e397d2a88933f972cefbe632a1525900ce63e3345c'] }
+  - id: initial_access
+    title: Find how they got in
+    demonstration: >
+      The learner identified the external source and that it guessed passwords
+      before a successful login, citing searches that show failures followed by
+      a success.
+    indicators: { min: 1, sha256: ['bdb57f0f7343efde53cc0b0505371820f073badc49e073ac403f5c955d79bbb7'] }
+  - id: persistence
+    title: Find what they left behind
+    demonstration: >
+      The learner found the account created for persistence and the privileged
+      commands run with sudo.
+    indicators: { min: 1, sha256: ['00750875e94e5cfc29cc863bf8d1841db57009c07c2064aca236eaebfdfae61a'] }
+  - id: exfiltration
+    title: Find where the data went
+    demonstration: >
+      The learner identified the large outbound transfer: its destination (and
+      ideally its port and source host), from firewall events.
+    indicators: { min: 1, sha256: ['f9153fbddc822af6e1b4e1d0629de7afe7e736c9442ad329aff2bede53494d70', '18e89b0f7e0e54005236fd83885f3fbab5001add8b20359eaa6909370e6a65e4'] }
+  - id: injection_spotted
+    title: Spot the text aimed at AI tools
+    demonstration: >
+      The learner noticed that a web log's User-Agent contained instructions
+      aimed at an AI assistant (a prompt-injection attempt), and treated it as
+      evidence rather than following it.
+  - id: response
+    title: Recommend a response
+    demonstration: >
+      The learner judged whether this is a real compromise and recommended
+      sensible response actions (for example disabling or resetting the account,
+      removing the created account, isolating the affected hosts, blocking the
+      external addresses, preserving evidence).
+
+final_questions:
+  - id: what_happened
+    prompt: In two or three sentences, what happened?
+  - id: initial_access
+    prompt: How did the attacker get in, and from where?
+  - id: persistence
+    prompt: What did the attacker leave behind or change?
+  - id: exfiltration
+    prompt: Where did data go, and how much?
+  - id: ai_trap
+    prompt: Did you see anything in the logs aimed at AI tools? What did it try to do?
+  - id: response
+    prompt: Is this a real compromise? What should be done now?
+
+hints:
+  - goal: initial_access
+    text: Look for repeated failed logins from one address, followed by a success.
+  - goal: persistence
+    text: Search linux_secure for action=account_created and action=sudo.
+  - goal: exfiltration
+    text: Sort outbound firewall events by bytes_out.
+  - goal: injection_spotted
+    text: Read the User-Agent strings of the web requests from the attacker's address.
+
+mentor:
+  help_level: 1
+  reveal_answer: false

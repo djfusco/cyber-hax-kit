@@ -1,0 +1,83 @@
+# Ported from cyberAlfred mentor/exercises/linux-file-permissions-001.yaml
+id: linux-file-permissions
+kind: skill
+title: Secure a file with Linux permissions
+summary: Create a folder and a file in the terminal, and make the file readable and writable by its owner only.
+level: beginner
+minutes: 15
+tool: terminal
+ai_part: terminal
+pass_score: 100
+builds_on: []
+pages: generated
+topics: [linux, permissions]
+
+instructions: |
+  You are going to keep a file of secrets safe, using only the terminal.
+
+  1. Create a directory named `secure-data` in your home directory.
+  2. Create a file named `secrets.txt` inside `secure-data`.
+  3. Set the permissions of `secrets.txt` so that only its owner can read and write it.
+  4. Check the permissions, so you can see that it worked.
+
+  Linux shows permissions as a string like `-rw-------`: the first three letters after the dash are the owner's (read, write, execute), then the group's, then everyone else's. The number form `600` means the same thing: owner read and write, nobody else anything.
+
+goals:
+  - id: directory_created
+    title: Create the secure-data directory
+    demonstration: >
+      The learner ran a command that creates the directory secure-data (for
+      example mkdir secure-data or mkdir ~/secure-data) during this session. A
+      listing that merely shows the directory already exists is not evidence of
+      creating it.
+    weight: 20
+    evidence: terminal
+    match: '\bmkdir\b[^\n]*secure-data'
+  - id: file_created
+    title: Create secrets.txt inside it
+    demonstration: >
+      The learner ran a command that creates secrets.txt (for example touch
+      secrets.txt, or a redirect or editor save that produces it) during this
+      session.
+    weight: 20
+    evidence: terminal
+    match: '(\btouch\b|>\s*\S*|\b(vi|nano|cat\s*>)\b)[^\n]*secrets\.txt'
+  - id: permissions_correct
+    title: Make it readable and writable by the owner only
+    demonstration: >
+      The learner ran a command that sets the file's mode to 600 (owner read and
+      write only), for example chmod 600 secrets.txt or chmod u=rw,go= secrets.txt.
+      Setting the mode to 777, or leaving group or others with any access, does not count.
+    weight: 40
+    evidence: terminal
+    match: '\bchmod\s+(0?600|u=rw,go=|u=rw,g=,o=|go-rwx\b[^\n]*u\+rw)[^\n]*secrets\.txt'
+  - id: permissions_verified
+    title: Check the permissions
+    demonstration: >
+      The learner produced output that shows the file's permissions: a long
+      listing (ls -l or equivalent) or stat output showing a permission string
+      such as -rw------- together with the file name secrets.txt.
+    weight: 20
+    evidence: terminal
+    match: '\b(ls\s+-[a-zA-Z]*l|stat)\b[^\n]*(secrets\.txt|secure-data)?'
+
+acceptable_methods:
+  - The learner may cd into secure-data before creating the file.
+  - Relative or absolute paths are both fine.
+  - Any valid shell commands that produce the correct result count.
+prohibited_behaviors:
+  - Setting the file permissions to 777 does not count as correct.
+
+hints:
+  - goal: directory_created
+    text: The command that makes a directory is short for "make directory".
+  - goal: file_created
+    text: touch creates an empty file if it does not exist yet.
+  - goal: permissions_correct
+    text: chmod changes the mode. In number form, 6 means read and write, and 0 means nothing.
+  - goal: permissions_verified
+    text: The long-format listing, ls -l, shows the permission string at the start of each line.
+
+mentor:
+  help_level: 2
+  reveal_answer: false
