@@ -3,12 +3,17 @@
 // the Node tests share them.
 
 import { AI, LAB } from './data/facts.js'
+import { CATALOG } from './data/catalog.js'
+
+// What a person can work on: every skill and mission in the catalog
+// (catalog/**/lab.yaml, compiled to src/data/catalog.js by npm run build:catalog).
+const TOPIC_GOALS = { linux: 'linux', permissions: 'linux', files: 'linux', compression: 'linux', logs: 'soc', soc: 'soc', splunk: 'soc', 'incident-response': 'soc', crypto: 'crypto', encoding: 'crypto', hashing: 'crypto' }
 
 export const GOALS = [
   { id: 'linux', label: 'Linux', hint: 'Find your way around files and commands.' },
   { id: 'soc', label: 'SOC analysis', hint: 'Read logs, investigate an incident, work with an AI analyst.' },
   { id: 'crypto', label: 'Crypto basics', hint: 'Encoding, hashing and simple ciphers.' },
-  { id: 'everything', label: 'Everything', hint: 'All four labs.' },
+  { id: 'everything', label: 'Everything', hint: 'Every skill and mission in this Kit.' },
 ]
 
 export const OSES = [
@@ -24,31 +29,47 @@ export const AI_CHOICES = [
   { id: 'none', label: 'No AI for now' },
 ]
 
-// Parts of the Kit that use AI, each of which can have its own provider.
+const RUNS = { terminal: 'In your Workbench: a Linux terminal in the page', soc: 'In your Workbench: a SOC console in the page', cyberchef: 'In your Workbench, with CyberChef in the page', none: 'In your Workbench' }
+const sorted = [...CATALOG].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'skill' ? -1 : 1) || (a.order || 999) - (b.order || 999) || a.title.localeCompare(b.title))
+
+// Lab order is the order they appear in a Workbench: skills, then missions.
+export const LAB_IDS = sorted.map((l) => l.id)
+
+export const LAB_INFO = Object.fromEntries(sorted.map((l) => [l.id, {
+  kind: l.kind,
+  title: l.title,
+  label: `${l.kind === 'mission' ? 'Mission' : 'Skill'}: ${l.title}`,
+  summary: l.summary,
+  level: l.level,
+  minutes: l.minutes,
+  tool: l.tool,
+  aiPart: l.ai_part || null,
+  buildsOn: l.builds_on || [],
+  runs: RUNS[l.tool],
+  goals: [...new Set((l.topics || []).map((t) => TOPIC_GOALS[t]).filter(Boolean))],
+}]))
+export const labById = (id) => CATALOG.find((l) => l.id === id)
+/** A lab's page slug in the Workbench: skills/<id> or missions/<id>. */
+export const labSlug = (id) => `${(labById(id) || {}).kind === 'mission' ? 'missions' : 'skills'}/${id}`
+
+// Parts of the Kit that use AI, each of which can have its own provider. A part
+// is in a Workbench when any of its labs needs it.
 export const AI_PARTS = [
-  { id: 'terminal', lab: 'linux-files', label: 'Lab 1: the terminal\'s AI hints', allowNone: true },
-  { id: 'soc', lab: 'soc-ai', label: 'Lab 4: the SOC analyst', allowNone: true },
-  { id: 'docker', lab: 'soc-ai', label: 'The real Splunk lab (Open WebUI)', allowNone: false },
+  { id: 'terminal', label: 'The terminal\'s AI hints and checks (terminal skills)', allowNone: true, uses: (labs) => labs.some((id) => LAB_INFO[id] && LAB_INFO[id].tool === 'terminal') },
+  { id: 'soc', label: 'The SOC analyst (missions)', allowNone: true, uses: (labs) => labs.some((id) => LAB_INFO[id] && LAB_INFO[id].tool === 'soc') },
+  { id: 'docker', label: 'The real Splunk lab (Open WebUI)', allowNone: false, uses: (labs, docker) => docker },
 ]
 
 export const MEMORY_OPTIONS = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192]
 
-// Lab order is the order they appear in a Workbench.
-export const LAB_IDS = ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai']
+// Optional with the suspicious-account mission: the real Splunk, MCP server and Open WebUI in Docker.
+export const DOCKER_MISSION = 'suspicious-account'
+export const DOCKER_LAB = { id: 'soc-docker', title: 'The real Splunk lab on your laptop (advanced)', label: 'Optional: the real Splunk lab on your laptop (advanced)', runs: 'On your laptop, in Docker' }
 
-export const LAB_INFO = {
-  'linux-files': { number: 1, title: 'Linux file investigation', runs: 'In your browser (a Linux terminal on a web page)', goals: ['linux'] },
-  'log-reading': { number: 2, title: 'Reading logs by eye', runs: 'In your Workbench', goals: ['soc'] },
-  'crypto-basics': { number: 3, title: 'Encoding, hashing and crypto basics', runs: 'In your Workbench, with CyberChef in another tab', goals: ['crypto'] },
-  'soc-ai': { number: 4, title: 'SOC investigation with an AI analyst', runs: 'In your Workbench (a SOC console in the page)', goals: ['soc'] },
-}
-
-// Optional with lab 4: the real Splunk, MCP server and Open WebUI in Docker.
-export const DOCKER_LAB = { id: 'soc-docker', number: '4+', title: 'The real Splunk lab on your laptop (advanced)', runs: 'On your laptop, in Docker' }
-
+const has = (id) => LAB_IDS.includes(id)
 export const PRESETS = [
-  { id: 'linux-beginner', label: 'Linux beginner', labs: ['linux-files', 'crypto-basics'], goal: 'linux' },
-  { id: 'soc-starter', label: 'SOC analyst starter', labs: ['linux-files', 'log-reading', 'soc-ai'], goal: 'soc' },
+  { id: 'linux-beginner', label: 'Linux beginner', labs: ['dispatch-bin', 'linux-file-permissions', 'crypto-basics'].filter(has), goal: 'linux' },
+  { id: 'soc-starter', label: 'SOC analyst starter', labs: ['dispatch-bin', 'log-reading', 'suspicious-account'].filter(has), goal: 'soc' },
   { id: 'everything', label: 'Everything', labs: [...LAB_IDS], goal: 'everything' },
 ]
 
@@ -155,7 +176,7 @@ export function plan(answers) {
     else skipped.push({ id, reason: av.reason })
   }
   let docker = false
-  if (a.docker && labs.includes('soc-ai')) {
+  if (a.docker && labs.includes(DOCKER_MISSION)) {
     const av = dockerAvailability(a)
     if (av.ok) docker = true
     else skipped.push({ id: DOCKER_LAB.id, reason: av.reason })
@@ -165,12 +186,14 @@ export function plan(answers) {
     labs,
     skipped,
     docker,
+    // which AI parts this Workbench has
+    parts: Object.fromEntries(AI_PARTS.map((part) => [part.id, part.uses(labs, docker)])),
     ai: a.ai,
     aiFor: aiFor(a),
     // which providers this Workbench uses anywhere (for the pages about the whole Workbench)
     uses: (() => {
       const ai = aiFor(a)
-      const present = AI_PARTS.filter((part) => labs.includes(part.lab) && (part.id !== 'docker' || docker))
+      const present = AI_PARTS.filter((part) => part.uses(labs, docker))
       return { ollama: present.some((p) => ai[p.id] === 'ollama'), openrouter: present.some((p) => ai[p.id] === 'openrouter') }
     })(),
     title: a.title || 'My Cyber Workbench',

@@ -8,7 +8,7 @@ import { choice, code, collapse, embed, ext, h, h2, h3, note, p, practiceNote, r
 export function knowIndex(plan) {
   const items = []
   if (plan.docker) items.push('**Docker**: how the real Splunk lab runs on your laptop.')
-  if (plan.labs.includes('soc-ai')) items.push('**Splunk**: what a SIEM is, and how the logs are organised.', '**The MCP server**: how the AI is allowed to search, and nothing more.')
+  if (plan.parts.soc) items.push('**Splunk**: what a SIEM is, and how the logs are organised.', '**The MCP server**: how the AI is allowed to search, and nothing more.')
   items.push('**AI choices**: local or cloud, privacy, cost and keys.', '**Lab safety**: the rules that keep you and your machine safe.')
   return h(
     p('Each page here is short and ends with a practice question. Read them before you set anything up: knowing what each piece does makes the error messages make sense later.'),
@@ -124,7 +124,7 @@ export function mcpPage(plan) {
       { text: 'Only the prompt can stop it' },
     ], {
       incorrect: '`delete` is not on the MCP server\'s list of allowed commands, so security.py refuses it before Splunk sees it. The service account also has no delete permission.',
-      correct: 'Right: this is why guardrails live in code. You will see this exact trick in lab 2.',
+      correct: 'Right: this is why guardrails live in code. You will see this exact trick in Reading logs by eye.',
     }),
   )
 }
@@ -134,8 +134,8 @@ const PROVIDER_NAME = { none: 'No AI', ollama: AI.ollama.label, openrouter: AI.o
 /** Which AI each part of this Workbench uses (rows only for the parts it has). */
 export function aiPartsRows(plan) {
   const rows = []
-  if (plan.labs.includes('linux-files')) rows.push(['Lab 1: the terminal\'s AI hints', PROVIDER_NAME[plan.aiFor.terminal]])
-  if (plan.labs.includes('soc-ai')) rows.push(['Lab 4: the SOC analyst', PROVIDER_NAME[plan.aiFor.soc]])
+  if (plan.parts.terminal) rows.push(['The terminal\'s AI hints and checks', PROVIDER_NAME[plan.aiFor.terminal]])
+  if (plan.parts.soc) rows.push(['The SOC analyst and mission checks', PROVIDER_NAME[plan.aiFor.soc]])
   if (plan.docker) rows.push(['The real Splunk lab (Open WebUI)', PROVIDER_NAME[plan.aiFor.docker]])
   return rows
 }
@@ -151,7 +151,7 @@ export function aiPage(plan) {
     rows.length ? table(['Part', 'AI'], rows, 'Your AI for each part') : '',
     table(['', AI.ollama.label, AI.openrouter.label], [
       ['Privacy', 'Everything stays on your laptop.', 'Your questions, and the logs the AI reads, are sent to OpenRouter and the model\'s provider.'],
-      ['Cost', 'Free after the download.', `Pay per use with your own key. Estimate for lab 4: about $${est.usd.toFixed(2)} for ${COST_MODEL.weeks} weeks.`],
+      ['Cost', 'Free after the download.', `Pay per use with your own key. Estimate for a SOC mission: about $${est.usd.toFixed(2)} for ${COST_MODEL.weeks} weeks.`],
       ['Hardware', `About ${AI.ollama.minMemoryGb} GB of memory or more for \`${AI.ollama.model}\` (a ${AI.ollama.modelSizeGb} GB download).`, 'Any laptop that runs the rest of the lab.'],
       ['Quality and speed', 'Good, but slower on smaller machines.', `${AI.openrouter.modelName} is fast and good at tool use.`],
       ['Works offline', 'Yes.', 'No.'],
@@ -160,12 +160,12 @@ export function aiPage(plan) {
       h2('What cloud AI costs'),
       p(`Prices for \`${AI.openrouter.model}\` on OpenRouter, checked ${AI.openrouter.pricesChecked}: $${AI.openrouter.inputPerMillionUsd.toFixed(2)} per million input tokens and $${AI.openrouter.outputPerMillionUsd.toFixed(2)} per million output tokens. A token is roughly three quarters of a word.`),
       table(['Assumption', 'Value'], [
-        ['Weeks of lab 4', String(COST_MODEL.weeks)],
+        ['Weeks of SOC missions', String(COST_MODEL.weeks)],
         ['Investigation questions per week', String(COST_MODEL.questionsPerWeek)],
         ['Input tokens per question (each tool call resends the chat so far)', COST_MODEL.inputTokensPerQuestion.toLocaleString('en-US')],
         ['Output tokens per question', COST_MODEL.outputTokensPerQuestion.toLocaleString('en-US')],
         ['Estimated total', `$${est.usd.toFixed(2)} for ${est.questions} questions`],
-      ], 'Cost estimate for lab 4'),
+      ], 'Cost estimate for SOC missions'),
       p('Set a credit limit on your key at OpenRouter so a mistake can never cost more than you chose.'),
     ) : '',
     h2('Keep your API key safe'),
@@ -182,7 +182,7 @@ export function aiPage(plan) {
       raw(`OpenRouter: browse ${ext(AI.openrouter.modelsUrl, 'models that support tools')} and copy the exact model id, such as <code>${AI.openrouter.model}</code>.`),
     ]),
     p('The **Set up your lab** and **My lab\'s controls** pages show where to put the model name.'),
-    plan.uses.ollama || plan.labs.includes('linux-files') || plan.labs.includes('soc-ai') ? h(
+    plan.uses.ollama || plan.parts.terminal || plan.parts.soc ? h(
       h2('Using Ollama from a web page'),
       p(`The labs in your Workbench (the terminal's hints and the SOC analyst) ask your local Ollama from the browser. Two one-time fixes make that work:`),
       collapse('Fix 1: let the web page talk to Ollama (OLLAMA_ORIGINS)', h(
@@ -208,11 +208,11 @@ export function aiPage(plan) {
 export function aiSettingsPage(plan) {
   const parts = []
   const q = new URLSearchParams()
-  if (plan.labs.includes('linux-files')) {
+  if (plan.parts.terminal) {
     parts.push('terminal')
     q.set('terminal', plan.aiFor.terminal)
   }
-  if (plan.labs.includes('soc-ai')) {
+  if (plan.parts.soc) {
     parts.push('soc')
     q.set('soc', plan.aiFor.soc)
   }
@@ -256,7 +256,7 @@ export function safetyPage(plan) {
       { text: 'Ask the same question until it says something else' },
     ], {
       incorrect: 'The AI\'s answer is a claim, not proof. Open its tool calls, check the evidence, and remember that log data can be written to mislead it.',
-      correct: 'Right: verify the evidence. You will compare your own reading with the AI\'s in labs 2 and 4.',
+      correct: 'Right: verify the evidence. You will compare your own reading with the AI\'s in Reading logs by eye and the suspicious account mission.',
     }),
     choice('Where should the lab\'s passwords and your API key be kept?', [
       { text: 'In the .env file, which git ignores', correct: true },

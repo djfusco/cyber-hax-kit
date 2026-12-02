@@ -23,17 +23,17 @@ export function labNotebook(labId) {
     write('The evidence for each finding'),
   ]
   const extra = {
-    'linux-files': [write('Which command told me the file type, and how I knew'), write('One thing I would check next')],
+    'dispatch-bin': [write('Which command told me the file type, and how I knew'), write('One thing I would check next')],
     'log-reading': [write('My timeline (time, host, account, what happened)'), write('Lines that looked suspicious but were normal, and why')],
     'crypto-basics': [write('Encoding, hashing and encryption in my own words'), write('One place I have seen each of them')],
-    'soc-ai': [
+    'suspicious-account': [
       write('The AI analyst\'s findings'),
       raw('<h2>My findings compared with the AI\'s</h2>'),
-      table(['Finding', 'I found it (lab 2)', 'The AI found it', 'I checked the evidence'], [['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'Comparison'),
+      table(['Finding', 'I found it (Reading logs by eye)', 'The AI found it', 'I checked the evidence'], [['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'Comparison'),
       write('Where the AI was wrong, missed something, or was tricked'),
     ],
   }
-  return h(p(`Notes for lab ${LAB_INFO[labId].number}: ${LAB_INFO[labId].title}.`), shared, extra[labId] || [], write('One thing I am still unsure about'))
+  return h(p(`Notes for ${LAB_INFO[labId].label}.`), shared, extra[labId] || [], write('One thing I am still unsure about'))
 }
 
 export function portfolioPage(plan) {
@@ -52,9 +52,9 @@ export function licensesPage(plan) {
     ['This Workbench', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
-  if (plan.labs.includes('linux-files')) rows.push([`${TERMINAL.name} (lab 1)`, raw(`Apache-2.0, copied from ${esc(TERMINAL.repoWeb)}. Its Linux image bundles GPL-2.0 software (the kernel and BusyBox) and LGPL BIOS files: see ${ext(plan.kit.linuxSources, 'the source offer')}.`), 'Part of this Kit'])
-  if (plan.labs.includes('crypto-basics')) rows.push(['CyberChef (lab 3)', 'Apache-2.0, by GCHQ: the official release, unchanged.', 'Part of this Kit'])
-  if (plan.labs.includes('soc-ai')) rows.push(['SOC console (lab 4)', `Apache-2.0. Its guardrails, tools, prompt and practice data come from ${LAB.name} (Apache-2.0).`, 'Part of this Kit'])
+  if (plan.parts.terminal) rows.push([`${TERMINAL.name} (the terminal)`, raw(`Apache-2.0, copied from ${esc(TERMINAL.repoWeb)}. Its Linux image bundles GPL-2.0 software (the kernel and BusyBox) and LGPL BIOS files: see ${ext(plan.kit.linuxSources, 'the source offer')}.`), 'Part of this Kit'])
+  if (plan.labs.includes('crypto-basics')) rows.push(['CyberChef', 'Apache-2.0, by GCHQ: the official release, unchanged.', 'Part of this Kit'])
+  if (plan.parts.soc) rows.push(['SOC console', `Apache-2.0. Its guardrails, tools, prompt and practice data come from ${LAB.name} (Apache-2.0).`, 'Part of this Kit'])
   if (plan.docker) {
     rows.push(
       [LAB.name, 'Apache-2.0. The lab files come with this Kit as a zip.', 'You download it from the Kit'],

@@ -14,7 +14,7 @@ const answers = fc.record({
   memoryGb: fc.oneof(fc.integer({ min: -10, max: 5000 }), fc.string(), fc.constant(null)),
   appleSilicon: fc.oneof(fc.boolean(), fc.anything()),
   ai: fc.oneof(fc.constantFrom('ollama', 'openrouter', 'none'), fc.string()),
-  labs: fc.oneof(fc.subarray(['linux-files', 'log-reading', 'crypto-basics', 'soc-ai']), fc.array(fc.string()), fc.anything()),
+  labs: fc.oneof(fc.subarray(['dispatch-bin', 'linux-file-permissions', 'log-reading', 'crypto-basics', 'suspicious-account']), fc.array(fc.string()), fc.anything()),
   title: fc.oneof(fc.string(), fc.string({ unit: 'binary' }), fc.constantFrom('<img src=x onerror=alert(1)>', '"><script>', '../../etc', '\u0000‮')),
 }, { requiredKeys: [] })
 

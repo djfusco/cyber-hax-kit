@@ -7,7 +7,8 @@
 // ships, so the zip carries no JavaScript of its own.
 
 import { HAX } from './data/facts.js'
-import { LAB_INFO, plan as makePlan } from './kit.js'
+import { LAB_INFO, labById, labSlug, plan as makePlan } from './kit.js'
+import { aiForLab, genericBriefing, genericHints, genericTasks, myProgressPage } from './content/catalog-pages.js'
 import { kitLinks } from './kit-links.js'
 import { aiPage, aiSettingsPage, dockerPage, knowIndex, mcpPage, safetyPage, splunkPage } from './content/know.js'
 import { diagramKey, startPage } from './content/start.js'
@@ -24,15 +25,16 @@ export function outline(planIn) {
   const page = (slug, title, description, html, children = [], files = []) => ({ slug, title, description, html: String(html), children, files })
   const know = [
     plan.docker && page('know-before-you-build/docker', 'Docker', 'Images, containers, Compose, ports, volumes and why everything binds to 127.0.0.1.', dockerPage(plan)),
-    plan.labs.includes('soc-ai') && page('know-before-you-build/splunk', 'Splunk', 'What a SIEM is, indexes and sourcetypes, the read-only service account, licensing.', splunkPage(plan)),
-    plan.labs.includes('soc-ai') && page('know-before-you-build/mcp-server', 'The MCP server', 'The five read-only tools and the guardrail layers.', mcpPage(plan)),
+    plan.parts.soc && page('know-before-you-build/splunk', 'Splunk', 'What a SIEM is, indexes and sourcetypes, the read-only service account, licensing.', splunkPage(plan)),
+    plan.parts.soc && page('know-before-you-build/mcp-server', 'The MCP server', 'The five read-only tools and the guardrail layers.', mcpPage(plan)),
     page('know-before-you-build/ai-choices', 'AI choices', 'Local Ollama or cloud OpenRouter: privacy, cost, hardware, keys.', aiPage(plan)),
-    (plan.labs.includes('linux-files') || plan.labs.includes('soc-ai')) && page('know-before-you-build/your-ai-settings', 'Your AI settings', 'Choose the AI for each part and enter your key once.', aiSettingsPage(plan)),
+    (plan.parts.terminal || plan.parts.soc) && page('know-before-you-build/your-ai-settings', 'Your AI settings', 'Choose the AI for each part and enter your key once.', aiSettingsPage(plan)),
     page('know-before-you-build/lab-safety', 'Lab safety', 'The rules every lab follows.', safetyPage(plan)),
   ].filter(Boolean)
 
   const tree = [
-    page('start-here', 'Start here', 'What you chose, what runs where, and the order to do things in.', startPage(plan), [], ['files/what-runs-where.png']),
+    page('start-here', 'Start here', 'Your path, what runs where, and how to come back.', startPage(plan), [], ['files/what-runs-where.png']),
+    page('my-progress', 'My progress', 'Your results across all your Workbenches; download and load them.', myProgressPage(plan)),
     page('know-before-you-build', 'Know before you build', 'Short pages to read first.', knowIndex(plan), know),
   ]
   if (plan.docker) {
@@ -47,26 +49,33 @@ export function outline(planIn) {
       page('my-lab-controls', "My lab's controls", 'Links, commands, scenarios and the audit log.', controlsPage(dockerPlan)),
     )
   }
-  if (plan.labs.length) {
-    tree.push(
-      page('labs', 'Labs', 'The labs you chose.', `<p>Every lab has the same shape: a briefing (the lab's own page), then Tasks, Hints and Check your understanding. Write as you go in your notebook.</p>`,
-        plan.labs.map((id) => {
-          const L = LABS[id]
-          const info = LAB_INFO[id]
-          const labPlan = { ...plan, ai: id === 'linux-files' ? plan.aiFor.terminal : id === 'soc-ai' ? plan.aiFor.soc : plan.ai }
-          const base = `labs/${id}`
-          return page(base, `Lab ${info.number}: ${info.title}`, `Briefing. Runs: ${info.runs}.`, L.briefing(labPlan), [
-            page(`${base}/tasks`, 'Tasks', `Lab ${info.number} tasks.`, L.tasks(labPlan)),
-            page(`${base}/hints`, 'Hints', `Lab ${info.number} hints, from a nudge to the answer.`, L.hints(labPlan)),
-            page(`${base}/check`, 'Check your understanding', `Lab ${info.number} practice questions.`, L.check(labPlan)),
-          ])
-        })),
-    )
+  // one page per lab: the briefing, then Tasks (the runner), Hints, and for Kit-written labs a practice check
+  const labPage = (id) => {
+    const lab = labById(id)
+    const info = LAB_INFO[id]
+    const labPlan = { ...plan, ai: aiForLab(plan, id), labId: id }
+    const base = labSlug(id)
+    const builtin = lab.pages.startsWith('builtin:') ? LABS[lab.pages.slice(8)] : null
+    const children = builtin
+      ? [
+          page(`${base}/tasks`, 'Tasks', `${info.title}: the lab.`, builtin.tasks(labPlan)),
+          page(`${base}/hints`, 'Hints', `${info.title}: hints, from a nudge to the answer.`, builtin.hints(labPlan)),
+          page(`${base}/check`, 'Check your understanding', `${info.title}: practice questions.`, builtin.check(labPlan)),
+        ]
+      : [
+          page(`${base}/tasks`, 'Tasks', `${info.title}: the lab.`, genericTasks(labPlan, id)),
+          page(`${base}/hints`, 'Hints', `${info.title}: hints.`, genericHints(labPlan, id)),
+        ]
+    return page(base, info.title, `${info.label}. ${info.summary}`, builtin ? builtin.briefing(labPlan) : genericBriefing(labPlan, id), children)
   }
+  const skills = plan.labs.filter((id) => LAB_INFO[id].kind === 'skill')
+  const missions = plan.labs.filter((id) => LAB_INFO[id].kind === 'mission')
+  if (skills.length) tree.push(page('skills', 'Skills', 'Guided labs that teach a tool or technique.', '<p>Each skill teaches one thing by doing it. Open a skill, read its briefing, then do it on its Tasks page and press Check my progress.</p>', skills.map(labPage)))
+  if (missions.length) tree.push(page('missions', 'Missions', 'Problems to solve as an analyst.', '<p>A mission is a real problem: you get a briefing and evidence, and decide what happened. Use the skills you practised.</p>', missions.map(labPage)))
   tree.push(
     page('troubleshooting', 'Troubleshooting', 'Quick fixes for Docker, Ollama and OpenRouter.', troubleshootingPage(plan)),
     page('notebook', 'Notebook and portfolio', 'Pages you write in.', notebookIndex(plan), [
-      ...plan.labs.map((id) => page(`notebook/${id}`, `Lab ${LAB_INFO[id].number} notebook`, `Your notes for ${LAB_INFO[id].title}.`, labNotebook(id))),
+      ...plan.labs.map((id) => page(`notebook/${id}`, `Notebook: ${LAB_INFO[id].title}`, `Your notes for ${LAB_INFO[id].title}.`, labNotebook(id))),
       page('notebook/portfolio', 'My portfolio', 'What you can do now, with evidence.', portfolioPage(plan)),
     ]),
     page('licences', 'Licences and credits', 'Where each tool comes from and its terms.', licensesPage(plan)),
@@ -134,7 +143,7 @@ export function buildSite(answers, options = {}) {
     id: siteId,
     title: plan.title,
     author: '',
-    description: `A Cyber Kit Workbench: ${plan.labs.length ? plan.labs.map((id) => `lab ${LAB_INFO[id].number}`).join(', ') : 'no labs yet'}, ${plan.uses.ollama && plan.uses.openrouter ? 'local and cloud AI' : plan.uses.ollama ? 'local AI' : plan.uses.openrouter ? 'cloud AI' : 'no AI'}.`,
+    description: `A Cyber Kit Workbench: ${plan.labs.length ? plan.labs.map((id) => LAB_INFO[id].title).join(', ') : 'no labs yet'}, ${plan.uses.ollama && plan.uses.openrouter ? 'local and cloud AI' : plan.uses.ollama ? 'local AI' : plan.uses.openrouter ? 'cloud AI' : 'no AI'}.`,
     license: 'by-sa',
     metadata: {
       author: {},

@@ -44,7 +44,7 @@ for (const [name, machine] of Object.entries(MACHINES)) {
 
 test('env.example has placeholders only for secrets, and the AI choice filled in', () => {
   for (const ai of ['openrouter', 'ollama']) {
-    const env = buildConfig({ os: 'macos', memoryGb: 128, ai, labs: ['soc-ai'], docker: true }).files['cyberlab-config/env.example']
+    const env = buildConfig({ os: 'macos', memoryGb: 128, ai, labs: ['suspicious-account'], docker: true }).files['cyberlab-config/env.example']
     const vars = Object.fromEntries(env.split('\n').filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.split('=')[0], l.slice(l.indexOf('=') + 1)]))
     for (const k of SECRET_KEYS) {
       assert.ok(k in vars, `${k} present`)
@@ -57,9 +57,9 @@ test('env.example has placeholders only for secrets, and the AI choice filled in
 })
 
 test('config download exists only for Docker labs and never copies lab code', () => {
-  assert.equal(buildConfig({ labs: ['linux-files', 'crypto-basics'] }), null)
-  assert.equal(buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'] }), null, 'browser-only lab 4 needs no config')
-  const cfg = buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'], docker: true })
+  assert.equal(buildConfig({ labs: ['dispatch-bin', 'crypto-basics'] }), null)
+  assert.equal(buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['suspicious-account'] }), null, 'the browser-only mission needs no config')
+  const cfg = buildConfig({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['suspicious-account'], docker: true })
   assert.deepEqual(Object.keys(cfg.files).sort(), ['cyberlab-config/README.md', 'cyberlab-config/env.example', 'cyberlab-config/openwebui-model.json'])
   const all = Object.values(cfg.files).join('\n')
   assert.ok(!/^(import |def |FROM |services:)/m.test(all), 'no code, Dockerfiles or compose files')
@@ -69,7 +69,7 @@ test('config download exists only for Docker labs and never copies lab code', ()
 })
 
 test('the AI is described as read-only and guardrails as code', () => {
-  const html = Object.values(buildSite({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['soc-ai'] }, { siteId: 's', now: 1 }).files).filter((v) => typeof v === 'string').join('\n')
+  const html = Object.values(buildSite({ os: 'macos', memoryGb: 16, ai: 'openrouter', labs: ['suspicious-account'] }, { siteId: 's', now: 1 }).files).filter((v) => typeof v === 'string').join('\n')
   assert.match(html, /read-only/)
   assert.match(html, /security\.py/)
   assert.match(html, /verify the AI/i)

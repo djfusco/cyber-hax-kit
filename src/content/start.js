@@ -58,16 +58,16 @@ export function describeDiagram(plan) {
 export function startPage(plan) {
   const order = []
   order.push('Read **Know before you build** (short pages, each with a practice question).')
-  for (const id of plan.labs) order.push(`Do **Lab ${LAB_INFO[id].number}: ${LAB_INFO[id].title}**.`)
-  if (plan.docker) order.push('Optional, after lab 4: follow **Set up your lab** to run the real Splunk lab on your laptop, until `make smoke` says 6/6 checks passed.')
+  for (const id of plan.labs) order.push(`Do **${LAB_INFO[id].label}** (about ${LAB_INFO[id].minutes} minutes).`)
+  if (plan.docker) order.push('Optional, after the suspicious account mission: follow **Set up your lab** to run the real Splunk lab on your laptop, until `make smoke` says 6/6 checks passed.')
   order.push('Write as you go in **Notebook and portfolio**.')
 
-  const rows = plan.labs.map((id) => [`Lab ${LAB_INFO[id].number}: ${LAB_INFO[id].title}`, LAB_INFO[id].runs])
+  const rows = plan.labs.map((id) => [LAB_INFO[id].label, LAB_INFO[id].runs])
   const skipped = plan.skipped.length
     ? note(
         'warning',
         'Labs left out for this machine',
-        h(plan.skipped.map((s) => { const info = LAB_INFO[s.id] || DOCKER_LAB; return p(`Lab ${info.number} (${info.title}): ${s.reason}`) })),
+        h(plan.skipped.map((s) => { const info = LAB_INFO[s.id] || DOCKER_LAB; return p(`${info.label}: ${s.reason}`) })),
       )
     : ''
   const os = { macos: 'macOS', windows: 'Windows', linux: 'Linux', chromeos: 'ChromeOS' }[plan.answers.os]
@@ -80,7 +80,7 @@ export function startPage(plan) {
       ['Machine', machine],
       ...aiPartsRows(plan).map(([part, ai]) => [part, ai]),
       ...(aiPartsRows(plan).length ? [] : [['AI', AI_SUMMARY.none]]),
-      ['Labs', plan.labs.length ? plan.labs.map((id) => `Lab ${LAB_INFO[id].number}`).join(', ') : 'None yet'],
+      ['Labs', plan.labs.length ? plan.labs.map((id) => LAB_INFO[id].title).join(', ') : 'None yet'],
     ], 'Your choices'),
     skipped,
     h2('What runs where'),

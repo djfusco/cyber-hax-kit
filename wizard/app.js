@@ -8,7 +8,7 @@
 // there.
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
-import { AI_CHOICES, AI_PARTS, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { AI_CHOICES, AI_PARTS, DEFAULT_ANSWERS, DOCKER_LAB, DOCKER_MISSION, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
 import { buildSite, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
@@ -54,7 +54,7 @@ function renderPresets() {
   row.replaceChildren(...PRESETS.map((p) => el('button', {
     type: 'button', class: 'secondary', 'aria-pressed': String(state.preset === p.id),
     onclick: () => applyPreset(p),
-  }, `${p.label}: labs ${p.labs.map((id) => LAB_INFO[id].number).join(' + ')}`)))
+  }, `${p.label}: ${p.labs.length} labs`)))
 }
 
 function applyPreset(p) {
@@ -62,7 +62,7 @@ function applyPreset(p) {
   state.labsTouched = true
   state.answers = { ...state.answers, goal: p.goal, labs: [...p.labs] }
   renderAll()
-  setResult(`Preset "${p.label}" chosen: labs ${p.labs.map((id) => LAB_INFO[id].number).join(', ')}. Check your setup in step 2.`, '')
+  setResult(`Preset "${p.label}" chosen: ${p.labs.map((id) => LAB_INFO[id].title).join(', ')}. Check your AI choice in step 2.`, '')
 }
 
 function renderGoals() {
@@ -124,31 +124,43 @@ function renderAdvice() {
 }
 
 function renderLabs() {
-  const a = state.answers
-  $('#labs').replaceChildren(...LAB_IDS.map((id) => {
-    const info = LAB_INFO[id]
-    const av = labAvailability(id, a)
-    const cid = `lab-${id}`
-    const whyId = `${cid}-why`
-    return el('div', { class: `lab${av.ok ? '' : ' unavailable'}` },
-      el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: av.ok && a.labs.includes(id), disabled: !av.ok, 'aria-describedby': av.ok ? `${cid}-runs` : `${cid}-runs ${whyId}` }),
-      el('label', { for: cid }, el('strong', { text: `Lab ${info.number}: ${info.title}` })),
-      el('p', { class: 'runs', id: `${cid}-runs`, text: `Runs: ${info.runs}.` }),
-      av.ok ? null : el('p', { class: 'why', id: whyId, text: `Not available: ${av.reason}` }))
-  }))
+  const group = (kind, heading, intro) => [
+    el('h3', { text: heading }),
+    el('p', { class: 'help', text: intro }),
+    ...LAB_IDS.filter((id) => LAB_INFO[id].kind === kind).map(labRow),
+  ]
+  $('#labs').replaceChildren(
+    ...group('skill', 'Skills', 'Guided labs that teach a tool or technique.'),
+    ...group('mission', 'Missions', 'Problems to solve as an analyst, using your skills.'),
+  )
   renderDocker()
+}
+
+function labRow(id) {
+  const a = state.answers
+  const info = LAB_INFO[id]
+  const av = labAvailability(id, a)
+  const cid = `lab-${id}`
+  const whyId = `${cid}-why`
+  const level = `${info.level[0].toUpperCase()}${info.level.slice(1)}`
+  const builds = info.buildsOn.length ? ` Builds on: ${info.buildsOn.map((b) => (LAB_INFO[b] ? LAB_INFO[b].title : b)).join(', ')}.` : ''
+  return el('div', { class: `lab${av.ok ? '' : ' unavailable'}` },
+    el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: av.ok && a.labs.includes(id), disabled: !av.ok, 'aria-describedby': av.ok ? `${cid}-runs` : `${cid}-runs ${whyId}` }),
+    el('label', { for: cid }, el('strong', { text: info.title })),
+    el('p', { class: 'runs', id: `${cid}-runs`, text: `${info.summary} ${level}, about ${info.minutes} minutes. ${info.runs}.${builds}` }),
+    av.ok ? null : el('p', { class: 'why', id: whyId, text: `Not available: ${av.reason}` }))
 }
 
 function renderDocker() {
   const a = state.answers
   const av = dockerAvailability(a)
-  const needsLab4 = !a.labs.includes('soc-ai')
+  const needsLab4 = !a.labs.includes(DOCKER_MISSION)
   const ok = av.ok && !needsLab4
-  const reason = needsLab4 ? 'Pick lab 4 first: the real Splunk lab is its advanced version.' : av.reason
+  const reason = needsLab4 ? `Pick the mission "${LAB_INFO[DOCKER_MISSION] ? LAB_INFO[DOCKER_MISSION].title : DOCKER_MISSION}" first: the real Splunk lab is its advanced version.` : av.reason
   $('#docker-opt').replaceChildren(el('div', { class: `lab${ok ? '' : ' unavailable'}` },
     el('input', { type: 'checkbox', id: 'docker', name: 'docker', checked: ok && a.docker, disabled: !ok, 'aria-describedby': ok ? 'docker-runs' : 'docker-runs docker-why' }),
-    el('label', { for: 'docker' }, el('strong', { text: `Lab ${DOCKER_LAB.number}: ${DOCKER_LAB.title}` })),
-    el('p', { class: 'runs', id: 'docker-runs', text: 'Runs: Splunk, the MCP server and Open WebUI in Docker on your laptop, with the same logs as lab 4. Needs Docker Desktop and about 20 GB of disk. Every other lab runs in the Workbench.' }),
+    el('label', { for: 'docker' }, el('strong', { text: DOCKER_LAB.label })),
+    el('p', { class: 'runs', id: 'docker-runs', text: 'Runs: Splunk, the MCP server and Open WebUI in Docker on your laptop, with the same logs as the mission. Needs Docker Desktop and about 20 GB of disk. Every other lab runs in the Workbench.' }),
     ok ? null : el('p', { class: 'why', id: 'docker-why', text: `Not available: ${reason}` })))
 }
 
@@ -157,15 +169,15 @@ function renderSummary() {
   const rows = [
     ['Goal', GOALS.find((g) => g.id === p.answers.goal).label],
     ['Computer', `${OSES.find((o) => o.id === p.answers.os).label}, ${p.answers.memoryGb} GB${p.answers.os === 'macos' ? (p.answers.appleSilicon ? ', Apple Silicon' : ', Intel') : ''}`],
-    ...(p.labs.includes('linux-files') ? [['AI for lab 1 hints', AI_CHOICES.find((c) => c.id === p.aiFor.terminal).label]] : []),
-    ...(p.labs.includes('soc-ai') ? [['AI for the SOC analyst', AI_CHOICES.find((c) => c.id === p.aiFor.soc).label]] : []),
+    ...(p.parts.terminal ? [['AI for the terminal', AI_CHOICES.find((c) => c.id === p.aiFor.terminal).label]] : []),
+    ...(p.parts.soc ? [['AI for the SOC analyst', AI_CHOICES.find((c) => c.id === p.aiFor.soc).label]] : []),
     ...(p.docker ? [['AI for the real Splunk lab', AI_CHOICES.find((c) => c.id === p.aiFor.docker).label]] : []),
-    ['Labs', p.labs.length ? p.labs.map((id) => `Lab ${LAB_INFO[id].number}: ${LAB_INFO[id].title}`).join('; ') : 'None (your Workbench will still have the guides and notebook)'],
-    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (lab 4 runs in the Workbench)'],
+    ['Labs', p.labs.length ? p.labs.map((id) => LAB_INFO[id].label).join('; ') : 'None (your Workbench will still have the guides and notebook)'],
+    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (every lab runs in the Workbench)'],
   ]
   const table = el('table', { class: 'summary-table' }, el('caption', { class: 'help', text: 'Your Workbench will be built for these choices.' }),
     el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', text: k }), el('td', { text: v })))))
-  const skipped = p.skipped.map((s) => el('div', { class: 'note' }, `Lab ${(LAB_INFO[s.id] || DOCKER_LAB).number} left out: ${s.reason}`))
+  const skipped = p.skipped.map((s) => el('div', { class: 'note' }, `${(LAB_INFO[s.id] || DOCKER_LAB).label} left out: ${s.reason}`))
   $('#summary').replaceChildren(table, ...skipped)
   $('#download-config').hidden = !p.docker
 }

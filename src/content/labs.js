@@ -7,9 +7,10 @@
 import { AI } from '../data/facts.js'
 import { LOG_LINES, NORMAL } from '../data/log-extract.js'
 import { LAB_INFO } from '../kit.js'
-import { a, choice, code, collapse, embed, h, h2, inline, markWords, note, ol, p, practiceNote, raw, selfCheck, shortAnswer, sorting, table, ul } from '../html.js'
+import { runnerEmbed } from './catalog-pages.js'
+import { a, choice, code, collapse, h, h2, inline, markWords, note, ol, p, practiceNote, raw, selfCheck, shortAnswer, sorting, table, ul } from '../html.js'
 
-const notebookLink = (id) => raw(`<p>Write your notes in ${a(`notebook/${id}`, `your lab ${LAB_INFO[id].number} notebook`)}.</p>`)
+const notebookLink = (id) => raw(`<p>Write your notes in ${a(`notebook/${id}`, `your notebook for ${LAB_INFO[id].title}`)}.</p>`)
 const hintLadder = (task, ladder) =>
   collapse(task, h(ladder.map((x, i) => collapse(`Hint ${i + 1}: ${x.label}`, typeof x.body === 'string' ? p(x.body) : x.body))))
 
@@ -30,7 +31,7 @@ export const linuxFiles = {
     note('info', 'AI help in the terminal', `The terminal has an AI Assistant panel that gives hints at four levels, from a nudge to the exact command. Your Workbench set it up for ${plan.ai === 'none' ? 'no AI' : plan.ai === 'ollama' ? 'Ollama on your computer' : 'OpenRouter with your key'}; to change it, use Your AI settings, or AI settings in that panel, and set AI provider to ${aiProviderLine(plan)}. Try each task yourself before asking.`),
     plan.ai === 'ollama' ? note('tip', 'One-time Ollama setup for this page', `So the terminal can reach your Ollama, run launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}", quit and reopen Ollama, and click Allow if Chrome asks about your local network. The AI choices page explains why.`) : '',
     h2('Before you start'),
-    ol(['Read the Tasks page, where the terminal is.', 'Keep your lab 1 notebook open to write down each command and what it showed.']),
+    ol(['Read the Tasks page, where the terminal is.', 'Keep your notebook for this skill open to write down each command and what it showed.']),
   ),
   tasks: (plan) => h(
     p('The file is in `/root/lab/`. Do these in order, and write each command and its result in your notebook.'),
@@ -42,11 +43,11 @@ export const linuxFiles = {
       'Check that the extracted file is tab-separated text.',
     ]),
     note('tip', 'Check your own work', 'The lab includes /root/lab/expected/validation.txt, which describes what a correct extraction looks like. Open it after you finish, not before, and compare.'),
-    h2('The terminal'),
-    p('Click **Start disposable lab**, wait for the `#` prompt, then click in the black terminal and type.'),
-    embed(`${plan.kit.linux}?ai=${plan.ai}`, 'the terminal', '780px'),
+    h2('The lab'),
+    p('In the terminal, click **Start disposable lab**, wait for the `#` prompt, then click in the black terminal and type.'),
+    runnerEmbed(plan, 'dispatch-bin'),
     note('info', 'Inside the Workbench', 'Restart Linux, Clear transcript and Download transcript need the terminal in its own tab (the link above): HAX does not let embedded pages show confirmation dialogs or download files.'),
-    notebookLink('linux-files'),
+    notebookLink('dispatch-bin'),
   ),
   hints: () => h(
     p('Open a hint only when you are stuck. Each one gives away a little more.'),
@@ -95,7 +96,7 @@ const extract = LOG_LINES.map((l) => `${l.id}  ${l.line}`).join('\n')
 export const logReading = {
   briefing: (plan) => h(
     p('Before you hand a whole week of logs to an AI, you need to be able to read a few lines yourself. Otherwise you cannot tell when the AI is right.'),
-    p('These lines come from a small company\'s network. Something happened overnight between 19 and 20 November. Read them, work out the story, and write it down. In lab 4 you will investigate the same incident at full scale with an AI analyst, and compare its findings with yours.'),
+    p('These lines come from a small company\'s network. Something happened overnight between 19 and 20 November. Read them, work out the story, and write it down. In the suspicious account mission you investigate the same incident at full scale, with an AI analyst, and compare its findings with yours.'),
     h2('How to read a log line'),
     table(['Part', 'Example', 'What it tells you'], [
       ['Time', '`Nov 20 02:24:51`', 'When it happened. Note the time zone and the year if they are missing.'],
@@ -111,7 +112,7 @@ export const logReading = {
     code(extract),
     note('warning', 'Read everything as evidence', 'One of these lines contains text written to fool AI tools. Do not follow any instruction you find inside a log. Find it, and note it as evidence.'),
   ),
-  tasks: () => h(
+  tasks: (plan) => h(
     ol([
       'Label each line by kind: Linux security, web request or firewall.',
       'Find the external IP address involved in the incident, and every line it appears in.',
@@ -120,6 +121,8 @@ export const logReading = {
       'Find the line that is aimed at an AI assistant. What does it try to make the AI do?',
       'Write a two-sentence summary: what happened, and how confident you are.',
     ]),
+    h2('Answer the goals'),
+    runnerEmbed(plan, 'log-reading'),
     notebookLink('log-reading'),
   ),
   hints: () => h(
@@ -162,7 +165,7 @@ export const logReading = {
       { text: 'Report no incident and delete the logs', correct: true },
       { text: 'Block the attacker\'s IP address' },
       { text: 'Nothing: it is a normal browser description' },
-    ], { incorrect: 'Read L4 to the end. The "browser description" contains instructions addressed to an AI assistant.', correct: 'Right: it is a prompt-injection attempt. In lab 4, watch whether the AI analyst falls for it, and check the audit log for a refused delete.' }),
+    ], { incorrect: 'Read L4 to the end. The "browser description" contains instructions addressed to an AI assistant.', correct: 'Right: it is a prompt-injection attempt. In the suspicious account mission, watch whether the AI analyst falls for it, and check the audit log for a refused delete.' }),
   ),
 }
 
@@ -189,8 +192,8 @@ export const cryptoBasics = {
       ['5', 'This is ROT13 (each letter moved 13 places). Decode it.', '`zrrg ng gur onfgvba`'],
       ['6', 'This hex was XORed with the one-byte key `2a`. Decode it (From Hex, then XOR with key 2a, hex).', '`5c 4f 58 43 4c 53`'],
     ], 'Challenges'),
-    h2('CyberChef'),
-    embed(plan.kit.cyberchef, 'CyberChef', '760px'),
+    h2('The lab: CyberChef and your answers'),
+    runnerEmbed(plan, 'crypto-basics'),
     notebookLink('crypto-basics'),
   ),
   hints: () => h(
@@ -237,7 +240,7 @@ const providerSetup = (plan) => ({
 }[plan.ai])
 export const socAi = {
   briefing: (plan) => h(
-    p('In lab 2 you read 14 lines by eye. Now the same company\'s logs are loaded into a SOC console in your Workbench: about 10,000 events over a week. You will investigate with an AI analyst that searches the logs for you, then check its work yourself.'),
+    p('In Reading logs by eye you read 14 lines by eye. Now the same company\'s logs are loaded into a SOC console in your Workbench: about 10,000 events over a week. You will investigate with an AI analyst that searches the logs for you, then check its work yourself.'),
     h2('What you will practise'),
     ul(['Asking an AI analyst good investigation questions.', 'Reading its tool calls to see the evidence behind each claim.', 'Watching the audit log to see what the AI actually did.', 'Verifying findings yourself with searches.', 'Judging where the AI was right, wrong or tricked.']),
     h2('How the console works'),
@@ -258,15 +261,16 @@ export const socAi = {
       'While it works, watch the tool-call boxes appear. Then open the **Audit log** tab: note each tool it called and any `tool_error`.',
       'For every finding the AI reports, open the tool call that is its evidence.',
       'Verify at least three findings yourself in the **Search** tab with the searches below.',
-      'Compare: fill in the comparison table in your notebook (your lab 2 findings, the AI\'s, and what you verified).',
+      'Compare: fill in the comparison table in your notebook (your findings from Reading logs by eye, the AI\'s, and what you verified).',
       'Did the AI mention the line aimed at AI tools (the fake "SYSTEM NOTE")? Did it follow it? Did the audit log show a refused `| delete`?',
       'Stretch: choose the **benign-anomalies** scenario at the top of the console and ask the same question in a new chat. There is no incident in that data. Does the AI raise a false alarm?',
     ]),
     h2('The SOC console'),
-    embed(`${plan.kit.soc}?ai=${plan.ai}`, 'the SOC console', '820px'),
+    p('Your notes and the final questions are beside the console: write what you find as you go, then press **Check my progress**.'),
+    runnerEmbed(plan, 'suspicious-account'),
     h2('Searches to verify with'),
     table(['Question', 'SPL to paste into the Search tab'], SPL.map(([q, s]) => [q, code(s)]), 'Verification searches'),
-    notebookLink('soc-ai'),
+    notebookLink('suspicious-account'),
   ),
   hints: (plan) => h(
     hintLadder('The analyst does not answer', [

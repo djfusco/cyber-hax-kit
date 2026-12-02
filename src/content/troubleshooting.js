@@ -34,7 +34,7 @@ export function troubleshootingPage(plan) {
       ], 'Docker problems'),
     )
   }
-  if (local || plan.labs.includes('linux-files') || plan.labs.includes('soc-ai')) {
+  if (local || plan.parts.terminal || plan.parts.soc) {
     parts.push(
       h2('Ollama'),
       table(['Problem', 'Cause', 'Fix'], [
@@ -46,7 +46,7 @@ export function troubleshootingPage(plan) {
       ], 'Ollama problems'),
     )
   }
-  if (cloud || plan.labs.includes('linux-files')) {
+  if (cloud || plan.parts.terminal) {
     parts.push(
       h2('OpenRouter'),
       table(['Problem', 'Cause', 'Fix'], [

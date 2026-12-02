@@ -30,6 +30,6 @@ export function controlsPage(plan) {
       'To switch between local and cloud AI, change `AI_PROVIDER` too (`ollama` or `openrouter`), and set `OPENROUTER_API_KEY` for cloud.',
     ]),
     plan.ai === 'ollama' ? h(h2('Working offline'), p(`With local AI the lab works with Wi-Fi off. To check every hop, turn Wi-Fi off, wait 30 seconds, reload the page, then run \`${m.offline.cmd}\`.`)) : '',
-    plan.labs.includes('soc-ai') ? raw(`<p>Next: ${a('labs/soc-ai', `Lab ${LAB_INFO['soc-ai'].number}: ${LAB_INFO['soc-ai'].title}`)}.</p>`) : '',
+    plan.labs.includes('suspicious-account') ? raw(`<p>Next: ${a('missions/suspicious-account', LAB_INFO['suspicious-account'].label)}.</p>`) : '',
   )
 }

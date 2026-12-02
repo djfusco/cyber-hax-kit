@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LAB_IDS, PRESETS, dockerAvailability, labAvailability, normalizeAnswers, plan } from '../src/kit.js'
+import { LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
 import { kitBase, kitLinks } from '../src/kit-links.js'
 import { buildConfig } from '../src/build-config.js'
 import { buildSite, outline } from '../src/build-site.js'
@@ -14,7 +14,7 @@ for (const preset of PRESETS) {
       assert.deepEqual(result.problems, [], 'no errors and no warnings (no custom JavaScript)')
       assert.ok(siteJson.items.length >= 8)
       for (const item of siteJson.items) assert.ok(files[item.location], `page file for ${item.slug}`)
-      for (const id of p.labs) assert.ok(siteJson.items.some((i) => i.slug === `labs/${id}`), `lab page ${id}`)
+      for (const id of p.labs) assert.ok(siteJson.items.some((i) => i.slug === labSlug(id)), `lab page ${id}`)
     })
   }
 }
@@ -80,21 +80,28 @@ test('every question element has feedback and every Know page ends with a check'
   }
 })
 
-test('labs have the same shape: briefing, tasks, hints, check, notebook', () => {
+test('labs have the same shape: briefing, tasks, hints, notebook, and a check for Kit-written labs', () => {
   const { siteJson } = buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32 }, { siteId: 's', now: 1 })
   const slugs = new Set(siteJson.items.map((i) => i.slug))
-  for (const id of LAB_IDS) for (const s of [`labs/${id}`, `labs/${id}/tasks`, `labs/${id}/hints`, `labs/${id}/check`, `notebook/${id}`]) assert.ok(slugs.has(s), s)
+  for (const s of ['skills', 'missions', 'my-progress']) assert.ok(slugs.has(s), s)
+  for (const id of LAB_IDS) {
+    const b = labSlug(id)
+    const want = [b, `${b}/tasks`, `${b}/hints`, `notebook/${id}`]
+    if (labById(id).pages.startsWith('builtin:')) want.push(`${b}/check`)
+    for (const s of want) assert.ok(slugs.has(s), s)
+  }
+  assert.ok(slugs.has('skills/linux-file-permissions/tasks'), 'a generated lab has its pages')
 })
 
 test('Docker sections appear only when the student opts in to the real lab', () => {
   const slugs = (a) => buildSite(a, { siteId: 's', now: 1 }).siteJson.items.map((i) => i.slug)
-  const without = slugs({ labs: ['linux-files', 'crypto-basics'] })
+  const without = slugs({ labs: ['dispatch-bin', 'crypto-basics'] })
   assert.ok(!without.includes('set-up-your-lab'))
   assert.ok(!without.includes('know-before-you-build/docker'))
-  const browserOnly = slugs({ labs: ['soc-ai'], ai: 'openrouter', memoryGb: 16 })
-  assert.ok(browserOnly.includes('know-before-you-build/mcp-server'), 'lab 4 still explains the tools')
+  const browserOnly = slugs({ labs: ['suspicious-account'], ai: 'openrouter', memoryGb: 16 })
+  assert.ok(browserOnly.includes('know-before-you-build/mcp-server'), 'the mission still explains the tools')
   assert.ok(!browserOnly.includes('set-up-your-lab'), 'no Docker setup unless asked for')
-  const withDocker = slugs({ labs: ['soc-ai'], ai: 'openrouter', memoryGb: 16, docker: true })
+  const withDocker = slugs({ labs: ['suspicious-account'], ai: 'openrouter', memoryGb: 16, docker: true })
   for (const s of ['set-up-your-lab', 'set-up-your-lab/install-the-tools', 'my-lab-controls', 'know-before-you-build/docker']) assert.ok(withDocker.includes(s), s)
 })
 
@@ -103,7 +110,8 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true }, { siteId: 's', now: 1, kitUrl })
   const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
   const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(sources.map((u) => u.split('?')[0]).sort(), [`${kitUrl}labs/cyberchef/`, `${kitUrl}labs/linux/`, `${kitUrl}labs/settings/`, `${kitUrl}labs/soc/`])
+  assert.deepEqual([...new Set(sources.map((u) => u.split('?')[0]))].sort(), [`${kitUrl}labs/progress/`, `${kitUrl}labs/runner/`, `${kitUrl}labs/settings/`])
+  for (const id of LAB_IDS) assert.ok(sources.some((u) => u.startsWith(`${kitUrl}labs/runner/?lab=${id}`)), `runner for ${id}`)
   for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
   assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
   assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(html), 'no outside copies of the labs')
@@ -117,10 +125,11 @@ test('each part can use a different AI, and the labs start with that choice', ()
   assert.deepEqual(p.uses, { ollama: true, openrouter: true })
   const { files } = buildSite(a, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
   const html = Object.entries(files).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
-  assert.ok(html.includes('source="https://k.test/labs/linux/?ai=ollama"'))
-  assert.ok(html.includes('source="https://k.test/labs/soc/?ai=openrouter"'))
+  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=linux-file-permissions&amp;ai=ollama"'))
+  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=suspicious-account&amp;ai=openrouter"'))
+  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=crypto-basics"'), 'labs without AI get no ai setting')
   assert.ok(/labs\/settings\/\?terminal=ollama&amp;soc=openrouter&amp;parts=terminal%2Csoc/.test(html))
-  assert.match(html, /Lab 1: the terminal&#39;s AI hints<\/td><td>Local AI with Ollama/)
+  assert.match(html, /terminal&#39;s AI hints and checks<\/td><td>Local AI with Ollama/)
   // the Docker lab's pages and config follow the Docker part's choice
   const env = buildConfig(a).files['cyberlab-config/env.example']
   assert.match(env, /AI_PROVIDER=ollama/)
@@ -147,17 +156,17 @@ test('every lab runs in the browser; the Docker add-on keeps the machine rules',
   assert.equal(av({ os: 'windows', memoryGb: 64, ai: 'openrouter' }), false, 'macOS only for now')
   assert.match(dockerAvailability({ os: 'macos', memoryGb: 32, ai: 'ollama' }).reason, /choose cloud AI/)
   const p = plan({ os: 'macos', memoryGb: 32, ai: 'ollama', labs: LAB_IDS, docker: true })
-  assert.deepEqual(p.labs, LAB_IDS, 'lab 4 itself is kept')
+  assert.deepEqual(p.labs, LAB_IDS, 'the mission itself is kept')
   assert.deepEqual(p.skipped.map((s) => s.id), ['soc-docker'])
   assert.equal(p.docker, false)
-  assert.equal(plan({ labs: ['linux-files'], docker: true, ai: 'openrouter' }).docker, false, 'Docker only comes with lab 4')
+  assert.equal(plan({ labs: ['dispatch-bin'], docker: true, ai: 'openrouter' }).docker, false, 'Docker only comes with the mission')
 })
 
 test('odd answers are normalised, never crash, and still build a valid site', () => {
   const odd = [
     undefined, null, 42, 'text', [], {},
     { goal: 'hacking', os: 'beos', memoryGb: 'lots', ai: 'gpt', labs: 'all' },
-    { memoryGb: -5, labs: ['nope', 'soc-ai', 'soc-ai'] },
+    { memoryGb: -5, labs: ['nope', 'suspicious-account', 'suspicious-account', '__proto__'] },
     { memoryGb: 1e9, ai: 'ollama', labs: LAB_IDS },
     { labs: [] , goal: 'crypto' },
     { title: '   ' },
@@ -179,7 +188,7 @@ test('odd answers are normalised, never crash, and still build a valid site', ()
 test('facts in pages come from the data file', async () => {
   const { AI, costEstimate } = await import('../src/data/facts.js')
   assert.equal(costEstimate().usd, 1.42, 'the instructor estimate for 4 weeks')
-  const { files } = buildSite({ labs: ['soc-ai'], ai: 'openrouter', memoryGb: 16 }, { siteId: 's', now: 1 })
+  const { files } = buildSite({ labs: ['suspicious-account'], ai: 'openrouter', memoryGb: 16 }, { siteId: 's', now: 1 })
   const all = Object.values(files).join('\n')
   assert.ok(all.includes(AI.openrouter.model))
   assert.ok(all.includes('$1.42'))

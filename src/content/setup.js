@@ -247,7 +247,7 @@ export function setupStart(plan) {
         p('Open http://localhost:3000 in your browser. Sign in with the email and password from your `.env` file. Print them with:'),
         code("grep -E '^WEBUI_ADMIN_(EMAIL|PASSWORD)=' .env"),
         p(`Pick **${LAB.presetModelName}** at the top of the chat (it should already be selected) and ask: "What indexes and data sources are available in Splunk?" You should see tool-call boxes appear before the answer.`),
-        note('success', 'You are set up', 'Go to My lab\'s controls for the day-to-day commands, and to lab 4 to start investigating.'),
+        note('success', 'You are set up', 'Go to My lab\'s controls for the day-to-day commands, and to the suspicious account mission to start investigating.'),
       ),
     },
   ]
