@@ -35,6 +35,7 @@ validation stops the build.
 ```yaml
 id: linux-file-permissions          # letters, digits, dashes
 kind: skill                         # skill | mission
+order: 20                           # where it sits in its list (lower first)
 title: Secure a file with Linux permissions
 summary: Create a folder and a file, and make the file private.
 level: beginner                     # beginner | intermediate | advanced
@@ -57,7 +58,7 @@ goals:                              # cyberAlfred expected_outcomes
   - id: decoded
     title: Decode the Base64
     evidence: answer                # the learner types it
-    answer_sha256: '…'              # sha256 of "<lab id>:<normalized answer>"
+    answer_sha256: ['…']            # sha256 of "<lab id>:<normalized answer>"; any listed one is right
 acceptable_methods: [...]
 prohibited_behaviors: [...]
 hints: [ { goal: directory_created, text: ... } ]
@@ -85,7 +86,7 @@ be added later for work outside the browser.)
 
 | Tool | Evidence it reports (`window.cyberKitEvidence()`) |
 |---|---|
-| `terminal` | Every command with its time, and the recent output transcript |
+| `terminal` | The recent output transcript. The commands are read from it, from the text after each shell prompt as the shell echoed it, so history, tab completion and backspaces are already applied. Text a program prints is never counted as a command. |
 | `soc` | The audit log of every search (as the MCP server records it), the learner's own searches, and the AI-analyst chat |
 | `answer` | What the learner typed into the goal's answer box |
 
@@ -146,9 +147,11 @@ The deterministic checks also work with AI turned off. A lab is **complete** whe
 1. **Write `lab.yaml`.** Start from a catalog lab, or have AI draft it from a
    description (the authoring page is planned). Review it yourself: AI-drafted
    content is a draft.
-2. **Hash the answers:** `node scripts/hash-answer.mjs <lab-id> "<answer>"`. For
-   missions built on a generated dataset, `npm run sync:labs` hashes the
-   generator's own ground truth, then deletes it.
+2. **Hash the answers:** `node scripts/hash-answer.mjs <lab-id> "<answer>"…`,
+   and paste the hashes into `answer_sha256` (or a milestone's
+   `indicators.sha256`). Keep the real answers in `fixtures/pass.private.json`:
+   that file is git-ignored, and when it's present the build proves the hashes
+   against it.
 3. **Add fixtures:** `fixtures/pass.json` and `fixtures/fail.json`, sample
    evidence the deterministic checks must accept or reject.
 4. **`npm run build:catalog`** validates the lab:

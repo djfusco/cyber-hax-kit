@@ -1,27 +1,45 @@
 # Cyber Kit Generator
 
-A four-step wizard that builds a student's **Workbench**, a real HAXcms site, in
-the browser and opens it in HAX. The Workbench is the hub for the cyber labs, and
-**the labs run inside it**:
+A four-step wizard that builds anyone's **Workbench**, a real HAXcms site, in the
+browser and opens it in HAX. A person picks the **skills** and **missions** they
+want, and the labs run inside the Workbench. They can make as many Workbenches as
+they like.
 
-| Lab | What runs inside the Workbench |
-|---|---|
-| 1. Linux file investigation | A real Linux VM (v86) in the page, with AI hints from the student's Ollama or OpenRouter key |
-| 2. Reading logs by eye | The log extract and practice checks |
-| 3. Encoding, hashing and crypto basics | CyberChef, beside the challenges |
-| 4. SOC investigation with an AI analyst | A SOC console: the logs, read-only search, the five MCP tools and their guardrails, an audit log, and an AI analyst through Ollama or OpenRouter |
-| 4+. The real Splunk lab (optional) | Setup pages; the lab itself (Docker: Splunk, MCP server, Open WebUI) downloads from the Kit |
+- **Skills** are guided labs that teach one tool or technique, with goals.
+- **Missions** are problems to solve as an analyst, with a briefing, evidence,
+  milestones and final questions.
+
+| Lab | Kind | Runs inside the Workbench |
+|---|---|---|
+| Linux file investigation | Skill | A real Linux VM (v86) in the page |
+| Secure a file with Linux permissions | Skill | The same VM |
+| Reading logs by eye | Skill | The log extract |
+| Encoding, hashing and crypto basics | Skill | CyberChef, beside the challenges |
+| The suspicious account | Mission | A SOC console: the logs, read-only search, the five MCP tools and their guardrails, an audit log, and an AI analyst |
+| The real Splunk lab (optional) | Add-on | Setup pages; the Docker lab itself downloads from the Kit |
+
+Each lab's Tasks page holds the **lab runner**: the goals beside the tool, and
+**Check my progress**. Goals are checked in the browser where possible: commands
+the learner actually ran, answers checked against hashes (no answer is ever in
+the Kit), and facts named in a mission's notes. Judgement goals are assessed by
+the learner's own AI, which must quote their evidence.
+
+**Progress** is one record per person, across every Workbench, kept in their own
+browser. **My progress** shows it, and downloads and loads it as a file they keep
+wherever they like. See `docs/learning-model.md`.
+
+Labs live in `catalog/` as `lab.yaml` files, with no code. See `docs/adding-a-lab.md`.
 
 Everything is in this repository. The labs are copied in from their own repos at
 pinned commits (`labs/labs.lock.json`, `npm run sync:labs`). Nothing runs on a
-server: the only connections are to the student's own AI provider, and, for the
+server: the only connections are to the person's own AI provider, and, for the
 optional real lab, the Docker containers on their laptop.
 
 **AI:** each part that uses AI (the terminal's hints, the SOC analyst, the
-optional real lab) can use the student's local Ollama or OpenRouter with their
-own key, independently. The key is entered once, on the Workbench's **Your AI
-settings** page, and every lab uses it. It's kept for the tab unless the student
-chooses to remember it. See `docs/ai-settings.md`.
+optional real lab) can use the person's local Ollama or OpenRouter with their
+own key, independently, and that includes assessing progress. The key is
+entered once, on the Workbench's **Your AI settings** page, and every lab uses
+it. It's kept for the tab unless the person chooses to remember it. See `docs/ai-settings.md`.
 
 Vocabulary from the HAX team: the wizard plus its templates is the **Kit**; the
 student's site is their **Workbench**.
@@ -34,7 +52,7 @@ Live: **https://cyber-hax-kit.vercel.app/**
 nvm use               # Node 24 (.nvmrc)
 npm install
 npm start             # builds dist/ and serves it at http://127.0.0.1:5173/
-npm test              # unit tests: no network, no model calls
+npm test              # builds the catalog, then unit tests: no network, no model calls
 npm run build:zips    # every preset through HAX's own hax-site-check
 node scripts/e2e.mjs --hax   # real Chrome: the labs, and a Workbench in HAX
 ```
@@ -48,12 +66,14 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 |---|---|
 | `index.html`, `wizard/` | The wizard |
 | `src/` | The pure builders (answers in, Workbench and config out), the content, the facts |
+| `catalog/` | The skills and missions (`lab.yaml`, fixtures), compiled by `npm run build:catalog` |
+| `labs/runner/`, `labs/progress/`, `labs/shared/` | The lab runner, My progress, and the shared modules (hashing, assessment, progress, AI settings, the catalog validator) |
 | `labs/soc/` | The in-browser SOC console: `engine.js` (SPL subset), `guardrails.js` (port of `security.py`), `tools.js` (the five MCP tools), `ai.js` (tool loop), the UI, and `data/` |
-| `labs/linux/` | Lab 1's terminal, copied from ai-polylab, plus the Kit's patch and the GPL source offer (`SOURCES.md`) |
+| `labs/linux/` | The terminal, copied from ai-polylab, plus the Kit's patch and the GPL source offer (`SOURCES.md`) |
 | `labs/soc-docker/` | The real Docker lab, copied from local-ai-cyberlab |
 | `scripts/` | `sync-labs.mjs`, `build-pages.mjs`, `serve.mjs`, `e2e.mjs`, and others |
-| `test/` | Builder, presets, fuzz, safety, privacy, the guardrails port, the SOC tools |
-| `docs/` | Plan, syncing, hosting, adding a lab, HAX elements, v2 wishes, audit, licensing, Mac testing |
+| `test/` | Builder, presets, fuzz, safety, privacy, the guardrails port, the SOC tools, the learning model |
+| `docs/` | Plan, the learning model, syncing, hosting, adding a lab, HAX elements, v2 wishes, audit, licensing, Mac testing |
 
 ## Hosting
 

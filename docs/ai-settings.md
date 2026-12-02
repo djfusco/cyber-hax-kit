@@ -5,8 +5,8 @@ OpenRouter with the student's own key. Each part can use a different one.
 
 | Part | Where it runs | Settings |
 |---|---|---|
-| Lab 1: the terminal's AI hints | Embedded in the Workbench | Kit-wide store, part `terminal` |
-| Lab 4: the SOC analyst | Embedded in the Workbench | Kit-wide store, part `soc` |
+| The terminal's AI hints and checks (terminal skills) | Embedded in the Workbench | Kit-wide store, part `terminal` |
+| The SOC analyst (missions) | Embedded in the Workbench | Kit-wide store, part `soc` |
 | The real Splunk lab (Open WebUI) | Docker on the laptop | Its own `.env` (`AI_PROVIDER`, `OPENROUTER_API_KEY`) |
 
 ## Choosing them

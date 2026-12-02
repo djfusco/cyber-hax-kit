@@ -18,21 +18,28 @@ cd ~/code/cyber-hax-kit && nvm use && npm start   # http://127.0.0.1:5173/
 Each preset should report "Checked with HAX's own site checker … ready to open",
 and Open in HAX should end with "Your Workbench … is open in HAX".
 
-## 3. Lab 1 terminal (with the new AI settings)
+## 3. The labs and Check my progress
 
-The deployed https://ai-polylab.vercel.app/ still runs `main`, whose AI is
-OpenAI on a server. The Ollama / OpenRouter version is on the
-`student-ai-provider` branch:
+Everything runs from `dist/`: the terminal, CyberChef, the SOC console, the lab
+runner and My progress. `node scripts/e2e.mjs` runs all of this in a throwaway
+Chrome profile. By hand:
 
-```bash
-cd ~/ai-polylab && git switch student-ai-provider
-cd browser-linux-ai-lab && npm run dev -- -p 3100   # http://localhost:3100/
-```
+1. Open http://127.0.0.1:5173/labs/runner/?lab=linux-file-permissions, start
+   the VM, do the four steps, and press **Check my progress**. Expect 4 of 4,
+   with no AI.
+2. Open `?lab=crypto-basics`, type a wrong answer, and check: 0 of 6. Then type
+   the real ones (from `fixtures/pass.private.json` if you have it).
+3. Open `?lab=suspicious-account`, write notes as you investigate, and check.
+   The four fact milestones are checked from your notes; the last two need an
+   AI.
+4. Open http://127.0.0.1:5173/labs/progress/: both labs are listed. Download the
+   file, delete your progress, then load the file again.
 
-Once that branch is deployed, `TERMINAL.url` in `src/data/facts.js` stays as it
-is. If you use a different host, change it there.
+HAX itself can't frame `127.0.0.1` (Chrome's local network access rules), so
+the embedded checks inside HAX (`--hax`) run against the deployed Kit:
+`KIT=https://cyber-hax-kit.vercel.app/ node scripts/e2e.mjs --hax`.
 
-## 4. Lab 4, word for word (needs you: two steps can't be automated)
+## 4. The real Splunk lab, word for word (needs you: two steps can't be automated)
 
 Run it twice: once with local Ollama, once with OpenRouter. Each run follows a
 generated Workbench's **Set up your lab** pages exactly. Two steps are yours

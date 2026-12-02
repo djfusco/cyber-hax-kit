@@ -123,6 +123,83 @@ await step('shared AI settings', async () => {
   await page.close()
 })
 
+// ---------------------------------------------------------- the lab runner, Check my progress, My progress
+// Real answers are only in the git-ignored fixtures/*.private.json; without
+// them the answer checks are skipped (the committed fixtures cover the rest).
+const privateFixture = async (kind, id) => {
+  const fs = await import('node:fs')
+  try {
+    return JSON.parse(fs.readFileSync(new URL(`../catalog/${kind}/${id}/fixtures/pass.private.json`, import.meta.url), 'utf8')).evidence
+  } catch {
+    return null
+  }
+}
+const runCheck = async (page) => {
+  await page.$eval('#check-status', (e) => { e.textContent = '' })
+  await page.click('#check')
+  await page.waitForFunction(() => / met\.|did not finish/.test(document.querySelector('#check-status').textContent), { timeout: 60000 })
+  return page.$eval('#check-status', (e) => e.textContent)
+}
+await step('lab runner', async () => {
+  const page = await browser.newPage()
+  // a skill with typed answers: wrong first, then right
+  await page.goto(new URL('labs/runner/?lab=crypto-basics', KIT).href, { waitUntil: 'networkidle0' })
+  check('Runner shows the lab and its goals', (await page.$eval('#lab-title', (e) => e.textContent)) === 'Encoding, hashing and crypto basics' && (await page.$$('#goals li')).length === 6)
+  await page.type('#answer-base64', 'not the answer')
+  const wrong = await runCheck(page)
+  check('A wrong answer is not met', /^0 of 6/.test(wrong), wrong)
+  const crypto = await privateFixture('skills', 'crypto-basics')
+  if (crypto) {
+    for (const [g, v] of Object.entries(crypto.answers)) {
+      await page.$eval(`#answer-${g}`, (e) => { e.value = '' })
+      await page.type(`#answer-${g}`, v)
+    }
+    const right = await runCheck(page)
+    check('Right answers are met (checked by hash, in the browser)', /^6 of 6/.test(right), right)
+    await page.reload({ waitUntil: 'networkidle0' })
+    check('Answers and results survive a reload', (await page.$eval('#answer-base64', (e) => e.value)) === crypto.answers.base64 && (await page.$$('#goals li.met')).length === 6)
+  }
+  // a mission: the learner's notes name the indicators; no AI, so the AI-judged milestones wait
+  const mission = await privateFixture('missions', 'suspicious-account')
+  await page.goto(new URL('labs/runner/?lab=suspicious-account&ai=none', KIT).href, { waitUntil: 'networkidle0' })
+  await page.waitForFunction(() => { const f = document.querySelector('#tool iframe'); try { return f && typeof f.contentWindow.cyberKitEvidence === 'function' } catch { return false } }, { timeout: 30000 })
+  check('Mission embeds the SOC console with its dataset', /labs\/soc\/\?ai=none&scenario=suspicious-account|labs\/soc\/\?scenario=suspicious-account/.test(await page.$eval('#tool iframe', (f) => f.src)))
+  if (mission) {
+    await page.type('#notes', mission.notes)
+    const m = await runCheck(page)
+    check('Mission milestones met from the learner\'s notes; AI-judged ones wait for an AI', /^4 of 6/.test(m) && /need AI/.test(m), m)
+  }
+  // a terminal skill: real commands in the browser VM, read through the evidence hook
+  await page.goto(new URL('labs/runner/?lab=linux-file-permissions&ai=none', KIT).href, { waitUntil: 'networkidle0' })
+  const frame = await (await page.$('#tool iframe')).contentFrame()
+  const [start] = await frame.$$('xpath/.//button[contains(., "Start disposable lab")]')
+  if (start) await start.click()
+  await frame.waitForFunction(() => /bash-[\d.]+#|System ready/.test(document.body.innerText), { timeout: 180000 })
+  await frame.click('.xterm, .xterm-screen, [class*=terminal]')
+  for (const c of ['cd ~', 'mkdir secure-data', 'cd secure-data', 'touch secrets.txt', 'chmod 600 secrets.txt', 'ls -l']) {
+    await page.keyboard.type(`${c}\n`, { delay: 15 })
+    await new Promise((r) => setTimeout(r, 600))
+  }
+  await frame.waitForFunction(() => /-rw-------/.test(document.body.innerText), { timeout: 60000 })
+  const t = await runCheck(page)
+  check('Terminal skill is checked from the commands actually run', /^4 of 4/.test(t), t)
+  // My progress lists what was recorded, and can be downloaded
+  await page.goto(new URL('labs/progress/', KIT).href, { waitUntil: 'networkidle0' })
+  const summary = await page.$eval('#summary', (e) => e.textContent)
+  const labsText = await page.$eval('#labs', (e) => e.textContent)
+  check('My progress lists the labs worked on', /File permissions|permissions/i.test(labsText) && /Encoding/.test(labsText) && /started labs complete/.test(summary), summary)
+  const fileText = async () => {
+    await page.click('#download')
+    const link = await page.waitForSelector('#file-status a[download]', { timeout: 10000 })
+    return page.evaluate(async (u) => (await fetch(u)).text(), await link.evaluate((a) => a.href))
+  }
+  const withWork = await fileText()
+  await page.click('#include-work')
+  const outcomes = await fileText()
+  check('Download my progress: with notes and answers to carry on, or outcomes only', /Cyber Kit progress/.test(outcomes) && (!crypto || (withWork.includes(crypto.answers.base64) && !outcomes.includes(crypto.answers.base64))), `${withWork.length} / ${outcomes.length} bytes`)
+  await page.close()
+})
+
 // ---------------------------------------------------------- a Workbench in HAX, labs embedded
 if (args.includes('--hax')) {
   await step('Workbench in HAX', async () => {
@@ -169,7 +246,8 @@ if (args.includes('--hax')) {
     }
     await siteFrame()
     check('HAX imports and opens the Workbench', true)
-    const labFrames = { 'know-before-you-build/your-ai-settings': 'labs/settings/', 'labs/linux-files/tasks': 'labs/linux/', 'labs/crypto-basics/tasks': 'labs/cyberchef/', 'labs/soc-ai/tasks': 'labs/soc/' }
+    // each Tasks page embeds the lab runner, which embeds the tool (frames are searched at every depth)
+    const labFrames = { 'know-before-you-build/your-ai-settings': 'labs/settings/', 'skills/dispatch-bin/tasks': 'labs/linux/', 'skills/crypto-basics/tasks': 'labs/cyberchef/', 'missions/suspicious-account/tasks': 'labs/soc/', 'my-progress': 'labs/progress/' }
     for (const [slug, lab] of Object.entries(labFrames)) {
       const site = await siteFrame()
       const base = site.url().replace(/(\/_sites\/[^/]+\/).*/, '$1')
@@ -245,6 +323,14 @@ if (args.includes('--hax')) {
       }
       await new Promise((r) => setTimeout(r, 2000))
       frame = await current()
+      if (lab === 'labs/progress/') {
+        const summary = await retry(async (f) => {
+          await f.waitForFunction(() => /started labs complete|Nothing recorded/.test(document.querySelector('#summary').textContent), { timeout: 30000 })
+          return f.$eval('#summary', (e) => e.textContent)
+        })
+        check('My progress inside the Workbench shows the check made in another page', /started labs complete/.test(summary), summary)
+        continue
+      }
       if (lab === 'labs/settings/') {
         await retry(async (f) => {
           await f.waitForSelector('#or-key', { timeout: 30000 })
@@ -289,6 +375,12 @@ if (args.includes('--hax')) {
       } else {
         await frame.waitForFunction(() => /CyberChef/.test(document.title), { timeout: 60000 })
         check('CyberChef loads inside the Workbench', true)
+        // the runner around it: type an answer and Check my progress, inside HAX's sandboxed frame
+        const runner = hax.frames().find((x) => x.url().startsWith(new URL('labs/runner/?lab=crypto-basics', KIT).href) && !x.detached)
+        await runner.type('#answer-hex', 'not it')
+        await runner.$eval('#check', (b) => b.click())
+        await runner.waitForFunction(() => / met\./.test(document.querySelector('#check-status').textContent), { timeout: 30000 })
+        check('Check my progress works inside the Workbench', true, await runner.$eval('#check-status', (e) => e.textContent))
       }
     }
   })

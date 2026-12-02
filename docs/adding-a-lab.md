@@ -1,94 +1,98 @@
 # Adding a lab
 
-A lab is four pages in the Workbench (briefing, Tasks, Hints, Check your
-understanding) plus a notebook page, all generated from one object in
-`src/content/labs.js`. Adding one takes five small edits and no new HAX elements.
+A lab is one folder in `catalog/`, with no code. The wizard lists it, the
+Workbench gets its pages, and the lab runner checks it. The full format and how
+completion is decided are in `docs/learning-model.md`; this page is the recipe.
 
-## 1. Register it in `src/kit.js`
+- **A skill** (`catalog/skills/<id>/`) teaches one tool or technique, step by
+  step, with goals.
+- **A mission** (`catalog/missions/<id>/`) is a problem to solve: a briefing,
+  evidence in a tool, milestones and final questions.
 
-```js
-export const LAB_IDS = ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai', 'web-logs']
+## 1. Write `lab.yaml`
 
-export const LAB_INFO = {
-  // ...
-  'web-logs': { number: 5, title: 'Reading web server logs', runs: 'In your Workbench', goals: ['soc'] },
-}
-```
+Copy the closest existing lab:
 
-- `number` is what students see ("Lab 5").
-- `goals` decides which wizard goal pre-ticks it.
-- If the lab needs something only some machines have, add a rule to
-  `labAvailability()`. Return `{ ok: false, reason }`, and write the reason for a
-  student: it is shown next to the greyed-out lab in the wizard and on the
-  Workbench's Start here page.
-- Add it to a preset in `PRESETS` if it belongs there.
+| Start from | For |
+|---|---|
+| `catalog/skills/linux-file-permissions/` | Terminal work, checked from the commands run |
+| `catalog/skills/crypto-basics/` | Challenges the learner answers in a box |
+| `catalog/missions/suspicious-account/` | An investigation in the SOC console |
 
-## 2. Put every fact in `src/data/facts.js`
+Then set `id` (it must match the folder), `kind`, `order`, `title`, `summary`,
+`level`, `minutes`, `tool` (`terminal`, `soc`, `cyberchef` or `none`) and
+`pages: generated`. The Workbench builds the briefing, Tasks and Hints pages from
+the file. (`builtin:<id>` is only for the Kit's own hand-written pages in
+`src/content/labs.js`.)
 
-Ports, commands, URLs, model ids, prices, file names: anything a student could
-copy goes in `facts.js` with a comment saying where it came from. Pages read
-from there and never type a fact twice. (PRAW: facts come from the data, never
-from a model.)
+Each goal (or milestone) needs a `title`, and a `demonstration` that says what
+counts as evidence, written for whoever assesses it. Then give it one of these,
+so it can be checked without AI where possible:
 
-## 3. Write the pages in `src/content/labs.js`
-
-```js
-export const webLogs = {
-  briefing: (plan) => h(p('...'), h2('What you will practise'), ul([...])),
-  tasks: (plan) => h(ol([...]), notebookLink('web-logs')),
-  hints: (plan) => h(hintLadder('Task 1', [{ label: 'a nudge', body: '...' }, { label: 'the command', body: code('...') }])),
-  check: (plan) => h(practiceNote(), choice('...', [...], { incorrect: '...', correct: '...' })),
-}
-export const LABS = { /* ... */ 'web-logs': webLogs }
-```
-
-Use only the helpers in `src/html.js`. Each writes one HAX element that has
-`haxProperties`, so students can edit the page in HAX:
-
-| Helper | HAX element | Use it for |
+| Goal kind | Add | Checked by |
 |---|---|---|
-| `note(status, title, body)` | `stop-note` | Warnings, tips, "practice check" banners |
-| `code(text)` | `code-sample` | Commands and expected output (copy button) |
-| `steps([{title, body}])` | `ddd-steps-list` | Numbered checklists |
-| `collapse(heading, body)` | `a11y-collapse` | Hints that reveal one at a time |
-| `choice`, `shortAnswer`, `sorting`, `markWords` | question elements | Practice checks |
-| `selfCheck(title, q, answer)` | `self-check` | Explain-in-your-own-words questions |
-| `table`, `ul`, `ol`, `p`, `a`, `ext` | plain HTML | Everything else |
+| Something the learner does in the terminal | `match`: a regex over their commands | The runner, no AI |
+| Something they find and type | `evidence: answer`, `prompt`, `answer_sha256` | The runner, by hash, no AI |
+| Facts a mission's notes must name | `indicators: { min, sha256: [...] }` | The runner, by hash, no AI |
+| A judgement ("recommend a response") | Just the `demonstration` | The learner's own AI, from their evidence |
 
-Plain strings are escaped. Inside `p()`, `ul()`, `table()` and similar helpers,
-`` `code` `` and `**bold**` are supported. Don't put backticks in question text,
-which is an attribute.
+If any goal needs AI, set `ai_part` (`terminal` or `soc`): it picks which of the
+learner's AI settings assesses the lab.
 
-Writing rules (from `hax-feedback-design` and `hax-proficiency-scaffolding`, for
-novices):
+## 2. Hash the answers
 
-- **Feedback slots.** Every question has `incorrect` feedback that says what to do
-  next, and `correct` feedback that says why it is right. A test enforces this.
-- **Hints.** Hints climb from a nudge to the idea to the command. Never put the
-  answer in the first hint.
-- **The practice note.** Start every Check page with `practiceNote()`. v1 has no
-  hidden answer keys, so never put answers to graded work in a lab.
-- **Notebook.** Link the notebook with `notebookLink(id)`, and add prompts for the
-  lab in `labNotebook()` in `src/content/notebook.js`.
-
-## 4. If the lab needs a tool
-
-Link to it, and never copy it. Put the URL in `facts.js` (`TOOLS`) and add a row
-for it in `licensesPage()` in `src/content/notebook.js`. If it runs on the
-student's laptop, it gets setup steps in the style of `src/content/setup.js`:
-show the expected output at each step, and list what to do when it doesn't
-match.
-
-## 5. Check it
+Never write an answer in `lab.yaml`. Hash it:
 
 ```bash
-npm test             # structure, links, feedback slots, no secrets, localhost only
-npm run build:zips   # every preset through HAX's own hax-site-check
-npm start            # then open a Workbench in HAX and read every page
+node scripts/hash-answer.mjs <lab-id> "the answer" "another accepted form"
 ```
 
-New pages get the same checks automatically:
+Paste the hashes into `answer_sha256` (a list: any of them is right) or a
+milestone's `indicators.sha256`. Answers are normalized first (case, spaces,
+punctuation at the ends), so `XZ` and `xz.` give the same hash.
 
-- the element allowlist;
-- the "every internal link resolves" test;
-- the fuzz test.
+## 3. Add fixtures
+
+In the lab's `fixtures/` folder:
+
+- `pass.json` and `fail.json` hold sample evidence the checks must accept and
+  reject, with `expect.met` listing the goals that should be met. They're
+  committed, so they must not contain real answers.
+- `pass.private.json` holds the real answers. It's git-ignored. When it's
+  present, the build proves your hashes against it, and the e2e test uses it.
+
+## 4. Build and check
+
+```bash
+npm run build:catalog   # validates every lab and compiles src/data/catalog.js
+npm test
+node scripts/e2e.mjs    # needs npm start running
+```
+
+`build:catalog` stops on any problem:
+
+- a missing field, or an unknown tool, dataset or skill in `builds_on`;
+- a key that looks like a plain answer (`answer`, `solution`, `truth` …);
+- a regex that doesn't compile;
+- a goal with no way to check it;
+- **a leak**: a hint, prompt or title that contains an answer, found by hashing
+  the lab's own words;
+- a fixture that doesn't behave.
+
+## 5. Commit
+
+The wizard lists every lab in the catalog, skills first, in `order`. To put a lab
+in a preset, add its id to `PRESETS` in `src/kit.js`.
+
+## A new tool
+
+A lab can only use a tool the Kit already embeds. To add one:
+
+1. Put the tool under `labs/<tool>/`, same-origin with the runner.
+2. Have it define `window.cyberKitEvidence()`, returning what the learner did.
+3. Add it to the runner's tool table in `labs/runner/runner.js` and to the
+   validator's tool list.
+4. Add the copy step to `scripts/build-pages.mjs`.
+
+Anything a learner could copy (a port, a command, a URL) goes in
+`src/data/facts.js`, never typed twice.
