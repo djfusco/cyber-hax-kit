@@ -1,0 +1,173 @@
+// Lab runner: one catalog lab (?lab=<id>), its goals and the tool you work
+// in, side by side, with Check my progress. DOM only; the logic is in
+// labs/shared (assess, progress, work, ai-settings), which the tests cover.
+// Every piece of text from a lab, the learner or the AI is shown with
+// textContent. No <form> submissions: HAX embeds this page in a sandboxed
+// iframe without allow-forms.
+
+import { CATALOG } from '../../src/data/catalog.js'
+import { checkProgress, goalsOf } from '../shared/assess.js'
+import * as progress from '../shared/progress.js'
+import * as work from '../shared/work.js'
+import { forPart, load as loadAi, urlDefaults } from '../shared/ai-settings.js'
+import { chatOnce } from '../soc/ai.js'
+
+const $ = (s) => document.querySelector(s)
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue
+    if (k === 'text') n.textContent = v
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v)
+    else n.setAttribute(k, v === true ? '' : v)
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c)
+  return n
+}
+
+// A tiny, safe text renderer for lab instructions: paragraphs, "1." lists, `code`.
+function textBlock(md) {
+  const root = el('div', { class: 'md' })
+  const inline = (line) => {
+    const p = []
+    line.split(/(`[^`]+`)/).forEach((part) => p.push(part.startsWith('`') && part.endsWith('`') && part.length > 1 ? el('code', { text: part.slice(1, -1) }) : document.createTextNode(part)))
+    return p
+  }
+  let list = null
+  for (const raw of String(md || '').split('\n')) {
+    const line = raw.trim()
+    const item = /^\d+\.\s+(.*)$/.exec(line)
+    if (item) {
+      if (!list) root.append((list = el('ol')))
+      list.append(el('li', {}, inline(item[1])))
+      continue
+    }
+    list = null
+    if (line) root.append(el('p', {}, inline(line)))
+  }
+  return root
+}
+
+const params = new URLSearchParams(location.search)
+const lab = CATALOG.find((l) => l.id === params.get('lab'))
+const STATUS = { met: { icon: '✓', text: 'Met' }, partly: { icon: '◐', text: 'Partly' }, not_yet: { icon: '○', text: 'Not yet' } }
+
+if (!lab) {
+  $('#lab-title').textContent = 'Lab not found'
+  $('#lab-meta').textContent = 'This Workbench names a lab that is not in this Kit. Rebuild the Workbench from the Kit, or check the address.'
+  $('#check').hidden = true
+} else {
+  start()
+}
+
+function start() {
+  document.title = `${lab.title} · Cyber Kit`
+  $('#lab-title').textContent = lab.title
+  $('#lab-meta').textContent = `${lab.kind === 'mission' ? 'Mission' : 'Skill'} · ${lab.level} · about ${lab.minutes} minutes`
+  let draft = work.loadAll()[lab.id] || { answers: {}, finals: {}, notes: '' }
+  const saveDraft = () => { draft = work.saveLab(lab.id, draft) }
+
+  // briefing (missions) and instructions
+  $('#briefing').replaceChildren(
+    lab.kind === 'mission' ? el('details', { open: true }, el('summary', { text: 'Briefing' }), textBlock(lab.briefing)) : null,
+    el('details', { open: lab.kind !== 'mission' }, el('summary', { text: 'What to do' }), textBlock(lab.instructions)),
+  )
+
+  // goals
+  const goals = goalsOf(lab)
+  const rec = () => progress.load().labs[lab.id] || { goals: {} }
+  function renderGoals(latest = {}) {
+    const saved = rec()
+    $('#goals').replaceChildren(...goals.map((g) => {
+      const r = latest[g.id] || saved.goals[g.id] || { status: 'not_yet', note: '' }
+      const st = STATUS[r.status] || STATUS.not_yet
+      const kids = [el('h3', {}, el('span', { class: 'chip', 'aria-label': st.text }, `${st.icon} ${st.text}`), el('span', { text: g.title }))]
+      if (g.evidence === 'answer') {
+        const id = `answer-${g.id}`
+        kids.push(el('label', { for: id, class: 'help', text: g.prompt }),
+          el('input', { id, type: 'text', autocomplete: 'off', spellcheck: 'false', value: draft.answers[g.id] || '', oninput: (e) => { draft.answers[g.id] = e.target.value; saveDraft() }, onkeydown: (e) => { if (e.key === 'Enter') runCheck() } }))
+      }
+      if (r.note) kids.push(el('p', { class: 'note help', text: r.note }))
+      const hint = (lab.hints || []).find((h) => h.goal === g.id)
+      if (hint && r.status !== 'met') kids.push(el('details', {}, el('summary', { text: 'Hint' }), el('p', { class: 'help', text: hint.text })))
+      return el('li', { class: `goal ${r.status}` }, ...kids)
+    }))
+    const s = saved
+    const sc = $('#score')
+    if (s.complete) {
+      sc.className = 'score done'
+      sc.replaceChildren(el('span', { class: 'done-banner', text: `Complete${s.completedAt ? ` (${new Date(s.completedAt).toLocaleDateString()})` : ''}. Well done: everything here is saved in your progress.` }))
+    } else {
+      sc.className = 'score'
+      sc.textContent = s.checks ? `Score so far: ${s.score}%${lab.kind === 'skill' ? ` (${lab.pass_score}% to complete)` : ' (every milestone to complete)'}` : 'Work in the tool, then press Check my progress.'
+    }
+  }
+  renderGoals()
+
+  // missions: notes and final questions
+  if (lab.kind === 'mission') {
+    $('#mission-work').replaceChildren(
+      el('h2', { text: 'Your notes' }),
+      el('label', { for: 'notes', class: 'help', text: 'Write what you find as you go: accounts, hosts, addresses, times. Your notes count as evidence.' }),
+      el('textarea', { id: 'notes', rows: 6, oninput: (e) => { draft.notes = e.target.value; saveDraft() } }, draft.notes || ''),
+      el('h2', { text: 'Final questions' }),
+      ...lab.final_questions.map((q) => el('div', { class: 'field' },
+        el('label', { for: `final-${q.id}`, text: q.prompt }),
+        el('textarea', { id: `final-${q.id}`, rows: 3, oninput: (e) => { draft.finals[q.id] = e.target.value; saveDraft() } }, draft.finals[q.id] || ''))),
+    )
+  }
+
+  // the tool, on this same address so its evidence can be read
+  const part = lab.ai_part || 'soc'
+  const aiDefault = params.get('ai')
+  const toolUrl = { terminal: '../linux/', soc: '../soc/', cyberchef: '../cyberchef/' }[lab.tool]
+  let frame = null
+  if (toolUrl) {
+    const q = new URLSearchParams()
+    if (aiDefault) q.set('ai', aiDefault)
+    if (lab.dataset) q.set('scenario', lab.dataset)
+    frame = el('iframe', { src: `${toolUrl}${q.toString() ? `?${q}` : ''}`, title: `${lab.title}: the tool`, allow: 'clipboard-write' })
+    $('#tool').replaceChildren(frame)
+  } else {
+    $('#tool').replaceChildren(el('p', { class: 'note info', text: 'This lab has no tool of its own: the material is on this lab\'s page in your Workbench. Answer each goal here.' }))
+  }
+
+  function evidence() {
+    let fromTool = {}
+    try {
+      const fn = frame && frame.contentWindow && frame.contentWindow.cyberKitEvidence
+      if (typeof fn === 'function') fromTool = fn() || {}
+    } catch {
+      fromTool = {}
+    }
+    return { ...fromTool, answers: { ...draft.answers }, finals: { ...draft.finals }, notes: draft.notes || '' }
+  }
+
+  async function runCheck() {
+    const btn = $('#check')
+    if (btn.disabled) return
+    btn.disabled = true
+    const status = $('#check-status')
+    status.textContent = 'Checking…'
+    const ai = forPart(loadAi(globalThis, urlDefaults(location.search, part)), part)
+    // OpenRouter with no key yet counts as no AI: say so, rather than fail a call
+    const ready = ai.provider === 'ollama' || (ai.provider === 'openrouter' && !!ai.openrouterKey)
+    const complete = ready ? async (messages) => (await chatOnce(ai, messages, { withTools: false })).content : null
+    try {
+      const result = await checkProgress(lab, evidence(), complete)
+      progress.save(progress.recordCheck(progress.load(), lab, result))
+      renderGoals(result.results)
+      status.textContent = [
+        `${result.met} of ${result.total} ${lab.kind === 'mission' ? 'milestones' : 'goals'} met.`,
+        result.pendingCount && !result.aiUsed ? (complete ? `The AI could not assess ${result.pendingCount} goal(s)${result.aiError ? `: ${result.aiError}` : ''}.` : (ai.provider === 'openrouter' ? `${result.pendingCount} goal(s) need AI to assess: paste your OpenRouter key in Your AI settings.` : `${result.pendingCount} goal(s) need AI to assess: choose an AI in Your AI settings.`)) : '',
+        result.aiUsed ? `Assessed with ${ai.provider === 'ollama' ? 'Ollama on your computer' : 'OpenRouter'}.` : '',
+      ].filter(Boolean).join(' ')
+    } catch (e) {
+      status.textContent = `The check did not finish: ${e.message}`
+    } finally {
+      btn.disabled = false
+    }
+  }
+  $('#check').addEventListener('click', runCheck)
+  globalThis.addEventListener('storage', () => renderGoals())
+}

@@ -1,0 +1,28 @@
+/* Lab runner: goals beside the tool on wide screens, stacked on narrow ones. */
+.runner { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: var(--s4); max-width: none; align-items: start; }
+@media (max-width: 900px) { .runner { grid-template-columns: 1fr; } }
+.goals-panel { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding-right: var(--s2); }
+@media (max-width: 900px) { .goals-panel { position: static; max-height: none; } }
+.tool-panel iframe { width: 100%; height: 760px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.goal-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.goal { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); }
+.goal h3 { font-size: 16px; margin: 0; display: flex; gap: var(--s2); align-items: baseline; }
+.goal .note { margin: var(--s1) 0 0; font-size: 14px; }
+.goal .chip { font-size: 13px; font-weight: 700; border-radius: 999px; padding: 1px 8px; border: 2px solid currentColor; white-space: nowrap; }
+.goal.met { border-left: 6px solid var(--ok); }
+.goal.met .chip { color: var(--ok); }
+.goal.partly { border-left: 6px solid var(--warn-line); background: repeating-linear-gradient(135deg, transparent 0 12px, var(--warn-bg) 12px 24px); }
+.goal.partly .chip { color: var(--warn-line); }
+.goal.not_yet .chip { color: var(--muted); border-style: dashed; }
+.score { font-weight: 700; }
+.score.done { color: var(--ok); }
+.done-banner { border-left: 6px solid var(--ok); background: var(--surface); padding: var(--s2) var(--s3); border-radius: 4px; font-weight: 700; }
+.done-banner::before { content: "✓ "; }
+#briefing .brief { white-space: pre-wrap; }
+textarea { width: 100%; font: inherit; }
+.md p { margin: var(--s2) 0; }
+.md code { font-family: var(--mono); font-size: 14px; background: var(--surface); padding: 0 4px; border-radius: 3px; }
+.file-button { display: inline-flex; align-items: center; font: inherit; border-radius: 4px; padding: var(--s2) var(--s4); min-height: 44px; cursor: pointer; background: none; color: var(--primary); border: 2px solid var(--primary); font-weight: 400; margin: 0; }
+.file-button:focus-within { outline: 3px solid var(--focus); }
+section.goal { margin: var(--s3) 0; }
+section.goal h2 { font-size: 18px; display: flex; gap: var(--s2); align-items: baseline; flex-wrap: wrap; }

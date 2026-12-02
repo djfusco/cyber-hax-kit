@@ -47,6 +47,8 @@ for (const f of ['index.html', 'app.js', 'soc.css', 'engine.js', 'guardrails.js'
 copy('labs/soc-docker/lab/prompts/soc-analyst.md', 'labs/soc/soc-analyst.md')
 copy('labs/shared', 'labs/shared')
 copy('labs/settings', 'labs/settings')
+copy('labs/runner', 'labs/runner')
+copy('labs/progress', 'labs/progress')
 // the practice data is generated and committed by `npm run sync:labs`
 for (const sc of SCENARIOS) if (!fs.existsSync(path.join(root, 'labs/soc/data', `${sc.id}.jsonl.gz`))) throw new Error(`labs/soc/data/${sc.id}.jsonl.gz is missing: run npm run sync:labs`)
 copy('labs/soc/data', 'labs/soc/data')

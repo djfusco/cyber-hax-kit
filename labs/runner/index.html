@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab Runner</title>
+  <meta name="description" content="A Cyber Kit lab: its goals, the tool you work in, and Check my progress.">
+  <link rel="stylesheet" href="../soc/soc.css">
+  <link rel="stylesheet" href="runner.css">
+  <script type="module" src="runner.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1 id="lab-title">Lab</h1>
+    <p id="lab-meta" class="status"></p>
+  </header>
+  <main class="runner">
+    <section class="goals-panel" aria-labelledby="goals-h">
+      <div id="briefing"></div>
+      <h2 id="goals-h">Goals</h2>
+      <p id="score" class="score" role="status" aria-live="polite"></p>
+      <ol id="goals" class="goal-list"></ol>
+      <div id="mission-work"></div>
+      <div class="row">
+        <button type="button" class="primary" id="check">Check my progress</button>
+      </div>
+      <p id="check-status" class="help" role="status" aria-live="polite"></p>
+      <p class="help">Your progress is saved in this browser and shown on <strong>My progress</strong> in your Workbench, where you can download it and keep it anywhere.</p>
+    </section>
+    <section class="tool-panel" aria-label="The lab's tool">
+      <div id="tool"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -31,5 +31,7 @@ export function kitLinks(url) {
     dockerZip: at(KIT.labs.dockerZip),
     linuxSources: at(KIT.labs.linuxSources),
     settings: at(KIT.labs.settings),
+    runner: at(KIT.labs.runner),
+    progress: at(KIT.labs.progress),
   }
 }

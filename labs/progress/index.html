@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Progress</title>
+  <meta name="description" content="Your Cyber Kit progress across all your Workbenches: what is recorded, and how to keep it.">
+  <link rel="stylesheet" href="../soc/soc.css">
+  <link rel="stylesheet" href="../runner/runner.css">
+  <script type="module" src="progress.js"></script>
+</head>
+<body>
+  <main>
+    <h1>My progress</h1>
+    <p>One record for you, across every Workbench you make in this browser. It holds outcomes only: each goal's result, when, how it was decided, and a short note. Nothing else about what you do is recorded.</p>
+    <p id="summary" class="status" role="status" aria-live="polite"></p>
+    <div id="labs"></div>
+
+    <section aria-labelledby="keep-h">
+      <h2 id="keep-h">Keep it, move it, come back to it</h2>
+      <p>Your progress is saved in this browser. Download it to keep a copy anywhere you like (a cloud drive, a USB stick, your email), and load it in another browser or on another computer to carry on.</p>
+      <div class="row">
+        <button type="button" class="primary" id="download">Download my progress</button>
+        <label class="secondary file-button" for="load-file">Load my progress</label>
+        <input type="file" id="load-file" accept="application/json,.json" class="sr">
+      </div>
+      <label class="check"><input type="checkbox" id="include-work" checked> Include my notes and answers in the download</label>
+      <p id="file-status" class="help" role="status" aria-live="polite"></p>
+      <details>
+        <summary>Start over</summary>
+        <p class="help">Deletes your progress (and notes) from this browser. Download a copy first if you might want it back.</p>
+        <button type="button" class="secondary" id="clear">Delete my progress from this browser</button>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
