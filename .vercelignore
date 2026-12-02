@@ -1,0 +1,10 @@
+node_modules
+labs/linux/app/node_modules
+labs/linux/app/.next
+labs/linux/app/out
+dist
+out
+.agents
+.claude
+agent
+labs/probe

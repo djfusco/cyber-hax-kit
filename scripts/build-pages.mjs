@@ -15,7 +15,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import zlib from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { unzipSync, zipSync } from '../vendor/fflate.js'
@@ -46,14 +45,9 @@ log('wizard')
 // 2. SOC console + its data, generated from the synced lab's own generator
 for (const f of ['index.html', 'app.js', 'soc.css', 'engine.js', 'guardrails.js', 'tools.js', 'ai.js']) copy(`labs/soc/${f}`, `labs/soc/${f}`)
 copy('labs/soc-docker/lab/prompts/soc-analyst.md', 'labs/soc/soc-analyst.md')
-const gen = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-soc-'))
-execFileSync('python3', ['-B', path.join(root, 'labs/soc-docker/lab/datasets/generate.py'), '--scenario', 'all', '--out', path.join(gen, 'out'), '--ground-truth', path.join(gen, 'answer-keys-discarded')], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
-fs.mkdirSync(path.join(dist, 'labs/soc/data'), { recursive: true })
-for (const s of SCENARIOS) {
-  const src = fs.readFileSync(path.join(gen, 'out', s.id, 'events.jsonl'))
-  fs.writeFileSync(path.join(dist, 'labs/soc/data', `${s.id}.jsonl.gz`), zlib.gzipSync(src, { level: 9 }))
-}
-fs.rmSync(gen, { recursive: true, force: true }) // the answer keys never reach dist/
+// the practice data is generated and committed by `npm run sync:labs`
+for (const sc of SCENARIOS) if (!fs.existsSync(path.join(root, 'labs/soc/data', `${sc.id}.jsonl.gz`))) throw new Error(`labs/soc/data/${sc.id}.jsonl.gz is missing: run npm run sync:labs`)
+copy('labs/soc/data', 'labs/soc/data')
 log(`SOC console + ${SCENARIOS.length} scenarios`)
 
 // 3. the Linux terminal, exported as static files under <base>/labs/linux

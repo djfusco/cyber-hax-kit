@@ -10,8 +10,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { SCENARIOS } from '../src/data/facts.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const lock = JSON.parse(fs.readFileSync(path.join(root, 'labs', 'labs.lock.json'), 'utf8'))
@@ -78,4 +80,18 @@ for (const [name, src] of Object.entries(lock.sources)) {
   const record = { repo: src.repo, commit: src.commit, from: src.from, patches: applied }
   fs.writeFileSync(path.join(path.dirname(to), 'SYNCED.json'), `${JSON.stringify(record, null, 2)}\n`)
   console.log(`synced ${name}: ${src.repo}@${src.commit.slice(0, 7)} -> ${src.to}${applied.length ? ` (+${applied.length} patch${applied.length > 1 ? 'es' : ''})` : ''}`)
+}
+
+// The SOC console's practice data, made by the synced lab's own generator
+// (deterministic: same seed, same events). Committed, so a deploy needs no
+// Python. The generator's answer keys go to a temporary folder and are deleted.
+if (!only.length || only.includes('soc-docker')) {
+  const gen = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-soc-'))
+  execFileSync('python3', ['-B', path.join(root, 'labs/soc-docker/lab/datasets/generate.py'), '--scenario', 'all', '--out', path.join(gen, 'out'), '--ground-truth', path.join(gen, 'answer-keys-discarded')], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
+  const dataDir = path.join(root, 'labs/soc/data')
+  fs.rmSync(dataDir, { recursive: true, force: true })
+  fs.mkdirSync(dataDir, { recursive: true })
+  for (const s of SCENARIOS) fs.writeFileSync(path.join(dataDir, `${s.id}.jsonl.gz`), zlib.gzipSync(fs.readFileSync(path.join(gen, 'out', s.id, 'events.jsonl')), { level: 9, mtime: 0 }))
+  fs.rmSync(gen, { recursive: true, force: true })
+  console.log(`generated SOC data: ${SCENARIOS.length} scenarios -> labs/soc/data`)
 }
