@@ -4,6 +4,7 @@
   "from": "browser-linux-ai-lab",
   "patches": [
     "0001-static-export-under-kit-base-path.patch",
-    "0002-share-kit-ai-settings.patch"
+    "0002-share-kit-ai-settings.patch",
+    "0003-expose-evidence-for-the-kit.patch"
   ]
 }

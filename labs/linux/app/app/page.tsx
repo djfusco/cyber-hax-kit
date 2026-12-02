@@ -204,6 +204,25 @@ export default function LabPage() {
     return terminalBufferRef.current;
   }
 
+  /* ---- Cyber Kit: evidence for Check my progress -------------- */
+  // The Kit's lab runner (same address) reads what the learner did here.
+  // Commands with their times, and the recent output. Read-only.
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.cyberKitEvidence = () => {
+      const state = getBuffer().getState();
+      return {
+        tool: 'terminal',
+        sessionStartedAt: state.sessionStartedAt,
+        commands: state.commands.slice(-300),
+        transcript: state.transcript.slice(-20_000),
+      };
+    };
+    return () => {
+      delete w.cyberKitEvidence;
+    };
+  }, []);
+
   /* ================================================================
      VM status handler
      ================================================================ */

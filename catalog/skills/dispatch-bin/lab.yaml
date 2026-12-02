@@ -1,6 +1,7 @@
 # From ai-polylab's browser-linux-ai-lab (the dispatch.bin lab). Pages: the Kit's lab 1.
 id: dispatch-bin
 kind: skill
+order: 10
 title: Linux file investigation
 summary: Work out what a mystery file really is, open it safely, and report what it contains.
 level: beginner

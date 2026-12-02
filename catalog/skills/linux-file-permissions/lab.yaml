@@ -1,6 +1,7 @@
 # Ported from cyberAlfred mentor/exercises/linux-file-permissions-001.yaml
 id: linux-file-permissions
 kind: skill
+order: 20
 title: Secure a file with Linux permissions
 summary: Create a folder and a file in the terminal, and make the file readable and writable by its owner only.
 level: beginner

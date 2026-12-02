@@ -1,6 +1,7 @@
 # The Kit's lab 2: 14 lines from the suspicious-account scenario, read by eye.
 id: log-reading
 kind: skill
+order: 30
 title: Reading logs by eye
 summary: Read 14 real log lines and work out what happened overnight, before any tool or AI helps.
 level: beginner

@@ -1,6 +1,7 @@
 # The Kit's lab 3: six short challenges, solved in CyberChef.
 id: crypto-basics
 kind: skill
+order: 40
 title: Encoding, hashing and crypto basics
 summary: Tell encoding, hashing and encryption apart, and undo the ones that can be undone, with CyberChef.
 level: beginner

@@ -39,7 +39,7 @@ const SUGGESTIONS = [
   'Were any repeated authentication failures followed by a successful login?',
 ]
 
-const state = { tools: null, history: [], busy: false, prompt: '' }
+const state = { tools: null, history: [], busy: false, prompt: '', searches: [] }
 // Kit-wide AI settings (labs/shared/ai-settings.js); this console is the 'soc' part
 const PART = 'soc'
 let all = load(globalThis, urlDefaults(location.search, PART))
@@ -110,6 +110,8 @@ $('#search-btn').addEventListener('click', () => runUserSearch())
 $('#query').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runUserSearch() } })
 function runUserSearch() {
   if (!state.tools) return
+  state.searches.push({ query: $('#query').value.slice(0, 4000), at: new Date().toISOString() })
+  if (state.searches.length > 200) state.searches.shift()
   const r = state.tools.searchSplunk({ query: $('#query').value, earliest_time: $('#earliest').value, latest_time: $('#latest').value, max_results: 500 })
   const out = $('#search-out')
   if (!r.ok) return out.replaceChildren(errorBox(r))
@@ -205,5 +207,15 @@ async function askQuestion() {
     $('#ask-btn').disabled = false
   }
 }
+
+// Evidence for Check my progress (labs/runner): what the learner did here, as
+// the lab's tool. Same address only: the runner reads it from this frame.
+globalThis.cyberKitEvidence = () => ({
+  tool: 'soc',
+  scenario: $('#scenario').value,
+  searches: state.searches.slice(-100),
+  audit: state.tools ? state.tools.audit.slice(-300).map((a) => ({ ts: a.ts, event: a.event, tool: a.tool, executed_query: a.executed_query, query: a.query, error_code: a.error_code })) : [],
+  chat: state.history.filter((m) => m.role === 'user' || (m.role === 'assistant' && m.content)).slice(-40).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) })),
+})
 
 loadScenario($('#scenario').value)

@@ -24,12 +24,35 @@ export function evidenceText(ev = {}) {
   const parts = []
   for (const c of ev.commands || []) parts.push(`$ ${c.command}`)
   if (ev.transcript) parts.push(ev.transcript)
+  for (const q of ev.searches || []) parts.push(`search: ${q.query}`)
   for (const a of ev.audit || []) parts.push([a.event, a.tool, a.executed_query || a.query || '', a.error_code || ''].join(' '))
   for (const m of ev.chat || []) parts.push(`${m.role}: ${m.content}`)
   for (const v of Object.values(ev.answers || {})) parts.push(String(v))
   for (const v of Object.values(ev.finals || {})) parts.push(String(v))
   if (ev.notes) parts.push(ev.notes)
   return parts.join('\n')
+}
+
+/**
+ * The commands the learner ran. A tool may list them; otherwise they are read
+ * from the terminal transcript: the text after each shell prompt, as the shell
+ * echoed it (so history, tab completion and line editing are already applied).
+ */
+const ANSI = /\u001b\[[0-9;?]*[A-Za-z]|\u001b[()][A-Za-z0-9]|\r/g
+// bash-5.2# / sh-5.1$ / user@host:~/dir$ / [user@host dir]#
+const PROMPT = /^(?:(?:bash|sh|ash|zsh)-[\d.]+|[\w.-]+@[\w.-]+(?::[^#$\n]*)?|\[[^\]\n]{1,80}\])\s?[#$] (.+)$/
+export function commandsOf(ev = {}) {
+  const listed = (ev.commands || []).map((c) => String(c && c.command != null ? c.command : c)).filter(Boolean)
+  if (listed.length || !ev.transcript) return listed
+  const out = []
+  for (const raw of String(ev.transcript).replace(ANSI, '').split('\n')) {
+    // apply backspaces the way the screen did ("chmdo\b\b\bmod" is "chmod")
+    let line = ''
+    for (const ch of raw) line = ch === '\b' ? line.slice(0, -1) : line + ch
+    const m = PROMPT.exec(line)
+    if (m && m[1].trim()) out.push(m[1].trim())
+  }
+  return out
 }
 
 /** What the learner themselves claimed (answers, final answers, notes): used for indicators. */
@@ -44,7 +67,7 @@ export function learnerClaims(ev = {}) {
 export async function decideDeterministic(lab, ev = {}) {
   const decided = {}
   const pending = []
-  const commands = (ev.commands || []).map((c) => c.command).join('\n')
+  const commands = commandsOf(ev).join('\n')
   const claims = learnerClaims(ev)
   for (const g of goalsOf(lab)) {
     if (g.evidence === 'answer') {

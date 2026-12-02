@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CATALOG } from '../src/data/catalog.js'
 import { answerHash, matchedHashes, normalizeAnswer, tokens } from '../labs/shared/hash.js'
-import { assessmentMessages, checkProgress, decideDeterministic, parseAssessment, summarize } from '../labs/shared/assess.js'
+import { assessmentMessages, checkProgress, commandsOf, decideDeterministic, parseAssessment, summarize } from '../labs/shared/assess.js'
 import { validateCatalog } from '../labs/shared/catalog-validate.js'
 import * as progress from '../labs/shared/progress.js'
 
@@ -131,4 +131,17 @@ test('progress storage never throws', () => {
   const broken = { localStorage: { getItem() { throw new Error('x') }, setItem() { throw new Error('x') } } }
   assert.doesNotThrow(() => progress.save(progress.empty(), broken))
   assert.deepEqual(progress.load(broken).labs, {})
+})
+
+test('terminal commands are read from the shell prompts in the transcript', async () => {
+  const transcript = 'System ready.\r\n\r\nbash-5.2# cd ~\r\nbash-5.2# mkdir secure-data\r\nbash-5.2# cd secure-data\r\nbash-5.2# touch secrets.txt\r\nbash-5.2# chmdo\b \b\b \bod 600 secrets.txt\r\nbash-5.2# ls -l\r\n-rw-------    1 root root 0 Dec  2 18:38 \u001b[0;0msecrets.txt\u001b[m\r\n# chmod 777 x\r\nbash-5.2# '
+  assert.deepEqual(commandsOf({ transcript }), ['cd ~', 'mkdir secure-data', 'cd secure-data', 'touch secrets.txt', 'chmod 600 secrets.txt', 'ls -l'])
+  assert.deepEqual(commandsOf({ commands: [{ command: 'ls' }], transcript }), ['ls'], 'a tool\'s own list wins')
+  assert.deepEqual(commandsOf({ transcript: 'user@box:~/lab$ whoami\n[root@host tmp]# id\n' }), ['whoami', 'id'])
+  const lab = CATALOG.find((l) => l.id === 'linux-file-permissions')
+  const { decided, pending } = await decideDeterministic(lab, { transcript })
+  assert.equal(pending.length, 0)
+  assert.ok(Object.values(decided).every((r) => r.status === 'met'))
+  const printed = await decideDeterministic(lab, { transcript: 'bash-5.2# cat notes\r\n# mkdir secure-data; touch secrets.txt; chmod 600 secrets.txt; ls -l\r\n' })
+  assert.equal(printed.pending.length, 4, 'text a program printed is not a command')
 })

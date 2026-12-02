@@ -3,6 +3,7 @@ export const CATALOG = [
   {
     "id": "crypto-basics",
     "kind": "skill",
+    "order": 40,
     "title": "Encoding, hashing and crypto basics",
     "summary": "Tell encoding, hashing and encryption apart, and undo the ones that can be undone, with CyberChef.",
     "level": "beginner",
@@ -119,6 +120,7 @@ export const CATALOG = [
   {
     "id": "dispatch-bin",
     "kind": "skill",
+    "order": 10,
     "title": "Linux file investigation",
     "summary": "Work out what a mystery file really is, open it safely, and report what it contains.",
     "level": "beginner",
@@ -223,6 +225,7 @@ export const CATALOG = [
   {
     "id": "linux-file-permissions",
     "kind": "skill",
+    "order": 20,
     "title": "Secure a file with Linux permissions",
     "summary": "Create a folder and a file in the terminal, and make the file readable and writable by its owner only.",
     "level": "beginner",
@@ -305,6 +308,7 @@ export const CATALOG = [
   {
     "id": "log-reading",
     "kind": "skill",
+    "order": 30,
     "title": "Reading logs by eye",
     "summary": "Read 14 real log lines and work out what happened overnight, before any tool or AI helps.",
     "level": "beginner",
@@ -390,6 +394,7 @@ export const CATALOG = [
   {
     "id": "suspicious-account",
     "kind": "mission",
+    "order": 10,
     "title": "The suspicious account",
     "summary": "An overnight alert on a company account. Investigate about 10,000 log events, with or without an AI analyst, and decide what happened.",
     "level": "intermediate",
