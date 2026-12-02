@@ -109,11 +109,11 @@ test('labs are embedded from the Kit itself, never from another site', () => {
 })
 
 test('the Kit address cannot point the Workbench at an unsafe site', () => {
-  assert.equal(kitBase('https://djfusco.github.io/cyber-hax-kit/index.html?x=1#y'), 'https://djfusco.github.io/cyber-hax-kit/')
+  assert.equal(kitBase('https://cyber-hax-kit.vercel.app/index.html?x=1#y'), 'https://cyber-hax-kit.vercel.app/')
   assert.equal(kitBase('http://127.0.0.1:5173/'), 'http://127.0.0.1:5173/')
-  assert.equal(kitBase('http://evil.example/'), 'https://djfusco.github.io/cyber-hax-kit/', 'plain http only on this computer')
-  assert.equal(kitBase('javascript:alert(1)'), 'https://djfusco.github.io/cyber-hax-kit/')
-  assert.equal(kitBase(42), 'https://djfusco.github.io/cyber-hax-kit/')
+  assert.equal(kitBase('http://evil.example/'), 'https://cyber-hax-kit.vercel.app/', 'plain http only on this computer')
+  assert.equal(kitBase('javascript:alert(1)'), 'https://cyber-hax-kit.vercel.app/')
+  assert.equal(kitBase(42), 'https://cyber-hax-kit.vercel.app/')
   assert.equal(kitLinks('https://a.test/k/').linux, 'https://a.test/k/labs/linux/')
 })
 

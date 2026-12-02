@@ -90,3 +90,19 @@ If any expected output on the page differs from what you see, the fix belongs in
   - OpenRouter: `make preflight` passed, then `make setup`, `make ingest` and `make status`, and `make smoke` gave 6/6;
   - Ollama (same clone, AI lines switched, `make start`): `make smoke` gave 6/6;
   - fixed along the way: the `.env.example` comments looked like settings; python.org Python has no root certificates (smoke now uses certifi); and repeated smoke runs trip the repeat guard (now documented).
+
+## In-Workbench labs (verified 2 December 2026)
+
+`node scripts/e2e.mjs` drives a throwaway Chrome profile (puppeteer-core):
+
+| Run | Result |
+|---|---|
+| `KIT=http://127.0.0.1:5173/ HAX=http://127.0.0.1:8080/haxcms-browser/ node scripts/e2e.mjs --hax --ollama` (local Kit, local HAX) | 14/14: each lab directly; the Workbench imported into HAX; the terminal, CyberChef and SOC console running inside it; the SOC analyst answering through local Ollama from inside HAX |
+| `KIT=https://cyber-hax-kit.vercel.app/ HAX=https://browser.hax.cloud/ node scripts/e2e.mjs --hax` (live) | 12/12: the same, without Ollama |
+| axe-core on the SOC console: 1280px and 360px, light and dark | 0 WCAG 2.0 AA violations; no sideways scroll at 360px |
+| CodeQL security-and-quality (Kit code; synced copies excluded) | 0 alerts in 38 files |
+
+**Not run yet (needs you):**
+
+- **Ollama from the live Kit.** The live Kit (https://cyber-hax-kit.vercel.app) asking local Ollama needs `launchctl setenv OLLAMA_ORIGINS "https://cyber-hax-kit.vercel.app"` and an Ollama restart on the Mac. Inside browser.hax.cloud, Chrome may also block it as a local-network request from an embedded page. If it does, the "open in its own tab" link is the way around, and the HAX team has an `iframe-loader` request (`docs/v2-elements.md`).
+- **OpenRouter in the SOC console.** That needs your own key, pasted into its AI settings.

@@ -18,3 +18,4 @@ labs/**/.next/
 labs/**/out/
 labs/cyberchef/dist/
 /dist/
+.vercel

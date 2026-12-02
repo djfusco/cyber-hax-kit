@@ -10,6 +10,12 @@ something an Apache-2.0 project can ship:
 | The Kit (wizard, builders, content) | Apache-2.0 (`LICENSE`) |
 | `vendor/fflate.js` (zip writer) | MIT (`vendor/fflate.LICENSE`) |
 | `vendor/hax-site-check.js` (tests only) | Apache-2.0, © Penn State (header in the file) |
+| `labs/linux/app/` (lab 1 terminal) | Apache-2.0, from ai-polylab. Its Linux image bundles GPL-2.0 (kernel, BusyBox), GPL-3.0 (bash) and LGPL (BIOS): source offer in `labs/linux/SOURCES.md` |
+| v86 emulator (in the terminal) | BSD-2-Clause |
+| `labs/soc/` (SOC console) | Apache-2.0; its guardrails, tools, prompt and data are ported or generated from local-ai-cyberlab (Apache-2.0) |
+| `labs/soc-docker/lab/` (real lab download) | Apache-2.0, from local-ai-cyberlab |
+| CyberChef (fetched at build, deployed) | Apache-2.0, GCHQ; the official release unchanged |
+| puppeteer-core (dev only, e2e tests) | Apache-2.0 |
 | fast-check (dev only, tests) | MIT |
 | axe-core (used in testing; not in the repo or shipped) | MPL-2.0. Approved for test use only |
 | Generated Workbench content | The site's `license` is `by-sa`, HAX's default. Students own what they write |
@@ -36,8 +42,9 @@ How the Workbench's "Licences and credits" page describes each tool:
 ## Open items for the owner
 
 1. **Repository licences.** Done: both lab repositories are Apache-2.0.
-2. **GPL sources in ai-polylab.** Its VM image bundles a Linux kernel and BusyBox
-   (GPL-2.0) and SeaBIOS (LGPL). Redistributing those binaries needs a source
-   offer; the Kit only links to the hosted lab.
+2. **GPL sources.** The Kit now ships the lab 1 Linux image, so it carries the
+   source offer in `labs/linux/SOURCES.md` (build recipe, Buildroot version, and
+   how to fetch every package's exact source). Answer any written request for
+   the source.
 3. **The Splunk Free wording.** It is accurate, but check it is the stance you want
    students to see.

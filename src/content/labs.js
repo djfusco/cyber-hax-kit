@@ -45,6 +45,7 @@ export const linuxFiles = {
     h2('The terminal'),
     p('Click **Start disposable lab**, wait for the `#` prompt, then click in the black terminal and type.'),
     embed(plan.kit.linux, 'the terminal', '780px'),
+    note('info', 'Inside the Workbench', 'Restart Linux, Clear transcript and Download transcript need the terminal in its own tab (the link above): HAX does not let embedded pages show confirmation dialogs or download files.'),
     notebookLink('linux-files'),
   ),
   hints: () => h(

@@ -4,18 +4,32 @@ v1 uses only existing HAX elements. These are the places where something new wou
 clearly help, collected for a conversation with the HAX team. They are listed
 most useful first.
 
-## 1. An embedded terminal
+## 1. iframe-loader options for embedded labs (most useful)
 
-**What happens today.** Lab 1 links to the Browser Linux AI Lab in another tab.
-That page sends `X-Frame-Options: SAMEORIGIN`, so even `iframe-loader` can't
-embed it. Students switch tabs and copy their commands into the notebook by hand.
+Version 1 now embeds its labs (the terminal, CyberChef and the SOC console)
+with `iframe-loader`. Testing that inside browser.hax.cloud found four limits.
+Small changes to `iframe-loader` would remove them:
 
-**What we'd want.** A HAX element that boots a v86 image (or connects to a hosted
-one) inside the page, with the lab's file baked in, and that can append the
-command history to a notebook section. It would also let a lab's `hints` sit next
-to the terminal.
+- **A `credentialless` attribute on the frame.** HAX serves Workbench pages with
+  `Cross-Origin-Embedder-Policy: credentialless`, so an embedded page from another
+  address is blocked unless its host sends COEP and CORP headers. GitHub Pages
+  can't, which is why the Kit moved to Vercel (see `docs/hosting.md`). With
+  `<iframe credentialless>`, any static host would work.
+- **`allow="local-network-access"`.** Without it, Chrome may block an embedded lab
+  from reaching the student's Ollama on `localhost`.
+- **An opt-in for wider sandbox flags** (`allow-forms`, `allow-modals`,
+  `allow-downloads`, `allow-popups`), for trusted embeds only. Today an embedded
+  lab can't submit forms, show `confirm()` dialogs or download files.
+- **Lazy loading.** It's good, but it should be documented: a frame below the fold
+  loads only when scrolled into view.
 
-## 2. Live service status
+## 2. A native terminal element
+
+Lab 1's terminal is a whole Next.js app, embedded. A `<linux-lab>` HAX element
+that boots the v86 image would make the terminal editable and configurable as an
+ordinary HAX block, and could append the command history to a notebook section.
+
+## 3. Live service status
 
 **What happens today.** "My lab's controls" gives links plus `make status`.
 Students run the command and compare its output with the page by eye.
@@ -29,7 +43,7 @@ each, and explains each state. Two details:
 - **Cross-origin limits.** It would need `no-cors` probing or a lab-side `/healthz`
   that answers with CORS headers. The MCP server's `/healthz` is the model for that.
 
-## 3. Answer checking that doesn't reveal the answer
+## 4. Answer checking that doesn't reveal the answer
 
 **What happens today.** Every question element carries its answer in the page
 (`data-correct`), so v1 labels all checks "practice" and keeps graded answer
@@ -39,7 +53,7 @@ keys out of the Workbench.
 grader the instructor runs. It should record the outcome under the PRAW tracking
 rules: visible to the student, outcome only.
 
-## 4. A shell or plain-text type for `code-sample`
+## 5. A shell or plain-text type for `code-sample`
 
 **What happens today.** `code-sample` defaults to `type="html"` and offers no
 shell or plain-text type, so a bare command was labelled "Code · HTML". v1 sets
@@ -47,7 +61,7 @@ an empty type, which is labelled "Code".
 
 **What we'd want.** `bash` / `shell` and `text` in its type list and highlighter.
 
-## 5. Command and expected-output pairs
+## 6. Command and expected-output pairs
 
 **What happens today.** Every setup step is three blocks: a command
 (`code-sample`), "You should see" (`code-sample`), and "If it does not match"
@@ -57,7 +71,7 @@ an empty type, which is labelled "Code".
 expected output, and the fixes. It would make the setup pages shorter and easier
 for an instructor to edit.
 
-## 6. Diagrams that survive import
+## 7. Diagrams that survive import
 
 **What happens today.** HAXcms treats SVG in `files/` as active content: it
 checks the file's content against its extension and serves SVG as a download.
@@ -68,7 +82,7 @@ variant.
 `lrndesign-imagemap` without the image) that would keep it editable in HAX and
 legible in dark mode.
 
-## 7. A `self-reflective-nudge` in the registry
+## 8. A `self-reflective-nudge` in the registry
 
 The PRAW skills recommend `self-reflective-nudge` for routing learners to a
 refresher page or a challenge page, but it isn't in the 26.8.1 registry. The

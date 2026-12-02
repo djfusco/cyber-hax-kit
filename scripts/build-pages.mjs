@@ -2,7 +2,7 @@
 // it embeds. GitHub Pages (or any static host) serves dist/ as-is.
 //
 //   node scripts/build-pages.mjs                 base path '' (local, npm start)
-//   node scripts/build-pages.mjs --base /cyber-hax-kit   for djfusco.github.io/cyber-hax-kit/
+//   node scripts/build-pages.mjs --base /kit   to serve the Kit under a sub-path
 //   node scripts/build-pages.mjs --skip-linux    reuse the last terminal build (faster)
 //
 // dist/
@@ -63,29 +63,30 @@ if (keepLinux) {
   log('terminal')
 }
 
-// 4. CyberChef: the pinned release, checksum checked, cached between builds
+// 4. CyberChef: the pinned release. Downloaded into memory and checked against
+//    the sha256 in labs.lock.json before anything is written to disk.
 {
+  // The address is pinned here as well as in labs.lock.json, so an update is a
+  // deliberate edit in both places (and the fetch never takes a URL from a file).
+  const CYBERCHEF_URL = 'https://github.com/gchq/CyberChef/releases/download/v11.6.0/CyberChef_f464d62c7c943cda9749a765932a7548ba9bfb16.zip'
   const cc = lock.downloads.cyberchef
-  const cacheFile = path.join(os.tmpdir(), 'cyber-kit-sync', path.basename(new URL(cc.url).pathname))
-  if (!fs.existsSync(cacheFile)) {
-    fs.mkdirSync(path.dirname(cacheFile), { recursive: true })
-    const res = await fetch(cc.url)
-    if (!res.ok) throw new Error(`CyberChef download: HTTP ${res.status}`)
-    fs.writeFileSync(cacheFile, Buffer.from(await res.arrayBuffer()))
-  }
-  const buf = fs.readFileSync(cacheFile)
+  if (cc.url !== CYBERCHEF_URL) throw new Error('labs.lock.json downloads.cyberchef.url differs from CYBERCHEF_URL in scripts/build-pages.mjs: update both together')
+  if (!/^[0-9a-f]{64}$/.test(cc.sha256)) throw new Error('labs.lock.json: downloads.cyberchef.sha256 must be the release sha256')
+  const res = await fetch(CYBERCHEF_URL)
+  if (!res.ok) throw new Error(`CyberChef download: HTTP ${res.status}`)
+  const buf = Buffer.from(await res.arrayBuffer())
   const sha = crypto.createHash('sha256').update(buf).digest('hex')
-  if (!cc.sha256) throw new Error(`labs.lock.json: set downloads.cyberchef.sha256 to ${sha} after checking it against the release`)
   if (sha !== cc.sha256) throw new Error(`CyberChef checksum mismatch: got ${sha}, lock has ${cc.sha256}`)
   const files = unzipSync(new Uint8Array(buf))
   const out = path.join(dist, 'labs/cyberchef')
   for (const [name, data] of Object.entries(files)) {
     if (name.endsWith('/') || name.split('/').includes('..') || path.isAbsolute(name)) continue
     const target = path.join(out, /^CyberChef_v[\d.]+\.html$/.test(name) ? 'index.html' : name)
+    if (!target.startsWith(out + path.sep)) continue
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.writeFileSync(target, data)
   }
-  log('CyberChef')
+  log('CyberChef (sha256 verified)')
 }
 
 // 5. the real Docker lab, as a zip students download

@@ -129,7 +129,7 @@ export function costEstimate(model = COST_MODEL, ai = AI.openrouter) {
 // Where the Kit itself is published. The wizard passes its own address to the
 // builder, so a Workbench embeds the labs from the same Kit that made it.
 export const KIT = {
-  defaultUrl: 'https://djfusco.github.io/cyber-hax-kit/',
+  defaultUrl: 'https://cyber-hax-kit.vercel.app/',
   labs: { linux: 'labs/linux/', soc: 'labs/soc/', cyberchef: 'labs/cyberchef/', dockerZip: 'labs/soc-docker/local-ai-cyberlab.zip', linuxSources: 'labs/linux/SOURCES.md' },
 }
 

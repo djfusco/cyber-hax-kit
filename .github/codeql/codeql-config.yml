@@ -6,3 +6,7 @@ paths-ignore:
   - agent
   - .agents
   - .claude
+  - labs/linux/app
+  - labs/soc-docker/lab
+  - labs/soc/data
+  - dist

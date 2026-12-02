@@ -1,53 +1,62 @@
 # Cyber Kit Generator
 
-A four-step wizard that builds a student's **Workbench**, a real HAXcms site, in the
-browser and opens it in HAX. The Workbench is the hub for a set of cyber labs: it
-explains what students need to know, gives setup steps written for their exact
-choices, links to and checks each local service, holds the labs, and keeps their
-notes and portfolio.
+A four-step wizard that builds a student's **Workbench**, a real HAXcms site, in
+the browser and opens it in HAX. The Workbench is the hub for the cyber labs, and
+**the labs run inside it**:
+
+| Lab | What runs inside the Workbench |
+|---|---|
+| 1. Linux file investigation | A real Linux VM (v86) in the page, with AI hints from the student's Ollama or OpenRouter key |
+| 2. Reading logs by eye | The log extract and practice checks |
+| 3. Encoding, hashing and crypto basics | CyberChef, beside the challenges |
+| 4. SOC investigation with an AI analyst | A SOC console: the logs, read-only search, the five MCP tools and their guardrails, an audit log, and an AI analyst through Ollama or OpenRouter |
+| 4+. The real Splunk lab (optional) | Setup pages; the lab itself (Docker: Splunk, MCP server, Open WebUI) downloads from the Kit |
+
+Everything is in this repository. The labs are copied in from their own repos at
+pinned commits (`labs/labs.lock.json`, `npm run sync:labs`). Nothing runs on a
+server: the only connections are to the student's own AI provider, and, for the
+optional real lab, the Docker containers on their laptop.
 
 Vocabulary from the HAX team: the wizard plus its templates is the **Kit**; the
 student's site is their **Workbench**.
 
+Live: **https://cyber-hax-kit.vercel.app/**
+
 ## Run it
 
 ```bash
-nvm use            # Node 24 (see .nvmrc)
-npm install        # dev tools only: fflate (vendored) and fast-check (tests)
-npm start          # http://127.0.0.1:5173/
-npm test           # 48 tests, no network, no model calls
-npm run build:zips # every preset into out/, checked by HAX's own hax-site-check
+nvm use               # Node 24 (.nvmrc)
+npm install
+npm start             # builds dist/ and serves it at http://127.0.0.1:5173/
+npm test              # unit tests: no network, no model calls
+npm run build:zips    # every preset through HAX's own hax-site-check
+node scripts/e2e.mjs --hax   # real Chrome: the labs, and a Workbench in HAX
 ```
 
-There is no build step: the wizard loads `src/` as ES modules. `?hax=local` selects a
-local HAX (haxcms-browser, `npm start`, http://127.0.0.1:8080/haxcms-browser/).
+The first `npm start` builds the terminal, which takes a minute. After that,
+`npm start` reuses it. `npm run build:pages` rebuilds everything.
 
-## How it fits together
+## Layout
 
 | Path | What |
 |---|---|
-| `index.html`, `wizard/` | The wizard (DOM only) |
-| `src/kit.js` | Questions, presets, which labs a setup can run |
-| `src/data/facts.js` | Every port, command, model id and price, with its source |
-| `src/content/` | Page content, written with HAX elements only |
-| `src/build-site.js` | Pure function: answers in, `site.json` + `pages/` + `files/` out |
-| `src/build-config.js` | Pure function: the lab config download (placeholders only) |
-| `src/zip.js`, `vendor/` | fflate (MIT) and HAX's own `hax-site-check.js` (Apache-2.0) |
-| `test/` | Builder, presets, fuzz, no secrets / localhost only, nothing leaves the browser |
-| `docs/` | Plan, adding a lab, HAX elements used, v2 element wishes, audit, testing on a Mac |
+| `index.html`, `wizard/` | The wizard |
+| `src/` | The pure builders (answers in, Workbench and config out), the content, the facts |
+| `labs/soc/` | The in-browser SOC console: `engine.js` (SPL subset), `guardrails.js` (port of `security.py`), `tools.js` (the five MCP tools), `ai.js` (tool loop), the UI, and `data/` |
+| `labs/linux/` | Lab 1's terminal, copied from ai-polylab, plus the Kit's patch and the GPL source offer (`SOURCES.md`) |
+| `labs/soc-docker/` | The real Docker lab, copied from local-ai-cyberlab |
+| `scripts/` | `sync-labs.mjs`, `build-pages.mjs`, `serve.mjs`, `e2e.mjs`, and others |
+| `test/` | Builder, presets, fuzz, safety, privacy, the guardrails port, the SOC tools |
+| `docs/` | Plan, syncing, hosting, adding a lab, HAX elements, v2 wishes, audit, licensing, Mac testing |
 
-The labs it links to live in their own repositories and are never copied:
+## Hosting
 
-- Lab 1 terminal: [ai-polylab](https://github.com/djfusco/ai-polylab) `browser-linux-ai-lab` (branch `student-ai-provider`)
-- Lab 4: [local-ai-cyberlab](https://github.com/djfusco/local-ai-cyberlab) (branch `openrouter-provider`)
-
-## Rules it follows
-
-HAX's PRAW rules and skills (`hax-site-generator` contract first), plus the lab
-safety rules: no secrets in anything generated, services on `127.0.0.1` only, the
-AI read-only with guardrails in code, and all AI through the student's own local
-Ollama or their own OpenRouter key.
+Vercel, because HAX only embeds lab pages from a host that sends two headers
+(`docs/hosting.md`). Deploy with `vercel deploy --prod`, or connect the repo in
+Vercel for deploys on every push.
 
 ## Licence
 
-Apache-2.0. See `docs/licensing.md` for the tools the Kit links to.
+Apache-2.0. The copied labs are Apache-2.0. CyberChef is Apache-2.0. The Linux
+image bundles GPL and LGPL software; see `labs/linux/SOURCES.md` and
+`docs/licensing.md`.

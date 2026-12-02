@@ -17,6 +17,7 @@ contain only these, plus plain HTML.
 | `mark-the-words` | `@haxtheweb/mark-the-words` | Selecting evidence in a log line |
 | `self-check` | `@haxtheweb/self-check` | Explain-in-your-own-words questions |
 | `media-image` | `@haxtheweb/media-image` | The "What runs where" picture (PNG) |
+| `iframe-loader` (`source`, `height`, `width`) | `@haxtheweb/iframe-loader` | Embeds the Kit's lab pages (terminal, CyberChef, SOC console); see `docs/hosting.md` |
 | `simple-cta`, `lrndesign-sidenote` | | Available in `src/html.js`, not used by v1 pages yet |
 
 Every question element fills its `feedbackIncorrect` and `feedbackCorrect`
@@ -29,8 +30,6 @@ feedback level from `hax-feedback-design`.
   but they have no `haxProperties`, so HAX can't author them.
 - `self-reflective-nudge`: recommended by the skills, but not in the 26.8.1
   registry.
-- `iframe-loader` for the lab 1 terminal: the terminal sends
-  `X-Frame-Options: SAMEORIGIN`.
 - `grid-plate`: fine for layout, but not needed in v1.
 
 ## Theme

@@ -131,7 +131,6 @@ export function mcpPage(plan) {
 
 export function aiPage(plan) {
   const est = costEstimate()
-  const local = plan.ai === 'ollama'
   const cloud = plan.ai === 'openrouter'
   return h(
     p(plan.ai === 'none'
