@@ -9,7 +9,7 @@
 import { HAX } from './data/facts.js'
 import { LAB_INFO, plan as makePlan } from './kit.js'
 import { kitLinks } from './kit-links.js'
-import { aiPage, dockerPage, knowIndex, mcpPage, safetyPage, splunkPage } from './content/know.js'
+import { aiPage, aiSettingsPage, dockerPage, knowIndex, mcpPage, safetyPage, splunkPage } from './content/know.js'
 import { diagramKey, startPage } from './content/start.js'
 import { DIAGRAM_PNG } from './data/diagrams.js'
 import { setupConfigure, setupIndex, setupInstall, setupStart } from './content/setup.js'
@@ -27,6 +27,7 @@ export function outline(planIn) {
     plan.labs.includes('soc-ai') && page('know-before-you-build/splunk', 'Splunk', 'What a SIEM is, indexes and sourcetypes, the read-only service account, licensing.', splunkPage(plan)),
     plan.labs.includes('soc-ai') && page('know-before-you-build/mcp-server', 'The MCP server', 'The five read-only tools and the guardrail layers.', mcpPage(plan)),
     page('know-before-you-build/ai-choices', 'AI choices', 'Local Ollama or cloud OpenRouter: privacy, cost, hardware, keys.', aiPage(plan)),
+    (plan.labs.includes('linux-files') || plan.labs.includes('soc-ai')) && page('know-before-you-build/your-ai-settings', 'Your AI settings', 'Choose the AI for each part and enter your key once.', aiSettingsPage(plan)),
     page('know-before-you-build/lab-safety', 'Lab safety', 'The rules every lab follows.', safetyPage(plan)),
   ].filter(Boolean)
 
@@ -35,13 +36,15 @@ export function outline(planIn) {
     page('know-before-you-build', 'Know before you build', 'Short pages to read first.', knowIndex(plan), know),
   ]
   if (plan.docker) {
+    // the setup and controls pages are about the Docker lab's AI
+    const dockerPlan = { ...plan, ai: plan.aiFor.docker }
     tree.push(
-      page('set-up-your-lab', 'Set up your lab', 'A step-by-step checklist for your choices.', setupIndex(plan), [
-        page('set-up-your-lab/install-the-tools', 'Install the tools', 'Part 1 of 3.', setupInstall(plan)),
-        page('set-up-your-lab/get-and-configure', 'Get the lab and configure it', 'Part 2 of 3.', setupConfigure(plan)),
-        page('set-up-your-lab/start-and-check', 'Start and check it', 'Part 3 of 3.', setupStart(plan)),
+      page('set-up-your-lab', 'Set up your lab', 'A step-by-step checklist for your choices.', setupIndex(dockerPlan), [
+        page('set-up-your-lab/install-the-tools', 'Install the tools', 'Part 1 of 3.', setupInstall(dockerPlan)),
+        page('set-up-your-lab/get-and-configure', 'Get the lab and configure it', 'Part 2 of 3.', setupConfigure(dockerPlan)),
+        page('set-up-your-lab/start-and-check', 'Start and check it', 'Part 3 of 3.', setupStart(dockerPlan)),
       ]),
-      page('my-lab-controls', "My lab's controls", 'Links, commands, scenarios and the audit log.', controlsPage(plan)),
+      page('my-lab-controls', "My lab's controls", 'Links, commands, scenarios and the audit log.', controlsPage(dockerPlan)),
     )
   }
   if (plan.labs.length) {
@@ -50,11 +53,12 @@ export function outline(planIn) {
         plan.labs.map((id) => {
           const L = LABS[id]
           const info = LAB_INFO[id]
+          const labPlan = { ...plan, ai: id === 'linux-files' ? plan.aiFor.terminal : id === 'soc-ai' ? plan.aiFor.soc : plan.ai }
           const base = `labs/${id}`
-          return page(base, `Lab ${info.number}: ${info.title}`, `Briefing. Runs: ${info.runs}.`, L.briefing(plan), [
-            page(`${base}/tasks`, 'Tasks', `Lab ${info.number} tasks.`, L.tasks(plan)),
-            page(`${base}/hints`, 'Hints', `Lab ${info.number} hints, from a nudge to the answer.`, L.hints(plan)),
-            page(`${base}/check`, 'Check your understanding', `Lab ${info.number} practice questions.`, L.check(plan)),
+          return page(base, `Lab ${info.number}: ${info.title}`, `Briefing. Runs: ${info.runs}.`, L.briefing(labPlan), [
+            page(`${base}/tasks`, 'Tasks', `Lab ${info.number} tasks.`, L.tasks(labPlan)),
+            page(`${base}/hints`, 'Hints', `Lab ${info.number} hints, from a nudge to the answer.`, L.hints(labPlan)),
+            page(`${base}/check`, 'Check your understanding', `Lab ${info.number} practice questions.`, L.check(labPlan)),
           ])
         })),
     )
@@ -130,7 +134,7 @@ export function buildSite(answers, options = {}) {
     id: siteId,
     title: plan.title,
     author: '',
-    description: `A Cyber Kit Workbench: ${plan.labs.length ? plan.labs.map((id) => `lab ${LAB_INFO[id].number}`).join(', ') : 'no labs yet'}, ${plan.ai === 'none' ? 'no AI' : plan.ai === 'ollama' ? 'local AI' : 'cloud AI'}.`,
+    description: `A Cyber Kit Workbench: ${plan.labs.length ? plan.labs.map((id) => `lab ${LAB_INFO[id].number}`).join(', ') : 'no labs yet'}, ${plan.uses.ollama && plan.uses.openrouter ? 'local and cloud AI' : plan.uses.ollama ? 'local AI' : plan.uses.openrouter ? 'cloud AI' : 'no AI'}.`,
     license: 'by-sa',
     metadata: {
       author: {},

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your AI Settings</title>
+  <meta name="description" content="Choose which AI each part of your Cyber Kit Workbench uses, and enter your OpenRouter key once.">
+  <link rel="stylesheet" href="../soc/soc.css">
+  <script type="module" src="settings.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Your AI settings</h1>
+    <p>Choose which AI each part of your Workbench uses. You can mix them: for example, Ollama on your computer for the terminal's hints and OpenRouter for the SOC analyst. Your key is entered once here and used by every lab.</p>
+
+    <section aria-labelledby="parts-h">
+      <h2 id="parts-h">Which AI for each part</h2>
+      <div id="parts"></div>
+    </section>
+
+    <section aria-labelledby="ollama-h" id="ollama-section">
+      <h2 id="ollama-h">Ollama on your computer</h2>
+      <div class="field"><label for="ollama-url">Ollama address</label><input id="ollama-url" type="url" spellcheck="false"></div>
+      <p class="note info">Private: your questions and the logs stay on your computer. A web page can reach Ollama only after the one-time fix: on a Mac, <code id="origins-cmd"></code>, then quit and reopen Ollama.</p>
+      <div class="row"><button type="button" class="secondary" id="check-ollama">Check Ollama</button></div>
+      <p id="ollama-result" class="help" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="or-h" id="openrouter-section">
+      <h2 id="or-h">OpenRouter with your own key</h2>
+      <div class="field">
+        <label for="or-key">OpenRouter API key</label>
+        <div class="row"><input id="or-key" type="password" autocomplete="off" spellcheck="false"><button type="button" class="secondary" id="forget">Forget my key</button></div>
+        <p class="help">Sent only to openrouter.ai. Set a credit limit on the key at openrouter.ai/keys.</p>
+      </div>
+      <p class="note warn">With OpenRouter, what you ask and the data the AI reads (your commands, or the lab's log events) go to OpenRouter and the model's provider. That is fine for these made-up labs, never for real data.</p>
+      <p class="note info" id="cost-note"></p>
+      <div class="row"><button type="button" class="secondary" id="check-or">Check my key (free)</button></div>
+      <p id="or-result" class="help" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="keep-h">
+      <h2 id="keep-h">How long to keep these settings</h2>
+      <label class="check"><input type="checkbox" id="remember"> Remember my AI settings and key on this computer</label>
+      <p class="help">Off (the default): kept for this browser tab only, and gone when you close it. On: kept in this browser until you choose Forget my key. Leave it off on a shared or lab computer.</p>
+      <p class="help">These settings belong to your Workbench in this browser. If you open a lab in its own tab, it has its own settings, so enter them there too.</p>
+    </section>
+    <p id="saved" class="status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

@@ -3,7 +3,7 @@
 // (hax-feedback-design, outcome / elaborative level) and attempts are unlimited.
 
 import { AI, COST_MODEL, LAB, MCP_LIMITS, MCP_TOOLS, SERVICES, SOURCETYPES, costEstimate } from '../data/facts.js'
-import { choice, code, collapse, ext, h, h2, h3, note, p, practiceNote, raw, selfCheck, sorting, table, ul } from '../html.js'
+import { choice, code, collapse, embed, ext, h, h2, h3, note, p, practiceNote, raw, selfCheck, sorting, table, ul } from '../html.js'
 
 export function knowIndex(plan) {
   const items = []
@@ -129,13 +129,26 @@ export function mcpPage(plan) {
   )
 }
 
+const PROVIDER_NAME = { none: 'No AI', ollama: AI.ollama.label, openrouter: AI.openrouter.label }
+
+/** Which AI each part of this Workbench uses (rows only for the parts it has). */
+export function aiPartsRows(plan) {
+  const rows = []
+  if (plan.labs.includes('linux-files')) rows.push(['Lab 1: the terminal\'s AI hints', PROVIDER_NAME[plan.aiFor.terminal]])
+  if (plan.labs.includes('soc-ai')) rows.push(['Lab 4: the SOC analyst', PROVIDER_NAME[plan.aiFor.soc]])
+  if (plan.docker) rows.push(['The real Splunk lab (Open WebUI)', PROVIDER_NAME[plan.aiFor.docker]])
+  return rows
+}
+
 export function aiPage(plan) {
   const est = costEstimate()
-  const cloud = plan.ai === 'openrouter'
+  const cloud = plan.uses.openrouter
+  const rows = aiPartsRows(plan)
   return h(
-    p(plan.ai === 'none'
-      ? 'You chose no AI for now. That is fine: every lab works without it. This page explains the two options so you can add one later.'
-      : `You chose **${AI[plan.ai].label}**. This page compares both options so you know what that means.`),
+    p(rows.length
+      ? 'Each part of your Workbench that uses AI can use a different one. Yours are set up like this (change them any time on Your AI settings):'
+      : 'Your labs do not use AI. This page explains the options in case you add a lab that does.'),
+    rows.length ? table(['Part', 'AI'], rows, 'Your AI for each part') : '',
     table(['', AI.ollama.label, AI.openrouter.label], [
       ['Privacy', 'Everything stays on your laptop.', 'Your questions, and the logs the AI reads, are sent to OpenRouter and the model\'s provider.'],
       ['Cost', 'Free after the download.', `Pay per use with your own key. Estimate for lab 4: about $${est.usd.toFixed(2)} for ${COST_MODEL.weeks} weeks.`],
@@ -143,7 +156,7 @@ export function aiPage(plan) {
       ['Quality and speed', 'Good, but slower on smaller machines.', `${AI.openrouter.modelName} is fast and good at tool use.`],
       ['Works offline', 'Yes.', 'No.'],
     ], 'Local or cloud AI'),
-    cloud || plan.ai === 'none' ? h(
+    cloud || !plan.uses.ollama ? h(
       h2('What cloud AI costs'),
       p(`Prices for \`${AI.openrouter.model}\` on OpenRouter, checked ${AI.openrouter.pricesChecked}: $${AI.openrouter.inputPerMillionUsd.toFixed(2)} per million input tokens and $${AI.openrouter.outputPerMillionUsd.toFixed(2)} per million output tokens. A token is roughly three quarters of a word.`),
       table(['Assumption', 'Value'], [
@@ -158,7 +171,7 @@ export function aiPage(plan) {
     h2('Keep your API key safe'),
     ul([
       'Treat an API key like a password: it spends your money.',
-      'Put it only in the lab\'s `.env` file (which git ignores) or in a tool\'s settings box. Never put it in your Workbench, a screenshot, a chat or a shared file.',
+      'Enter it once, on **Your AI settings**: every lab in your Workbench uses it from there. For the real Splunk lab, it also goes in that lab\'s `.env` file (which git ignores). Never put it in a Workbench page, a screenshot, a chat or a shared file.',
       'If a key is ever shown to anyone, delete it at OpenRouter and make a new one.',
       `Pin a model by name (\`${AI.openrouter.model}\`). Never use \`openrouter/auto\`, which can pick a different, more expensive model.`,
     ]),
@@ -169,7 +182,7 @@ export function aiPage(plan) {
       raw(`OpenRouter: browse ${ext(AI.openrouter.modelsUrl, 'models that support tools')} and copy the exact model id, such as <code>${AI.openrouter.model}</code>.`),
     ]),
     p('The **Set up your lab** and **My lab\'s controls** pages show where to put the model name.'),
-    plan.ai !== 'openrouter' || plan.labs.includes('linux-files') || plan.labs.includes('soc-ai') ? h(
+    plan.uses.ollama || plan.labs.includes('linux-files') || plan.labs.includes('soc-ai') ? h(
       h2('Using Ollama from a web page'),
       p(`The labs in your Workbench (the terminal's hints and the SOC analyst) ask your local Ollama from the browser. Two one-time fixes make that work:`),
       collapse('Fix 1: let the web page talk to Ollama (OLLAMA_ORIGINS)', h(
@@ -189,6 +202,37 @@ export function aiPage(plan) {
       correct: 'Right: local AI is the private option. Cloud AI trades some privacy for running on smaller laptops.',
     }),
     selfCheck('Where does your key go?', 'Name two places your OpenRouter key must never go.', 'Any two of: your Workbench pages, a screenshot, a chat message, a shared or committed file. The key belongs only in the git-ignored `.env` file or a tool\'s own settings box.'),
+  )
+}
+
+export function aiSettingsPage(plan) {
+  const parts = []
+  const q = new URLSearchParams()
+  if (plan.labs.includes('linux-files')) {
+    parts.push('terminal')
+    q.set('terminal', plan.aiFor.terminal)
+  }
+  if (plan.labs.includes('soc-ai')) {
+    parts.push('soc')
+    q.set('soc', plan.aiFor.soc)
+  }
+  q.set('parts', parts.join(','))
+  return h(
+    p('One place for your AI: choose which AI each lab uses, paste your OpenRouter key once (if you use it), and choose how long this browser keeps it. Every lab in your Workbench uses these settings.'),
+    table(['Part', 'Starts as'], aiPartsRows(plan).filter((r) => !/Splunk lab/.test(r[0])), 'What the Kit set up'),
+    embed(`${plan.kit.settings}?${q.toString()}`, 'Your AI settings', '900px'),
+    note('info', 'How long your key is kept', 'By default your settings and key are kept for this browser tab only. Tick "Remember my AI settings and key on this computer" to keep them until you choose Forget my key. Never tick it on a shared computer.'),
+    plan.docker ? p('The real Splunk lab has its own settings, in its `.env` file: see Set up your lab.') : '',
+    h2('Check your understanding'),
+    practiceNote(),
+    choice('You are using a shared computer in a school lab. Should you tick "Remember my AI settings and key on this computer"?', [
+      { text: 'No: leave it off, so the key is gone when you close the tab', correct: true },
+      { text: 'Yes: then you never have to paste it again' },
+      { text: 'It does not matter: the key is never stored' },
+    ], {
+      incorrect: 'Remembering keeps the key in that browser until someone chooses Forget my key, so the next person on that computer could spend your credit. On a shared computer, keep it for the tab only.',
+      correct: 'Right: tab-only is the safe default. On your own laptop, remembering it is a convenience you can choose.',
+    }),
   )
 }
 

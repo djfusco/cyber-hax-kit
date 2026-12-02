@@ -91,6 +91,38 @@ await step('CyberChef', async () => {
   await page.close()
 })
 
+// ---------------------------------------------------------- one key, a provider per part, shared by every lab
+await step('shared AI settings', async () => {
+  const page = await browser.newPage()
+  await page.goto(new URL('labs/settings/?parts=terminal,soc&terminal=ollama&soc=openrouter', KIT).href, { waitUntil: 'networkidle0' })
+  const pre = await page.evaluate(() => ({ t: document.querySelector('#terminal-provider').value, s: document.querySelector('#soc-provider').value }))
+  check('Settings page starts from the Workbench choices', pre.t === 'ollama' && pre.s === 'openrouter', JSON.stringify(pre))
+  await page.$eval('#or-key', (e) => { e.value = 'test-key-not-real'; e.dispatchEvent(new Event('change', { bubbles: true })) })
+  await page.goto(new URL('labs/soc/', KIT).href, { waitUntil: 'networkidle0' })
+  const soc = await page.evaluate(() => ({ provider: document.querySelector('#provider').value, key: document.querySelector('#or-key').value }))
+  check('SOC console uses the same key and its own provider', soc.provider === 'openrouter' && soc.key === 'test-key-not-real', JSON.stringify({ provider: soc.provider, keySet: !!soc.key }))
+  await page.goto(new URL('labs/linux/', KIT).href, { waitUntil: 'domcontentloaded' })
+  // the panel's toggle shows the active provider, e.g. "AI settings (Ollama)"
+  const toggle = await page.waitForFunction(() => { const b = [...document.querySelectorAll('button')].find((x) => /AI settings/.test(x.textContent)); return b && b.textContent }, { timeout: 30000 })
+  const termText = await toggle.jsonValue()
+  check('Terminal uses its own provider from the same settings', /Ollama/.test(termText), termText.replace(/\s+/g, ' ').trim())
+  await page.goto('about:blank')
+  // remember on this computer: a new tab sees it; forget clears it
+  await page.goto(new URL('labs/settings/', KIT).href, { waitUntil: 'networkidle0' })
+  await page.$eval('#remember', (e) => { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })) })
+  const tab2 = await browser.newPage()
+  await tab2.goto(new URL('labs/soc/', KIT).href, { waitUntil: 'networkidle0' })
+  check('Remembered settings reach a new tab', (await tab2.$eval('#or-key', (e) => e.value)) === 'test-key-not-real')
+  await tab2.close()
+  await page.goto(new URL('labs/settings/', KIT).href, { waitUntil: 'networkidle0' })
+  await page.$eval('#forget', (b) => b.click())
+  const tab3 = await browser.newPage()
+  await tab3.goto(new URL('labs/soc/', KIT).href, { waitUntil: 'networkidle0' })
+  check('Forget my key removes it everywhere', (await tab3.$eval('#or-key', (e) => e.value)) === '')
+  await tab3.close()
+  await page.close()
+})
+
 // ---------------------------------------------------------- a Workbench in HAX, labs embedded
 if (args.includes('--hax')) {
   await step('Workbench in HAX', async () => {
@@ -137,7 +169,7 @@ if (args.includes('--hax')) {
     }
     await siteFrame()
     check('HAX imports and opens the Workbench', true)
-    const labFrames = { 'labs/linux-files/tasks': 'labs/linux/', 'labs/crypto-basics/tasks': 'labs/cyberchef/', 'labs/soc-ai/tasks': 'labs/soc/' }
+    const labFrames = { 'know-before-you-build/your-ai-settings': 'labs/settings/', 'labs/linux-files/tasks': 'labs/linux/', 'labs/crypto-basics/tasks': 'labs/cyberchef/', 'labs/soc-ai/tasks': 'labs/soc/' }
     for (const [slug, lab] of Object.entries(labFrames)) {
       const site = await siteFrame()
       const base = site.url().replace(/(\/_sites\/[^/]+\/).*/, '$1')
@@ -213,7 +245,21 @@ if (args.includes('--hax')) {
       }
       await new Promise((r) => setTimeout(r, 2000))
       frame = await current()
+      if (lab === 'labs/settings/') {
+        await retry(async (f) => {
+          await f.waitForSelector('#or-key', { timeout: 30000 })
+          await f.$eval('#soc-provider', (e) => { e.value = 'openrouter'; e.dispatchEvent(new Event('change', { bubbles: true })) })
+          await f.$eval('#or-key', (e) => { e.value = 'test-key-not-real'; e.dispatchEvent(new Event('change', { bubbles: true })) })
+        })
+        check('Your AI settings page works inside the Workbench', true, 'key entered once')
+        continue
+      }
       if (lab === 'labs/soc/') {
+        const sharedKey = await retry(async (f) => {
+          await f.waitForSelector('#or-key', { timeout: 30000 })
+          return f.$eval('#or-key', (e) => e.value)
+        })
+        check('The key entered on Your AI settings reaches the SOC console inside HAX', sharedKey === 'test-key-not-real')
         // the first loads settle as the consent gate finishes; then run a search, retrying through any reload
         await retry(async (f) => {
           await f.waitForFunction(() => /events loaded/.test(document.querySelector('#data-status').textContent), { timeout: 60000 })

@@ -15,7 +15,7 @@ export const KEY_PLACEHOLDER = '<paste-your-own-key-into-.env-never-here>'
 /** The settings this student needs, without any secret value. */
 export function aiSettings(answers) {
   const plan = makePlan(answers)
-  if (plan.ai === 'openrouter') {
+  if (plan.aiFor.docker === 'openrouter') {
     return { AI_PROVIDER: 'openrouter', OPENROUTER_API_KEY: KEY_PLACEHOLDER, DEFAULT_MODEL: AI.openrouter.model }
   }
   return { AI_PROVIDER: 'ollama', OPENROUTER_API_KEY: '', DEFAULT_MODEL: AI.ollama.model, MODEL_NUM_CTX: '65536' }

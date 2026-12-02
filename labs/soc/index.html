@@ -47,6 +47,7 @@
     <section id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
       <details id="ai-settings" class="settings">
         <summary>AI settings <span id="ai-current"></span></summary>
+        <p class="help">These settings are shared by every lab in your Workbench (the terminal's hints use their own provider choice). Change them here or on the Workbench's "Your AI settings" page.</p>
         <div class="field">
           <label for="provider">AI provider</label>
           <select id="provider">
@@ -64,11 +65,15 @@
           <div class="field"><label for="or-model">OpenRouter model (pin one; never openrouter/auto)</label><input id="or-model" type="text" spellcheck="false"></div>
           <div class="field">
             <label for="or-key">OpenRouter API key</label>
-            <div class="row"><input id="or-key" type="password" autocomplete="off" spellcheck="false"><button type="button" id="or-clear" class="secondary">Clear key</button></div>
-            <p class="help">Stored only in this browser tab (sessionStorage) and sent only to openrouter.ai.</p>
+            <div class="row"><input id="or-key" type="password" autocomplete="off" spellcheck="false"><button type="button" id="or-clear" class="secondary">Forget my key</button></div>
+            <p class="help">Sent only to openrouter.ai. Shared with every lab in your Workbench, so you enter it once.</p>
           </div>
           <p class="note warn">Privacy: with OpenRouter, your questions and the log events the AI reads go to OpenRouter and the model provider. That is fine for this made-up data, never for real logs.</p>
           <p class="note info" id="cost-note"></p>
+        </div>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="remember"> Remember my AI settings and key on this computer</label>
+          <p class="help">Off: kept for this browser tab only, and gone when you close it. On: kept in this browser until you choose Forget my key. Leave it off on a shared computer.</p>
         </div>
       </details>
       <div id="chat" class="chat" aria-live="polite"></div>

@@ -63,8 +63,8 @@ export function licensesPage(plan) {
       ['Docker Desktop', 'Proprietary. Free for personal use, education and small businesses under Docker\'s terms.', 'You install it'],
     )
   }
-  if (plan.ai === 'ollama') rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
-  if (plan.ai === 'openrouter') rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
+  if (plan.uses.ollama) rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
+  if (plan.uses.openrouter) rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
   return h(
     p('What each tool is and where it comes from. The labs are part of this Kit; the services they talk to (your AI provider, and Splunk and Docker for the optional real lab) are not.'),
     table(['Tool', 'Licence or terms', 'How you get it'], rows, 'Licences'),

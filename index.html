@@ -67,6 +67,11 @@
         <fieldset>
           <legend>AI for your labs</legend>
           <div class="cards" id="ais"></div>
+          <div class="field">
+            <label class="opt"><input type="checkbox" id="split-ai" name="splitAi"> Use a different AI for different parts</label>
+            <p class="help">For example Ollama on your computer for the terminal's hints, and OpenRouter for the SOC analyst. You can also change this later in your Workbench, on Your AI settings.</p>
+          </div>
+          <div id="ai-parts" class="parts" hidden></div>
         </fieldset>
         <div id="ai-advice" class="advice" aria-live="polite"></div>
       </section>

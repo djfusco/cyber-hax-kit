@@ -1,5 +1,6 @@
 import { AI, SERVICES } from '../data/facts.js'
 import { DOCKER_LAB, LAB_INFO } from '../kit.js'
+import { aiPartsRows } from './know.js'
 import { a, esc, h, h2, note, ol, p, raw, table } from '../html.js'
 
 const AI_SUMMARY = {
@@ -9,12 +10,12 @@ const AI_SUMMARY = {
 }
 
 /** Which picture a plan uses (one PNG per variant, see scripts/render-diagrams.mjs). */
-export const diagramKey = (plan) => `${plan.docker ? 'docker' : 'browser'}-${plan.ai}`
+export const diagramKey = (plan) => `${plan.docker ? 'docker' : 'browser'}-${plan.uses.ollama ? 'ollama' : ''}${plan.uses.ollama && plan.uses.openrouter ? '+' : ''}${plan.uses.openrouter ? 'openrouter' : ''}${!plan.uses.ollama && !plan.uses.openrouter ? 'none' : ''}`
 
 /** The picture of what runs where, as SVG (rendered to PNG for the site). */
 export function diagramSvg(plan) {
-  const cloud = plan.ai === 'openrouter'
-  const local = plan.ai === 'ollama'
+  const cloud = plan.uses.openrouter
+  const local = plan.uses.ollama
   const docker = plan.docker
   const box = (x, y, w, hh, title, lines, fill) =>
     `<g><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="12" fill="${fill}" stroke="#1e407c" stroke-width="2"/>` +
@@ -49,8 +50,8 @@ ${arrows}
 export function describeDiagram(plan) {
   const s = ['Your browser runs this Workbench and every lab in it: the Linux terminal, the log extract, the SOC console and CyberChef.']
   if (plan.docker) s.push('For the optional real Splunk lab, your laptop also runs Splunk, the MCP server and Open WebUI in Docker, reachable only from your laptop.')
-  if (plan.ai === 'ollama') s.push(`Your laptop also runs the AI model ${AI.ollama.model} with Ollama.`)
-  if (plan.ai === 'openrouter') s.push(`The AI model ${AI.openrouter.modelName} runs in the cloud through OpenRouter, using your own key.`)
+  if (plan.uses.ollama) s.push(`Your laptop also runs the AI model ${AI.ollama.model} with Ollama.`)
+  if (plan.uses.openrouter) s.push(`The AI model ${AI.openrouter.modelName} runs in the cloud through OpenRouter, using your own key.`)
   return s.join(' ')
 }
 
@@ -77,7 +78,8 @@ export function startPage(plan) {
     h2('What you chose'),
     table(['Choice', 'Your answer'], [
       ['Machine', machine],
-      ['AI', AI_SUMMARY[plan.ai]],
+      ...aiPartsRows(plan).map(([part, ai]) => [part, ai]),
+      ...(aiPartsRows(plan).length ? [] : [['AI', AI_SUMMARY.none]]),
       ['Labs', plan.labs.length ? plan.labs.map((id) => `Lab ${LAB_INFO[id].number}`).join(', ') : 'None yet'],
     ], 'Your choices'),
     skipped,

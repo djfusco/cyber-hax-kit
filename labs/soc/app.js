@@ -9,7 +9,8 @@
 import { AI, COST_MODEL, SCENARIOS, costEstimate } from '../../src/data/facts.js'
 import { loadEvents } from './engine.js'
 import { SocTools, SERVER_INSTRUCTIONS } from './tools.js'
-import { ask, loadSettings, saveSettings } from './ai.js'
+import { ask } from './ai.js'
+import { forPart, forgetKey, load, save, updatePart, urlDefaults } from '../shared/ai-settings.js'
 
 const $ = (s) => document.querySelector(s)
 const el = (tag, attrs = {}, ...kids) => {
@@ -39,7 +40,10 @@ const SUGGESTIONS = [
 ]
 
 const state = { tools: null, history: [], busy: false, prompt: '' }
-let settings = loadSettings()
+// Kit-wide AI settings (labs/shared/ai-settings.js); this console is the 'soc' part
+const PART = 'soc'
+let all = load(globalThis, urlDefaults(location.search, PART))
+let settings = forPart(all, PART)
 
 // ------------------------------------------------------------ tabs
 const tabs = ['search', 'ai', 'audit']
@@ -134,18 +138,24 @@ function showSettings() {
   $('#ollama-model').value = settings.ollamaModel
   $('#or-model').value = settings.openrouterModel
   $('#or-key').value = settings.openrouterKey
+  $('#remember').checked = all.remember
   for (const d of document.querySelectorAll('[data-for]')) d.hidden = d.dataset.for !== settings.provider
   $('#ai-current').textContent = `(${{ none: 'Off', ollama: 'Ollama', openrouter: 'OpenRouter' }[settings.provider]})`
   $('#ai-settings').open = settings.provider === 'none'
 }
 function readSettings() {
-  settings = { provider: $('#provider').value, ollamaUrl: $('#ollama-url').value.trim(), ollamaModel: $('#ollama-model').value.trim(), openrouterModel: $('#or-model').value.trim(), openrouterKey: $('#or-key').value.trim() }
-  saveSettings(settings)
+  all = updatePart(all, PART, { provider: $('#provider').value, ollamaUrl: $('#ollama-url').value, ollamaModel: $('#ollama-model').value, openrouterModel: $('#or-model').value, openrouterKey: $('#or-key').value })
+  all.remember = $('#remember').checked
+  all = save(all)
+  settings = forPart(all, PART)
   for (const d of document.querySelectorAll('[data-for]')) d.hidden = d.dataset.for !== settings.provider
   $('#ai-current').textContent = `(${{ none: 'Off', ollama: 'Ollama', openrouter: 'OpenRouter' }[settings.provider]})`
 }
 $('#ai-settings').addEventListener('change', readSettings)
-$('#or-clear').addEventListener('click', () => { $('#or-key').value = ''; readSettings() })
+$('#or-clear').addEventListener('click', () => { all = forgetKey(); settings = forPart(all, PART); $('#or-key').value = '' })
+// another lab or the settings page may change the shared settings: pick them up
+globalThis.addEventListener('storage', () => { all = load(); settings = forPart(all, PART); showSettings() })
+globalThis.addEventListener('focus', () => { all = load(); settings = forPart(all, PART) })
 showSettings()
 
 // ------------------------------------------------------------ AI chat

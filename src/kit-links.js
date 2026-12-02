@@ -30,5 +30,6 @@ export function kitLinks(url) {
     cyberchef: at(KIT.labs.cyberchef),
     dockerZip: at(KIT.labs.dockerZip),
     linuxSources: at(KIT.labs.linuxSources),
+    settings: at(KIT.labs.settings),
   }
 }

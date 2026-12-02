@@ -17,8 +17,8 @@ const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/M
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-diagrams-'))
 const out = {}
 for (const docker of [false, true]) {
-  for (const ai of ['none', 'ollama', 'openrouter']) {
-    const plan = { docker, ai }
+  for (const [ollama, openrouter] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const plan = { docker, uses: { ollama, openrouter } }
     const svg = diagramSvg(plan)
     const width = Number(/width="(\d+)"/.exec(svg)[1])
     const height = Number(/height="(\d+)"/.exec(svg)[1])

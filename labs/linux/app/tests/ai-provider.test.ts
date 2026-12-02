@@ -200,11 +200,31 @@ describe("provider 'none'", () => {
 });
 
 describe('settings persistence (sessionStorage)', () => {
-  it('round-trips settings through sessionStorage', () => {
+  it('round-trips settings through the Cyber Kit store in sessionStorage', () => {
     saveSettings(openrouter);
-    expect(JSON.parse(sessionStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}').provider).toBe('openrouter');
+    const kit = JSON.parse(sessionStorage.getItem('cyberkit.ai.v1') ?? '{}');
+    expect(kit.parts.terminal.provider).toBe('openrouter');
+    expect(kit.openrouterKey).toBe(openrouter.openrouterKey);
     expect(loadSettings()).toEqual(openrouter);
-    expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem('cyberkit.ai.v1')).toBeNull();
+    expect(sessionStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+  });
+
+  it('shares the key with the other Kit labs and keeps their choices', () => {
+    sessionStorage.setItem('cyberkit.ai.v1', JSON.stringify({ remember: false, openrouterKey: 'shared-key', parts: { soc: { provider: 'ollama' } } }));
+    expect(loadSettings().openrouterKey).toBe('shared-key');
+    saveSettings({ ...loadSettings(), provider: 'openrouter' });
+    const kit = JSON.parse(sessionStorage.getItem('cyberkit.ai.v1') ?? '{}');
+    expect(kit.parts.soc.provider).toBe('ollama');
+    expect(kit.parts.terminal.provider).toBe('openrouter');
+  });
+
+  it('uses localStorage when the student chose to remember', () => {
+    localStorage.setItem('cyberkit.ai.v1', JSON.stringify({ remember: true, openrouterKey: 'k', parts: {} }));
+    saveSettings({ ...loadSettings(), provider: 'ollama' });
+    expect(JSON.parse(localStorage.getItem('cyberkit.ai.v1') ?? '{}').parts.terminal.provider).toBe('ollama');
+    expect(sessionStorage.getItem('cyberkit.ai.v1')).toBeNull();
+    localStorage.removeItem('cyberkit.ai.v1');
   });
 
   it('does not throw when sessionStorage throws, and keeps an in-memory copy', () => {

@@ -17,6 +17,12 @@ pinned commits (`labs/labs.lock.json`, `npm run sync:labs`). Nothing runs on a
 server: the only connections are to the student's own AI provider, and, for the
 optional real lab, the Docker containers on their laptop.
 
+**AI:** each part that uses AI (the terminal's hints, the SOC analyst, the
+optional real lab) can use the student's local Ollama or OpenRouter with their
+own key, independently. The key is entered once, on the Workbench's **Your AI
+settings** page, and every lab uses it. It's kept for the tab unless the student
+chooses to remember it. See `docs/ai-settings.md`.
+
 Vocabulary from the HAX team: the wizard plus its templates is the **Kit**; the
 student's site is their **Workbench**.
 

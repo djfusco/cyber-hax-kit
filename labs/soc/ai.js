@@ -2,7 +2,8 @@
 //
 // Talks only to the student's own provider: local Ollama (/api/chat) or
 // OpenRouter with the student's own key (/api/v1/chat/completions). The key
-// is kept in this tab's sessionStorage and sent only to openrouter.ai. Every
+// comes from the Kit-wide settings (labs/shared/ai-settings.js) and is sent
+// only to openrouter.ai. Every
 // tool call goes through SocTools (guardrails, budget, audit log). As in the
 // lab's Open WebUI, at most 25 tool rounds per answer.
 
@@ -10,24 +11,6 @@ import { TOOL_SCHEMAS } from './tools.js'
 
 export const MAX_TOOL_ROUNDS = 25
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
-export const DEFAULT_SETTINGS = { provider: 'none', ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen3-coder-next:q4_K_M', openrouterModel: 'anthropic/claude-haiku-5.5', openrouterKey: '' }
-const STORE = 'cyberkit.soc.ai'
-
-export function loadSettings(storage = globalThis.sessionStorage) {
-  try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(storage.getItem(STORE) || '{}') }
-  } catch {
-    return { ...DEFAULT_SETTINGS }
-  }
-}
-export function saveSettings(s, storage = globalThis.sessionStorage) {
-  try {
-    storage.setItem(STORE, JSON.stringify(s))
-  } catch {
-    // private window or storage blocked: settings last for this page only
-  }
-}
-
 export class ProviderError extends Error {}
 
 const tools = TOOL_SCHEMAS.map((t) => ({ type: 'function', function: t }))

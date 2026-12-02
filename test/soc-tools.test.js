@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { LOG_LINES } from '../src/data/log-extract.js'
 import { extractFields, loadEvents, runSearch } from '../labs/soc/engine.js'
 import { BUDGET_HARD, BUDGET_SOFT, SocTools, UNTRUSTED_NOTICE } from '../labs/soc/tools.js'
-import { ask, chatOnce, loadSettings, saveSettings } from '../labs/soc/ai.js'
+import { ask, chatOnce } from '../labs/soc/ai.js'
 
 // Lab 2's 14 lines as lab events, with times read from the lines themselves.
 function toRecord(l) {
@@ -177,11 +177,6 @@ test('Ollama calls send tools and parse tool calls', async () => {
   assert.equal(body.tools.length, 5)
 })
 
-test('settings survive blocked storage', () => {
-  const broken = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
-  assert.equal(loadSettings(broken).provider, 'none')
-  assert.doesNotThrow(() => saveSettings({ provider: 'ollama' }, broken))
-})
 
 test('the console works in HAX\'s sandboxed iframe: no forms, no dialogs, no storage beyond this tab', async () => {
   const fs = await import('node:fs')

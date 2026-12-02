@@ -50,8 +50,18 @@ export type CompletionResult =
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 /* ----------------------------------------------------------------
-   Settings persistence (sessionStorage, never throws)
+   Settings persistence (Cyber Kit: shared, never throws)
+
+   Inside the Cyber Kit the AI settings are shared by every lab: one key and
+   one Ollama address for the whole Workbench, and a provider and models per
+   part. This terminal is the "terminal" part. The format is the Kit's
+   labs/shared/ai-settings.js. Kept in sessionStorage (this tab) unless the
+   student chose "remember" (localStorage). The Workbench may pass a default
+   provider as ?ai=ollama|openrouter|none; it never passes the key.
    ---------------------------------------------------------------- */
+
+const KIT_STORE_KEY = 'cyberkit.ai.v1';
+const KIT_PART = 'terminal';
 
 let memorySettings: AiSettings = { ...DEFAULT_SETTINGS };
 
@@ -72,47 +82,76 @@ export function normaliseSettings(raw: unknown): AiSettings {
   return result;
 }
 
-function getSessionStorage(): Storage | null {
+type KitStore = { remember?: boolean; ollamaUrl?: string; openrouterKey?: string; parts?: Record<string, Record<string, unknown>> };
+
+function storageOf(name: 'localStorage' | 'sessionStorage'): Storage | null {
   try {
     if (typeof window === 'undefined') return null;
-    return window.sessionStorage ?? null;
+    return window[name] ?? null;
   } catch {
     return null;
   }
 }
 
-/** Loads settings from sessionStorage, falling back to the in-memory copy. */
-export function loadSettings(): AiSettings {
-  try {
-    const storage = getSessionStorage();
-    const stored = storage?.getItem(SETTINGS_STORAGE_KEY);
-    if (stored) {
-      memorySettings = normaliseSettings(JSON.parse(stored));
+function readKitStore(): KitStore | null {
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      const v = storageOf(name)?.getItem(KIT_STORE_KEY);
+      if (v) {
+        const parsed = JSON.parse(v);
+        if (parsed && typeof parsed === 'object') return parsed as KitStore;
+      }
+    } catch {
+      // blocked or corrupt storage: try the next one
     }
+  }
+  return null;
+}
+
+function urlDefaultProvider(): AiProvider | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const v = new URLSearchParams(window.location.search).get('ai');
+    return isProvider(v) ? v : null;
   } catch {
-    // Storage blocked or corrupt — keep the in-memory copy.
+    return null;
+  }
+}
+
+/** Loads this part's settings from the Kit-wide store, falling back to the in-memory copy. */
+export function loadSettings(): AiSettings {
+  const store = readKitStore();
+  if (store) {
+    const part = (store.parts && store.parts[KIT_PART]) || {};
+    memorySettings = normaliseSettings({ ...part, ollamaUrl: store.ollamaUrl, openrouterKey: store.openrouterKey });
+  } else if (memorySettings.provider === 'none') {
+    const fromUrl = urlDefaultProvider();
+    if (fromUrl) memorySettings = { ...memorySettings, provider: fromUrl };
   }
   return { ...memorySettings };
 }
 
-/** Saves settings to memory and (best effort) sessionStorage. Never throws. */
+/** Saves this part's settings into the Kit-wide store (key and Ollama address are shared). Never throws. */
 export function saveSettings(settings: AiSettings): void {
   memorySettings = normaliseSettings(settings);
+  const store: KitStore = readKitStore() || {};
+  const parts = { ...(store.parts || {}) };
+  parts[KIT_PART] = { ...(parts[KIT_PART] || {}), provider: memorySettings.provider, ollamaModel: memorySettings.ollamaModel, openrouterModel: memorySettings.openrouterModel };
+  const next: KitStore = { ...store, remember: store.remember === true, ollamaUrl: memorySettings.ollamaUrl, openrouterKey: memorySettings.openrouterKey, parts };
+  const keep = next.remember ? storageOf('localStorage') : storageOf('sessionStorage');
+  const drop = next.remember ? storageOf('sessionStorage') : storageOf('localStorage');
   try {
-    getSessionStorage()?.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(memorySettings));
+    keep?.setItem(KIT_STORE_KEY, JSON.stringify(next));
+    drop?.removeItem(KIT_STORE_KEY);
   } catch {
-    // Storage blocked or full — the in-memory copy still works for this page.
+    // Storage blocked or full: the in-memory copy still works for this page.
   }
 }
 
-/** Removes stored settings (including the key). Never throws. */
+/** Forgets the key (shared by all labs) and resets this part. Never throws. */
 export function clearSettings(): void {
   memorySettings = { ...DEFAULT_SETTINGS };
-  try {
-    getSessionStorage()?.removeItem(SETTINGS_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  saveSettings({ ...memorySettings, openrouterKey: '' });
 }
 
 /* ----------------------------------------------------------------

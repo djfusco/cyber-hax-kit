@@ -24,6 +24,13 @@ export const AI_CHOICES = [
   { id: 'none', label: 'No AI for now' },
 ]
 
+// Parts of the Kit that use AI, each of which can have its own provider.
+export const AI_PARTS = [
+  { id: 'terminal', lab: 'linux-files', label: 'Lab 1: the terminal\'s AI hints', allowNone: true },
+  { id: 'soc', lab: 'soc-ai', label: 'Lab 4: the SOC analyst', allowNone: true },
+  { id: 'docker', lab: 'soc-ai', label: 'The real Splunk lab (Open WebUI)', allowNone: false },
+]
+
 export const MEMORY_OPTIONS = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192]
 
 // Lab order is the order they appear in a Workbench.
@@ -53,6 +60,7 @@ export const DEFAULT_ANSWERS = {
   ai: 'openrouter',
   labs: [],
   docker: false,
+  aiParts: {},
   title: '',
 }
 
@@ -75,6 +83,7 @@ export function normalizeAnswers(input = {}) {
     ai: pick(a.ai, AI_CHOICES.map((c) => c.id), DEFAULT_ANSWERS.ai),
     labs,
     docker: a.docker === true,
+    aiParts: Object.fromEntries(AI_PARTS.map((part) => [part.id, pick(a.aiParts && a.aiParts[part.id], ['same', ...AI_CHOICES.map((c) => c.id)], 'same')])),
     title,
   }
 }
@@ -85,18 +94,26 @@ export function labsForGoal(goal) {
   return LAB_IDS.filter((id) => LAB_INFO[id].goals.includes(goal))
 }
 
+/** The AI each part will use: its own choice, or the Workbench's default. */
+export function aiFor(answers) {
+  const a = normalizeAnswers(answers)
+  return Object.fromEntries(AI_PARTS.map((part) => [part.id, a.aiParts[part.id] === 'same' ? a.ai : a.aiParts[part.id]]))
+}
+
 /** Advice about the AI choice for this machine (step 2). */
 export function aiAdvice(answers) {
   const a = normalizeAnswers(answers)
+  const ai = aiFor(a)
   const notes = []
-  if (a.ai === 'ollama' && a.memoryGb < AI.ollama.minMemoryGb) {
+  const localParts = AI_PARTS.filter((part) => ai[part.id] === 'ollama')
+  if (localParts.length && a.memoryGb < AI.ollama.minMemoryGb) {
     notes.push({
       level: 'steer',
-      text: `The local model (${AI.ollama.model}) needs about ${AI.ollama.minMemoryGb} GB of memory and your machine has ${a.memoryGb} GB. Choose cloud AI with OpenRouter instead, or "No AI for now".`,
+      text: `The local model (${AI.ollama.model}) needs about ${AI.ollama.minMemoryGb} GB of memory and your machine has ${a.memoryGb} GB. For ${localParts.map((p) => p.label).join(' and ')}, choose cloud AI with OpenRouter instead, or "No AI for now" (or use a smaller Ollama model that supports tools).`,
     })
   }
-  if (a.ai === 'ollama' && a.os !== 'macos') {
-    notes.push({ level: 'info', text: 'Ollama runs on Windows and Linux too, but the SOC lab has only been tested on macOS.' })
+  if (localParts.length && a.os !== 'macos') {
+    notes.push({ level: 'info', text: 'Ollama runs on Windows and Linux too, but the real Splunk lab has only been tested on macOS.' })
   }
   return notes
 }
@@ -113,13 +130,14 @@ export function dockerAvailability(answers) {
   if (a.os !== 'macos') {
     return { ok: false, reason: `The real Splunk lab runs Splunk, the MCP server and Open WebUI in Docker, and has only been tested on macOS so far. It is not offered for ${OSES.find((o) => o.id === a.os).label} yet. The SOC console in your Workbench works on any computer.` }
   }
-  if (a.ai === 'none') {
-    return { ok: false, reason: 'The real Splunk lab is built around an AI analyst, so it needs an AI choice. Pick local or cloud AI in step 2.' }
+  const dockerAi = aiFor(a).docker
+  if (dockerAi === 'none') {
+    return { ok: false, reason: 'The real Splunk lab is built around an AI analyst, so it needs an AI choice. Pick local or cloud AI for it in step 2.' }
   }
   if (a.memoryGb < 16) {
     return { ok: false, reason: `The real Splunk lab needs at least 16 GB of memory: Splunk alone uses 4 GB inside Docker. Your machine has ${a.memoryGb} GB.` }
   }
-  if (a.ai === 'ollama' && a.memoryGb < AI.ollama.minMemoryGb) {
+  if (dockerAi === 'ollama' && a.memoryGb < AI.ollama.minMemoryGb) {
     return { ok: false, reason: `With local AI, the real Splunk lab needs about ${AI.ollama.minMemoryGb} GB of memory for the ${AI.ollama.modelSizeGb} GB model plus Docker. Your machine has ${a.memoryGb} GB, so choose cloud AI in step 2.` }
   }
   return { ok: true, reason: '' }
@@ -148,6 +166,13 @@ export function plan(answers) {
     skipped,
     docker,
     ai: a.ai,
+    aiFor: aiFor(a),
+    // which providers this Workbench uses anywhere (for the pages about the whole Workbench)
+    uses: (() => {
+      const ai = aiFor(a)
+      const present = AI_PARTS.filter((part) => labs.includes(part.lab) && (part.id !== 'docker' || docker))
+      return { ollama: present.some((p) => ai[p.id] === 'ollama'), openrouter: present.some((p) => ai[p.id] === 'openrouter') }
+    })(),
     title: a.title || 'My Cyber Workbench',
     lab: LAB,
   }

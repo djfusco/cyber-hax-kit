@@ -5,8 +5,9 @@ import { AI, LAB } from '../data/facts.js'
 import { code, h, h2, note, p, table } from '../html.js'
 
 export function troubleshootingPage(plan) {
-  const local = plan.ai === 'ollama'
-  const cloud = plan.ai === 'openrouter'
+  const local = plan.uses.ollama
+  const cloud = plan.uses.openrouter
+  const dockerLocal = plan.aiFor.docker === 'ollama'
   const parts = [p('Find the problem in the left column. If nothing here helps, run `make smoke` and note which check fails before you ask for help: it tells your instructor where to look.')]
 
   if (plan.docker) {
@@ -16,10 +17,10 @@ export function troubleshootingPage(plan) {
         ['A lab web page will not load', '`make status`; if anything is not "healthy", run `make start`.'],
         [`No "${LAB.presetModelName}" model in the chat`, 'Click the model name at the top of the chat and search "cyberlab", or run `make start` (it re-creates the preset).'],
         ['The AI answers without tool-call boxes', `The wrong model is selected. Switch to ${LAB.presetModelName}.`],
-        ['No models at all', local ? 'Ollama is not running. Open the Ollama app, then reload the page.' : 'Check `OPENROUTER_API_KEY` and `DEFAULT_MODEL` in `.env`, then run `make start`.'],
+        ['No models at all', dockerLocal ? 'Ollama is not running. Open the Ollama app, then reload the page.' : 'Check `OPENROUTER_API_KEY` and `DEFAULT_MODEL` in `.env`, then run `make start`.'],
         ['A Splunk search shows 0 results', `Set the time picker to **All time** (the data is dated ${LAB.dataDates}).`],
         ['The answer ends with "Tool-call iteration limit reached"', 'Ask a narrower question, or start a new chat.'],
-        local ? ['Working offline (Wi-Fi off)', 'Turn Wi-Fi off between questions, wait 30 seconds, reload the page, then run `make offline-check`.'] : ['`make offline-check` says it only applies to Ollama', 'That is expected: cloud AI needs the internet.'],
+        dockerLocal ? ['Working offline (Wi-Fi off)', 'Turn Wi-Fi off between questions, wait 30 seconds, reload the page, then run `make offline-check`.'] : ['`make offline-check` says it only applies to Ollama', 'That is expected: cloud AI needs the internet.'],
         ['Anything else', '`make smoke`, then read `docs/troubleshooting.md` in the lab folder.'],
       ], 'Quick fixes'),
       h2('Docker'),

@@ -414,7 +414,7 @@ function AiSettingsSection() {
                   </button>
                 </div>
                 <p id={ids.keyNote} style={noteStyle}>
-                  Stored only in this browser tab (sessionStorage) and sent only to openrouter.ai
+                  Shared with your Cyber Kit Workbench and sent only to openrouter.ai. Kept for this tab unless you chose to remember it
                 </p>
               </div>
             </>

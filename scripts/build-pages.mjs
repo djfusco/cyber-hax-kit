@@ -45,6 +45,8 @@ log('wizard')
 // 2. SOC console + its data, generated from the synced lab's own generator
 for (const f of ['index.html', 'app.js', 'soc.css', 'engine.js', 'guardrails.js', 'tools.js', 'ai.js']) copy(`labs/soc/${f}`, `labs/soc/${f}`)
 copy('labs/soc-docker/lab/prompts/soc-analyst.md', 'labs/soc/soc-analyst.md')
+copy('labs/shared', 'labs/shared')
+copy('labs/settings', 'labs/settings')
 // the practice data is generated and committed by `npm run sync:labs`
 for (const sc of SCENARIOS) if (!fs.existsSync(path.join(root, 'labs/soc/data', `${sc.id}.jsonl.gz`))) throw new Error(`labs/soc/data/${sc.id}.jsonl.gz is missing: run npm run sync:labs`)
 copy('labs/soc/data', 'labs/soc/data')

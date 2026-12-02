@@ -147,3 +147,4 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
 @media (prefers-reduced-motion: no-preference) {
   .card, .lab, button { transition: border-color 120ms ease, background-color 120ms ease; }
 }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 var(--kit-s4); }

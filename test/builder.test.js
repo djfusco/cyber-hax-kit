@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LAB_IDS, PRESETS, dockerAvailability, labAvailability, normalizeAnswers, plan } from '../src/kit.js'
 import { kitBase, kitLinks } from '../src/kit-links.js'
+import { buildConfig } from '../src/build-config.js'
 import { buildSite, outline } from '../src/build-site.js'
 import { HAX_ELEMENTS, HTML_ELEMENTS, MACHINES, buildAndCheck, tagsIn } from './_helpers.js'
 
@@ -66,7 +67,7 @@ test('pages use only real HAX elements and plain HTML (no invented tags)', () =>
 test('every question element has feedback and every Know page ends with a check', () => {
   const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32, docker: true }))
   const know = tree.find((n) => n.slug === 'know-before-you-build').children
-  assert.equal(know.length, 5)
+  assert.equal(know.length, 6)
   for (const page of know) assert.match(page.html, /<h2>Check your understanding<\/h2>[\s\S]*(multiple-choice|self-check|sorting-question)/, page.slug)
   const all = tree.flatMap(function flat(n) { return [n, ...n.children.flatMap(flat)] })
   for (const page of all) {
@@ -102,10 +103,28 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true }, { siteId: 's', now: 1, kitUrl })
   const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
   const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(sources.sort(), [`${kitUrl}labs/cyberchef/`, `${kitUrl}labs/linux/`, `${kitUrl}labs/soc/`])
+  assert.deepEqual(sources.map((u) => u.split('?')[0]).sort(), [`${kitUrl}labs/cyberchef/`, `${kitUrl}labs/linux/`, `${kitUrl}labs/settings/`, `${kitUrl}labs/soc/`])
+  for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
   assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
   assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(html), 'no outside copies of the labs')
   assert.ok(html.includes('OLLAMA_ORIGINS &quot;https://example.github.io&quot;'), 'Ollama fix names the Kit origin')
+})
+
+test('each part can use a different AI, and the labs start with that choice', () => {
+  const a = { labs: LAB_IDS, ai: 'openrouter', memoryGb: 128, docker: true, aiParts: { terminal: 'ollama', soc: 'same', docker: 'ollama' } }
+  const p = plan(a)
+  assert.deepEqual(p.aiFor, { terminal: 'ollama', soc: 'openrouter', docker: 'ollama' })
+  assert.deepEqual(p.uses, { ollama: true, openrouter: true })
+  const { files } = buildSite(a, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
+  const html = Object.entries(files).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
+  assert.ok(html.includes('source="https://k.test/labs/linux/?ai=ollama"'))
+  assert.ok(html.includes('source="https://k.test/labs/soc/?ai=openrouter"'))
+  assert.ok(/labs\/settings\/\?terminal=ollama&amp;soc=openrouter&amp;parts=terminal%2Csoc/.test(html))
+  assert.match(html, /Lab 1: the terminal&#39;s AI hints<\/td><td>Local AI with Ollama/)
+  // the Docker lab's pages and config follow the Docker part's choice
+  const env = buildConfig(a).files['cyberlab-config/env.example']
+  assert.match(env, /AI_PROVIDER=ollama/)
+  assert.equal(plan({ ...a, aiParts: { docker: 'none' } }).docker, false, 'the real lab needs an AI')
 })
 
 test('the Kit address cannot point the Workbench at an unsafe site', () => {

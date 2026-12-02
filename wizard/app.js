@@ -8,7 +8,7 @@
 // there.
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
-import { AI_CHOICES, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { AI_CHOICES, AI_PARTS, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
 import { buildSite, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
@@ -16,7 +16,7 @@ import { zipFiles } from '../src/zip.js'
 const $ = (sel) => document.querySelector(sel)
 // Where this Kit is published: the labs are embedded from here (see src/kit-links.js).
 const KIT_URL = new URL('./', location.href).href
-const state = { step: 1, answers: { ...DEFAULT_ANSWERS, labs: labsForGoal(DEFAULT_ANSWERS.goal) }, preset: '', labsTouched: false }
+const state = { splitAi: false, step: 1, answers: { ...DEFAULT_ANSWERS, labs: labsForGoal(DEFAULT_ANSWERS.goal) }, preset: '', labsTouched: false }
 const TOTAL = 4
 
 // ---------------------------------------------------------------- DDD
@@ -82,22 +82,42 @@ function renderSetup() {
     none: 'Every lab except the AI analyst works without it. You can add AI later.',
   }
   $('#ais').replaceChildren(...AI_CHOICES.map((c) => radioCard('ai', c.id, c.label, hints[c.id], a.ai === c.id)))
+  renderParts()
   renderAdvice()
+}
+
+function renderParts() {
+  const a = state.answers
+  const split = AI_PARTS.some((part) => a.aiParts[part.id] !== 'same') || state.splitAi
+  $('#split-ai').checked = split
+  $('#ai-parts').hidden = !split
+  const label = (id) => (AI_CHOICES.find((c) => c.id === id) || {}).label
+  $('#ai-parts').replaceChildren(...AI_PARTS.map((part) => {
+    const id = `ai-part-${part.id}`
+    const options = [['same', `Same as above (${label(a.ai)})`], ...AI_CHOICES.filter((c) => part.allowNone || c.id !== 'none').map((c) => [c.id, c.label])]
+    return el('div', { class: 'field' },
+      el('label', { for: id, text: part.label }),
+      el('select', { id, name: 'aiPart', 'data-part': part.id }, options.map(([v, t]) => el('option', { value: v, selected: a.aiParts[part.id] === v }, t))),
+      part.id === 'docker' ? el('p', { class: 'help', text: 'Only if you add the real Splunk lab in step 3.' }) : null)
+  }))
 }
 
 function renderAdvice() {
   const a = state.answers
   const box = $('#ai-advice')
   const notes = aiAdvice(a).map((n) => el('div', { class: 'note' }, n.text))
-  if (a.ai === 'openrouter') {
+  const chosen = Object.values(aiFor(a))
+  if (chosen.includes('openrouter')) {
     const est = costEstimate()
     notes.push(el('div', { class: 'note info' },
       el('strong', { text: 'Cost before you choose: ' }),
       `${AI.openrouter.modelName} on OpenRouter costs $${AI.openrouter.inputPerMillionUsd.toFixed(2)} per million input tokens and $${AI.openrouter.outputPerMillionUsd.toFixed(2)} per million output tokens (checked ${AI.openrouter.pricesChecked}). For ${COST_MODEL.weeks} weeks of the SOC lab at ${COST_MODEL.questionsPerWeek} investigation questions a week, that is about $${est.usd.toFixed(2)}. Set a credit limit on your key so it can never cost more than you choose.`))
-    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy: ' }), 'what you ask the AI, and the log lines it reads while investigating, are sent to OpenRouter and the model provider. The lab data is made up, so that is fine here.'))
-  } else if (a.ai === 'ollama') {
-    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy: ' }), 'the model runs on your computer. Your questions and the logs never leave it.'))
-  } else {
+    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy, OpenRouter: ' }), 'what you ask the AI, and the data it reads (your commands, or the lab log events), are sent to OpenRouter and the model provider. The lab data is made up, so that is fine here.'))
+  }
+  if (chosen.includes('ollama')) {
+    notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy, Ollama: ' }), 'the model runs on your computer. What it reads never leaves it.'))
+  }
+  if (!chosen.includes('openrouter') && !chosen.includes('ollama')) {
     notes.push(el('div', { class: 'note info' }, el('strong', { text: 'Privacy: ' }), 'no AI, so nothing is sent to any AI service.'))
   }
   box.replaceChildren(...notes)
@@ -137,7 +157,9 @@ function renderSummary() {
   const rows = [
     ['Goal', GOALS.find((g) => g.id === p.answers.goal).label],
     ['Computer', `${OSES.find((o) => o.id === p.answers.os).label}, ${p.answers.memoryGb} GB${p.answers.os === 'macos' ? (p.answers.appleSilicon ? ', Apple Silicon' : ', Intel') : ''}`],
-    ['AI', AI_CHOICES.find((c) => c.id === p.ai).label],
+    ...(p.labs.includes('linux-files') ? [['AI for lab 1 hints', AI_CHOICES.find((c) => c.id === p.aiFor.terminal).label]] : []),
+    ...(p.labs.includes('soc-ai') ? [['AI for the SOC analyst', AI_CHOICES.find((c) => c.id === p.aiFor.soc).label]] : []),
+    ...(p.docker ? [['AI for the real Splunk lab', AI_CHOICES.find((c) => c.id === p.aiFor.docker).label]] : []),
     ['Labs', p.labs.length ? p.labs.map((id) => `Lab ${LAB_INFO[id].number}: ${LAB_INFO[id].title}`).join('; ') : 'None (your Workbench will still have the guides and notebook)'],
     ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (lab 4 runs in the Workbench)'],
   ]
@@ -191,6 +213,10 @@ $('#wizard').addEventListener('change', (e) => {
   else if (t.name === 'memoryGb') a.memoryGb = Number(t.value)
   else if (t.name === 'appleSilicon') a.appleSilicon = t.value === 'yes'
   else if (t.name === 'ai') a.ai = t.value
+  else if (t.name === 'splitAi') {
+    state.splitAi = t.checked
+    if (!t.checked) a.aiParts = {}
+  } else if (t.name === 'aiPart') a.aiParts = { ...a.aiParts, [t.dataset.part]: t.value }
   else if (t.name === 'docker') a.docker = t.checked
   else if (t.name === 'labs') {
     state.labsTouched = true
@@ -203,7 +229,8 @@ $('#wizard').addEventListener('change', (e) => {
   state.answers = normalizeAnswers(a)
   if (t.name !== 'labs' && t.name !== 'docker') renderLabs()
   else if (t.name === 'labs') renderDocker()
-  if (t.name === 'os' || t.name === 'memoryGb' || t.name === 'ai' || t.name === 'appleSilicon') {
+  if (t.name === 'ai' || t.name === 'splitAi' || t.name === 'aiPart') renderParts()
+  if (t.name === 'os' || t.name === 'memoryGb' || t.name === 'ai' || t.name === 'appleSilicon' || t.name === 'aiPart' || t.name === 'splitAi') {
     $('#chip-field').hidden = state.answers.os !== 'macos'
     renderAdvice()
   }
