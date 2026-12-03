@@ -36,7 +36,7 @@ const step = async (name, fn) => {
   }
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900'], defaultViewport: { width: 1280, height: 900 } })
+const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900'], defaultViewport: { width: 1280, height: 900 } })
 
 // ---------------------------------------------------------- SOC console, direct
 await step('SOC console', async () => {
