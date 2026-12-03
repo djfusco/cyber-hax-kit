@@ -20,7 +20,7 @@ const aiProviderLine = (plan) => ({
 
 // ---------------------------------------------------------------- Lab 1
 export const linuxFiles = {
-  before: () => p('In the terminal on the right, click **Start disposable lab** and wait about 30 seconds for the `#` prompt. Then click in the black screen and type. When you have done some of the goals, press **Check my progress**.'),
+  before: () => p('In the terminal below, click **Start disposable lab** and wait about 30 seconds for the `#` prompt. Then click in the black screen and type. When you have done some of the goals, press **Check my progress**.'),
   briefing: (plan) => h(
     p('A file called `dispatch.bin` has turned up on a server. Its name says nothing about what is inside, and in security you never trust a file\'s name. Your job is to find out what it really is, open it safely, and report what it contains.'),
     h2('What you will practise'),
@@ -163,7 +163,7 @@ export const logReading = {
 
 // ---------------------------------------------------------------- Lab 3
 export const cryptoBasics = {
-  before: () => p('Solve each challenge in CyberChef on the right, then type your answer under its goal and press **Check my progress**. CyberChef: drag an operation (such as **From Base64**) into the Recipe, paste the challenge into Input, read the Output.'),
+  before: () => p('Solve each challenge in CyberChef below, then type your answer under its goal and press **Check my progress**. CyberChef: drag an operation (such as **From Base64**) into the Recipe, paste the challenge into Input, read the Output.'),
   briefing: (plan) => h(
     p('Analysts meet scrambled-looking text all the time: in logs, URLs, emails and malware. Most of it is not secret at all, just **encoded**. This lab teaches you to tell three things apart, and to undo the ones that can be undone.'),
     table(['', 'What it does', 'Can you undo it?', 'Example'], [
@@ -229,7 +229,7 @@ const providerSetup = (plan) => ({
   none: 'you chose no AI, so use the **Search** tab yourself: everything in this lab except asking the AI works without it. You can switch AI on later in **AI settings**.',
 }[plan.ai])
 export const socAi = {
-  before: () => p('Investigate in the SOC console on the right: search the logs, or ask the AI analyst. Write what you find in the notes box, answer the final questions, and press **Check my progress**.'),
+  before: () => p('Investigate in the SOC console below: search the logs, or ask the AI analyst. Write what you find in the notes box, answer the final questions, and press **Check my progress**.'),
   briefing: (plan) => h(
     p('In Reading logs by eye you read 14 lines by eye. Now the same company\'s logs are loaded into a SOC console in your Workbench: about 10,000 events over a week. You will investigate with an AI analyst that searches the logs for you, then check its work yourself.'),
     h2('What you will practise'),
