@@ -193,6 +193,6 @@ export async function checkProgress(lab, ev, complete) {
     }
   }
   const results = { ...decided, ...ai }
-  for (const g of pending) if (!results[g.id]) results[g.id] = { status: 'not_yet', how: 'ai', note: complete ? 'Not assessed this time.' : 'Needs AI to assess: turn it on in Your AI settings, or keep working.' }
+  for (const g of pending) if (!results[g.id]) results[g.id] = { status: 'not_yet', how: 'ai', note: complete ? 'Not assessed this time.' : 'Needs AI to assess: turn it on in AI settings, or keep working.' }
   return { results, ...summarize(lab, results), aiUsed, aiError, pendingCount: pending.length }
 }

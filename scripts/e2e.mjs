@@ -271,8 +271,12 @@ if (args.includes('--hax')) {
     }
     await siteFrame()
     check('HAX imports and opens the Workbench', true)
-    // each Tasks page embeds the lab runner, which embeds the tool (frames are searched at every depth)
-    const labFrames = { 'know-before-you-build/your-ai-settings': 'labs/settings/', 'skills/dispatch-bin/tasks': 'labs/linux/', 'skills/crypto-basics/tasks': 'labs/cyberchef/', 'missions/suspicious-account/tasks': 'labs/soc/', 'my-progress': 'labs/progress/' }
+    // SHOTS=1 keeps a screenshot of each page visited inside HAX, in /tmp/kit-e2e/
+    const shot = async (name) => { if (process.env.SHOTS) { const fs = await import('node:fs'); fs.mkdirSync('/tmp/kit-e2e', { recursive: true }); await hax.screenshot({ path: `/tmp/kit-e2e/hax-${name.replace(/\W+/g, '-')}.png` }) } }
+    await new Promise((r) => setTimeout(r, 3000))
+    await shot('start-here')
+    // each lab page embeds the lab runner at the top, which embeds the tool (frames are searched at every depth)
+    const labFrames = { 'ai-settings': 'labs/settings/', 'skills/dispatch-bin': 'labs/linux/', 'skills/crypto-basics': 'labs/cyberchef/', 'missions/suspicious-account': 'labs/soc/', 'my-progress': 'labs/progress/' }
     for (const [slug, lab] of Object.entries(labFrames)) {
       const site = await siteFrame()
       const base = site.url().replace(/(\/_sites\/[^/]+\/).*/, '$1')
@@ -348,6 +352,7 @@ if (args.includes('--hax')) {
       }
       await new Promise((r) => setTimeout(r, 2000))
       frame = await current()
+      await shot(slug)
       if (lab === 'labs/progress/') {
         const summary = await retry(async (f) => {
           await f.waitForFunction(() => /started labs complete|Nothing recorded/.test(document.querySelector('#summary').textContent), { timeout: 30000 })

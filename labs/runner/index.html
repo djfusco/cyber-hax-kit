@@ -10,25 +10,27 @@
   <script type="module" src="runner.js"></script>
 </head>
 <body>
-  <header class="bar">
-    <h1 id="lab-title">Lab</h1>
-    <p id="lab-meta" class="status"></p>
-  </header>
-  <main class="runner">
-    <section class="goals-panel" aria-labelledby="goals-h">
-      <div id="briefing"></div>
-      <h2 id="goals-h">Goals</h2>
+  <header class="bar runner-bar">
+    <div class="titles">
+      <h1 id="lab-title">Lab</h1>
+      <p id="lab-meta" class="status"></p>
+    </div>
+    <div class="bar-actions">
       <p id="score" class="score" role="status" aria-live="polite"></p>
-      <ol id="goals" class="goal-list"></ol>
-      <div id="mission-work"></div>
-      <div class="row">
-        <button type="button" class="primary" id="check">Check my progress</button>
-      </div>
-      <p id="check-status" class="help" role="status" aria-live="polite"></p>
-      <p class="help">Your progress is saved in this browser and shown on <strong>My progress</strong> in your Workbench, where you can download it and keep it anywhere.</p>
-    </section>
+      <button type="button" class="primary" id="check">Check my progress</button>
+    </div>
+    <p id="check-status" class="check-status" role="status" aria-live="polite"></p>
+  </header>
+  <main class="runner" id="runner">
     <section class="tool-panel" aria-label="The lab's tool">
       <div id="tool"></div>
+    </section>
+    <section class="goals-panel" aria-labelledby="goals-h">
+      <h2 id="goals-h">Goals</h2>
+      <ol id="goals" class="goal-list"></ol>
+      <div id="mission-work"></div>
+      <div id="briefing"></div>
+      <p class="help">Your progress is saved in this browser. See it, download it or load it on <strong>My progress</strong> in your Workbench.</p>
     </section>
   </main>
 </body>

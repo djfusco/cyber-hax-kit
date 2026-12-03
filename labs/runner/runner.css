@@ -1,8 +1,18 @@
-/* Lab runner: goals beside the tool on wide screens, stacked on narrow ones. */
-.runner { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: var(--s4); max-width: none; align-items: start; }
-@media (max-width: 900px) { .runner { grid-template-columns: 1fr; } }
-.goals-panel { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding-right: var(--s2); }
-@media (max-width: 900px) { .goals-panel { position: static; max-height: none; } }
+/* Lab runner: a sticky bar (name, score, Check my progress), then the tool
+   first so the lab is what you see, then the goals: beside the tool on a wide
+   screen, under it in the Workbench. */
+.runner-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); background: var(--bg); }
+.runner-bar .titles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
+.runner-bar .bar-actions { display: flex; align-items: center; gap: var(--s3); }
+.runner-bar .score { margin: 0; }
+.check-status { flex-basis: 100%; margin: 0; font-size: 15px; }
+.check-status:empty { display: none; }
+.runner { display: grid; grid-template-columns: 1fr; gap: var(--s4); max-width: none; align-items: start; }
+@media (min-width: 1100px) { .runner { grid-template-columns: 1fr minmax(300px, 380px); } }
+.runner.no-tool { grid-template-columns: 1fr; max-width: 900px; }
+.runner.no-tool .tool-panel { display: none; }
+@media (min-width: 1100px) { .goals-panel { position: sticky; top: 90px; max-height: calc(100vh - 100px); overflow-y: auto; padding-right: var(--s2); } }
+.goals-panel h2:first-child { margin-top: 0; }
 .tool-panel iframe { width: 100%; height: 760px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
 .goal-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); }
 .goal { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); }

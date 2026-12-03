@@ -42,7 +42,7 @@ test('every internal link points at a page that exists', () => {
   const slugs = new Set(siteJson.items.map((i) => i.slug))
   for (const [p, html] of Object.entries(files)) {
     if (!p.endsWith('.html')) continue
-    for (const m of html.matchAll(/href="([^"]+)"/g)) {
+    for (const m of html.matchAll(/(?:href|link)="([^"]+)"/g)) {
       if (/^(https?:|mailto:|#)/.test(m[1])) continue
       assert.ok(slugs.has(m[1]), `${p}: link to ${m[1]}`)
     }
@@ -64,10 +64,10 @@ test('pages use only real HAX elements and plain HTML (no invented tags)', () =>
   }
 })
 
-test('every question element has feedback and every Know page ends with a check', () => {
+test('every question element has feedback and every background page ends with a check', () => {
   const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32, docker: true }))
-  const know = tree.find((n) => n.slug === 'know-before-you-build').children
-  assert.equal(know.length, 6)
+  const know = tree.find((n) => n.slug === 'help').children.filter((n) => ['ai-choices', 'lab-safety', 'splunk', 'mcp-server', 'docker'].includes(n.slug.slice(5)))
+  assert.equal(know.length, 5)
   for (const page of know) assert.match(page.html, /<h2>Check your understanding<\/h2>[\s\S]*(multiple-choice|self-check|sorting-question)/, page.slug)
   const all = tree.flatMap(function flat(n) { return [n, ...n.children.flatMap(flat)] })
   for (const page of all) {
@@ -80,29 +80,35 @@ test('every question element has feedback and every Know page ends with a check'
   }
 })
 
-test('labs have the same shape: briefing, tasks, hints, notebook, and a check for Kit-written labs', () => {
-  const { siteJson } = buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32 }, { siteId: 's', now: 1 })
-  const slugs = new Set(siteJson.items.map((i) => i.slug))
-  for (const s of ['skills', 'missions', 'my-progress']) assert.ok(slugs.has(s), s)
+test('the Workbench is simple: few menu items, one page per lab, the lab at the top', () => {
+  const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true }))
+  assert.deepEqual(tree.map((n) => n.slug), ['start-here', 'skills', 'missions', 'my-progress', 'my-notebook', 'ai-settings', 'real-splunk-lab', 'help'])
+  const start = tree[0].html
   for (const id of LAB_IDS) {
-    const b = labSlug(id)
-    const want = [b, `${b}/tasks`, `${b}/hints`, `notebook/${id}`]
-    if (labById(id).pages.startsWith('builtin:')) want.push(`${b}/check`)
-    for (const s of want) assert.ok(slugs.has(s), s)
+    const section = tree.find((n) => n.slug === (labById(id).kind === 'mission' ? 'missions' : 'skills'))
+    const lab = section.children.find((n) => n.slug === labSlug(id))
+    assert.ok(lab, `${id} has a page`)
+    assert.equal(lab.children.length, 0, `${id}: one page, no sub-pages`)
+    const runner = lab.html.indexOf('labs/runner/?lab=')
+    assert.ok(runner > 0 && runner < lab.html.indexOf('<h2>'), `${id}: the lab is at the top, before any heading`)
+    if (labById(id).pages.startsWith('builtin:')) assert.match(lab.html, /<h2>Check your understanding<\/h2>/)
+    assert.ok(start.includes(`<simple-cta link="${labSlug(id)}"`), `Start here has a button for ${id}`)
+    assert.ok(section.html.includes(`<simple-cta link="${labSlug(id)}"`), `its section has a button for ${id}`)
   }
-  assert.ok(slugs.has('skills/linux-file-permissions/tasks'), 'a generated lab has its pages')
+  const none = outline(plan({ labs: ['log-reading'], ai: 'none' })).map((n) => n.slug)
+  assert.deepEqual(none, ['start-here', 'skills', 'my-progress', 'my-notebook', 'help'], 'no AI settings or missions when not needed')
 })
 
-test('Docker sections appear only when the student opts in to the real lab', () => {
+test('Docker sections appear only when the person opts in to the real lab', () => {
   const slugs = (a) => buildSite(a, { siteId: 's', now: 1 }).siteJson.items.map((i) => i.slug)
   const without = slugs({ labs: ['dispatch-bin', 'crypto-basics'] })
-  assert.ok(!without.includes('set-up-your-lab'))
-  assert.ok(!without.includes('know-before-you-build/docker'))
+  assert.ok(!without.includes('real-splunk-lab'))
+  assert.ok(!without.includes('help/docker'))
   const browserOnly = slugs({ labs: ['suspicious-account'], ai: 'openrouter', memoryGb: 16 })
-  assert.ok(browserOnly.includes('know-before-you-build/mcp-server'), 'the mission still explains the tools')
-  assert.ok(!browserOnly.includes('set-up-your-lab'), 'no Docker setup unless asked for')
+  assert.ok(browserOnly.includes('help/mcp-server'), 'the mission still explains the tools')
+  assert.ok(!browserOnly.includes('real-splunk-lab'), 'no Docker setup unless asked for')
   const withDocker = slugs({ labs: ['suspicious-account'], ai: 'openrouter', memoryGb: 16, docker: true })
-  for (const s of ['set-up-your-lab', 'set-up-your-lab/install-the-tools', 'my-lab-controls', 'know-before-you-build/docker']) assert.ok(withDocker.includes(s), s)
+  for (const s of ['real-splunk-lab', 'real-splunk-lab/install-the-tools', 'real-splunk-lab/controls', 'help/docker']) assert.ok(withDocker.includes(s), s)
 })
 
 test('labs are embedded from the Kit itself, never from another site', () => {

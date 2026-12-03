@@ -1,4 +1,4 @@
-// "Set up your lab": a numbered checklist written for the student's exact
+// "Real Splunk lab": a numbered checklist written for the student's exact
 // choices, with the expected output at each step and what to do when it does
 // not match. Every command and expected line comes from the lab's scripts
 // (local-ai-cyberlab scripts/*.sh, scripts/*.py) via facts.js.

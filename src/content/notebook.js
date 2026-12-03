@@ -1,21 +1,24 @@
-// Notebook and portfolio pages the student writes in. Reflection prompts are
+// My notebook: the page the person writes in. Reflection prompts are
 // matched to novices (summarise, give an example), per hax-reflection-prompts.
 
 import { LAB, TERMINAL } from '../data/facts.js'
 import { LAB_INFO } from '../kit.js'
-import { esc, ext, h, h2, note, p, raw, table, ul } from '../html.js'
+import { esc, ext, h, h2, h3, note, p, raw, table } from '../html.js'
 
-const write = (prompt) => h(h2(prompt), p('Write here.'))
+const write = (prompt) => h(h3(prompt), p('Write here.'))
 
-export function notebookIndex(plan) {
+/** One page for all the person's notes: a section per lab, then the portfolio. */
+export function notebookPage(plan) {
   return h(
-    p('These pages are yours. Click **Edit** in HAX and write over the "Write here." lines. Keep one page per lab, then pull your best work into your portfolio.'),
-    note('warning', 'No secrets in your notebook', 'Never paste a password, an API key or your .env file into these pages. Copy commands and findings, not credentials.'),
-    ul(['One notebook page for each lab you chose.', '**My portfolio**: a short summary of what you can do now, with evidence.']),
+    p('This page is yours. Click **Edit** in HAX and write over the "Write here." lines.'),
+    note('warning', 'No secrets in your notebook', 'Never paste a password, an API key or your .env file here. Copy commands and findings, not credentials.'),
+    plan.labs.map((id) => h(h2(LAB_INFO[id].title), labNotebook(id))),
+    h2('My portfolio'),
+    portfolioPage(plan),
   )
 }
 
-export function labNotebook(labId) {
+function labNotebook(labId) {
   const shared = [
     write('What I was asked to do'),
     write('What I did (the commands or steps, in order)'),
@@ -28,20 +31,20 @@ export function labNotebook(labId) {
     'crypto-basics': [write('Encoding, hashing and encryption in my own words'), write('One place I have seen each of them')],
     'suspicious-account': [
       write('The AI analyst\'s findings'),
-      raw('<h2>My findings compared with the AI\'s</h2>'),
+      raw('<h3>My findings compared with the AI\'s</h3>'),
       table(['Finding', 'I found it (Reading logs by eye)', 'The AI found it', 'I checked the evidence'], [['', '', '', ''], ['', '', '', ''], ['', '', '', '']], 'Comparison'),
       write('Where the AI was wrong, missed something, or was tricked'),
     ],
   }
-  return h(p(`Notes for ${LAB_INFO[labId].label}.`), shared, extra[labId] || [], write('One thing I am still unsure about'))
+  return h(shared, extra[labId] || [], write('One thing I am still unsure about'))
 }
 
-export function portfolioPage(plan) {
+function portfolioPage(plan) {
   return h(
     p('A short page you could show someone: what you can do now, and the proof. Fill it in when you finish your labs.'),
     write('What I can do now'),
-    p('For each skill, link to the notebook page that shows it.'),
-    table(['Skill', 'Evidence (notebook page)'], plan.labs.map((id) => [LAB_INFO[id].title, '']), 'Skills and evidence'),
+    p('For each skill, say where your notes above show it.'),
+    table(['Skill', 'Evidence (in my notes)'], plan.labs.map((id) => [LAB_INFO[id].title, '']), 'Skills and evidence'),
     write('The finding I am proudest of, and how I verified it'),
     write('What I would learn next'),
   )

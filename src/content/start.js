@@ -1,7 +1,8 @@
 import { AI, SERVICES } from '../data/facts.js'
 import { DOCKER_LAB, LAB_INFO } from '../kit.js'
 import { aiPartsRows } from './know.js'
-import { a, esc, h, h2, note, ol, p, raw, table } from '../html.js'
+import { a, esc, h, h2, note, p, raw, table } from '../html.js'
+import { labCards } from './catalog-pages.js'
 
 const AI_SUMMARY = {
   ollama: `Local AI: ${AI.ollama.model} runs on your Mac with Ollama. Nothing you ask leaves your machine.`,
@@ -56,38 +57,43 @@ export function describeDiagram(plan) {
 }
 
 export function startPage(plan) {
-  const order = []
-  order.push('Read **Know before you build** (short pages, each with a practice question).')
-  for (const id of plan.labs) order.push(`Do **${LAB_INFO[id].label}** (about ${LAB_INFO[id].minutes} minutes).`)
-  if (plan.docker) order.push('Optional, after the suspicious account mission: follow **Set up your lab** to run the real Splunk lab on your laptop, until `make smoke` says 6/6 checks passed.')
-  order.push('Write as you go in **Notebook and portfolio**.')
-
-  const rows = plan.labs.map((id) => [LAB_INFO[id].label, LAB_INFO[id].runs])
+  const skills = plan.labs.filter((id) => LAB_INFO[id].kind === 'skill')
+  const missions = plan.labs.filter((id) => LAB_INFO[id].kind === 'mission')
+  const usesAi = plan.uses.ollama || plan.uses.openrouter
   const skipped = plan.skipped.length
-    ? note(
-        'warning',
-        'Labs left out for this machine',
-        h(plan.skipped.map((s) => { const info = LAB_INFO[s.id] || DOCKER_LAB; return p(`${info.label}: ${s.reason}`) })),
-      )
+    ? note('warning', 'Left out for this computer', h(plan.skipped.map((s) => { const info = LAB_INFO[s.id] || DOCKER_LAB; return p(`${info.label}: ${s.reason}`) })))
     : ''
+  return h(
+    p('Pick a lab and open it. Everything you need for that lab is on its page: the lab itself is at the top. Your results are saved in this browser as you go.'),
+    usesAi ? raw(`<p>Using AI? Set it up once in ${a('ai-settings', 'AI settings')} (it takes a minute). Every lab also works without it.</p>`) : '',
+    skills.length ? h(h2(missions.length ? 'Skills: start here' : 'Your skills'), labCards(skills)) : '',
+    missions.length ? h(h2(skills.length ? 'Missions: when you are ready' : 'Your missions'), labCards(missions)) : '',
+    plan.labs.length ? '' : p('This Workbench has no labs yet. Make another one with the Cyber Kit and pick some.'),
+    skipped,
+    h2('Also in your Workbench'),
+    raw(`<ul>
+  <li>${a('my-progress', 'My progress')}: your results in every lab, to download and keep.</li>
+  <li>${a('my-notebook', 'My notebook')}: write your notes and findings here.</li>
+  <li>${a('help', 'Help')}: fixes when something does not work, and background reading.</li>
+</ul>`),
+  )
+}
+
+/** What the person chose and what runs where (under Help). */
+export function aboutPage(plan) {
   const os = { macos: 'macOS', windows: 'Windows', linux: 'Linux', chromeos: 'ChromeOS' }[plan.answers.os]
   const machine = `${os}, ${plan.answers.memoryGb} GB of memory${plan.answers.os === 'macos' ? (plan.answers.appleSilicon ? ', Apple Silicon' : ', Intel') : ''}`
-
   return h(
-    p('This is your **Workbench**: the place where you learn what you need, set up your tools, do the labs and keep your notes. It is a HAX site, so you can edit any page, add pages and write in it.'),
-    h2('What you chose'),
+    p('This is your **Workbench**, a HAX site the Cyber Kit made for you. You can edit any page, add pages and write in it.'),
     table(['Choice', 'Your answer'], [
-      ['Machine', machine],
+      ['Computer', machine],
       ...aiPartsRows(plan).map(([part, ai]) => [part, ai]),
       ...(aiPartsRows(plan).length ? [] : [['AI', AI_SUMMARY.none]]),
       ['Labs', plan.labs.length ? plan.labs.map((id) => LAB_INFO[id].title).join(', ') : 'None yet'],
     ], 'Your choices'),
-    skipped,
     h2('What runs where'),
     raw(`<media-image source="files/what-runs-where.png" alt="${esc(describeDiagram(plan))}" caption="What runs where for your choices."></media-image>`),
-    rows.length ? table(['Lab', 'Where it runs'], rows, 'Your labs') : '',
-    h2('Do things in this order'),
-    ol(order),
+    table(['Lab', 'Where it runs'], plan.labs.map((id) => [LAB_INFO[id].title, LAB_INFO[id].runs]), 'Your labs'),
     plan.docker ? h(
       h2('Links for the real Splunk lab'),
       raw('<ul>'),

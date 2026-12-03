@@ -69,8 +69,8 @@ function start() {
 
   // briefing (missions) and instructions
   $('#briefing').replaceChildren(
-    lab.kind === 'mission' ? el('details', { open: true }, el('summary', { text: 'Briefing' }), textBlock(lab.briefing)) : null,
-    el('details', { open: lab.kind !== 'mission' }, el('summary', { text: 'What to do' }), textBlock(lab.instructions)),
+    ...(lab.kind === 'mission' ? [el('details', {}, el('summary', { text: 'The briefing' }), textBlock(lab.briefing))] : []),
+    el('details', {}, el('summary', { text: 'What to do, in full' }), textBlock(lab.instructions)),
   )
 
   // goals
@@ -96,10 +96,11 @@ function start() {
     const sc = $('#score')
     if (s.complete) {
       sc.className = 'score done'
-      sc.replaceChildren(el('span', { class: 'done-banner', text: `Complete${s.completedAt ? ` (${new Date(s.completedAt).toLocaleDateString()})` : ''}. Well done: everything here is saved in your progress.` }))
+      sc.replaceChildren(el('span', { class: 'done-banner', text: `Complete${s.completedAt ? ` (${new Date(s.completedAt).toLocaleDateString()})` : ''}` }))
     } else {
       sc.className = 'score'
-      sc.textContent = s.checks ? `Score so far: ${s.score}%${lab.kind === 'skill' ? ` (${lab.pass_score}% to complete)` : ' (every milestone to complete)'}` : 'Work in the tool, then press Check my progress.'
+      const met = goals.filter((g) => (s.goals[g.id] || {}).status === 'met').length
+      sc.textContent = s.checks ? `${met} of ${goals.length} ${lab.kind === 'mission' ? 'milestones' : 'goals'} met` : 'Not checked yet'
     }
   }
   renderGoals()
@@ -128,8 +129,16 @@ function start() {
     if (lab.dataset) q.set('scenario', lab.dataset)
     frame = el('iframe', { src: `${toolUrl}${q.toString() ? `?${q}` : ''}`, title: `${lab.title}: the tool`, allow: 'clipboard-write' })
     $('#tool').replaceChildren(frame)
+    // A tool that focuses a control as it loads (the terminal's Start button)
+    // would scroll this page past the top of the lab. Keep the lab in view
+    // until the person scrolls or clicks themselves.
+    let moved = false
+    for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, () => { moved = true }, { once: true, passive: true })
+    const toTop = () => { if (!moved && scrollY > 0) scrollTo(0, 0) }
+    frame.addEventListener('load', () => { for (const t of [0, 300, 1000, 2500]) setTimeout(toTop, t) })
   } else {
-    $('#tool').replaceChildren(el('p', { class: 'note info', text: 'This lab has no tool of its own: the material is on this lab\'s page in your Workbench. Answer each goal here.' }))
+    $('#runner').classList.add('no-tool')
+    $('#goals-h').textContent = 'Your answers'
   }
 
   function evidence() {
@@ -159,7 +168,7 @@ function start() {
       renderGoals(result.results)
       status.textContent = [
         `${result.met} of ${result.total} ${lab.kind === 'mission' ? 'milestones' : 'goals'} met.`,
-        result.pendingCount && !result.aiUsed ? (complete ? `The AI could not assess ${result.pendingCount} goal(s)${result.aiError ? `: ${result.aiError}` : ''}.` : (ai.provider === 'openrouter' ? `${result.pendingCount} goal(s) need AI to assess: paste your OpenRouter key in Your AI settings.` : `${result.pendingCount} goal(s) need AI to assess: choose an AI in Your AI settings.`)) : '',
+        result.pendingCount && !result.aiUsed ? (complete ? `The AI could not assess ${result.pendingCount} goal(s)${result.aiError ? `: ${result.aiError}` : ''}.` : (ai.provider === 'openrouter' ? `${result.pendingCount} goal(s) need AI to assess: paste your OpenRouter key in AI settings.` : `${result.pendingCount} goal(s) need AI to assess: choose an AI in AI settings.`)) : '',
         result.aiUsed ? `Assessed with ${ai.provider === 'ollama' ? 'Ollama on your computer' : 'OpenRouter'}.` : '',
       ].filter(Boolean).join(' ')
     } catch (e) {
