@@ -26,15 +26,19 @@
    are now real, because lab 1's terminal calls Ollama from the browser. They are
    taught on AI choices, in lab 1's briefing and in Troubleshooting.
 
-## Workbench outline (Everything preset, 37 pages)
+## Workbench outline (Everything preset, 19 pages)
 
-1. **Start here.**
-2. **Know before you build:** Docker · Splunk · The MCP server · AI choices · Lab
-   safety. Each ends with a practice check. The first three appear only with lab 4.
-3. **Set up your lab** (lab 4 only): Install the tools · Get the lab and configure
-   it · Start and check it.
-4. **My lab's controls** (lab 4 only).
-5. **Labs:** each lab is a briefing, then Tasks, Hints and Check your understanding.
-6. **Troubleshooting.**
-7. **Notebook and portfolio:** one notebook per lab, plus My portfolio.
-8. **Licences and credits.**
+Kept flat and plain, so a person always knows where the lab is:
+
+1. **Start here:** every lab, with an Open button.
+2. **Skills** and **Missions:** one page per lab. The lab itself (the runner) is
+   at the top, then hints, then About this lab and Step by step (folded), then
+   practice questions.
+3. **My progress.**
+4. **My notebook:** one page, a section per lab, plus My portfolio.
+5. **AI settings** (only when a lab uses AI).
+6. **Real Splunk lab (optional),** only when it's chosen: three numbered setup
+   steps and Controls.
+7. **Help:** Troubleshooting · AI choices · Lab safety · Splunk · The MCP server ·
+   Docker · About this Workbench · Licences and credits. You don't need to read
+   these to start a lab.

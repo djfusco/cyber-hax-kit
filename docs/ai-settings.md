@@ -15,7 +15,7 @@ OpenRouter with the student's own key. Each part can use a different one.
    different parts" gives each part its own choice. Each part's default goes into
    the Workbench: in the address of each embedded lab (`?ai=ollama`), and on the
    **Your AI settings** page.
-2. **The Workbench.** "Know before you build" has a **Your AI settings** page,
+2. **The Workbench.** The Workbench has an **AI settings** page,
    which embeds `labs/settings/`. On it, the student:
    - chooses each part's provider and model;
    - pastes the OpenRouter key once;

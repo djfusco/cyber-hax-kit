@@ -42,7 +42,7 @@ the embedded checks inside HAX (`--hax`) run against the deployed Kit:
 ## 4. The real Splunk lab, word for word (needs you: two steps can't be automated)
 
 Run it twice: once with local Ollama, once with OpenRouter. Each run follows a
-generated Workbench's **Set up your lab** pages exactly. Two steps are yours
+generated Workbench's **Real Splunk lab** pages exactly. Two steps are yours
 alone:
 
 - **The Splunk terms.** `make env` asks you to accept the Splunk General Terms.

@@ -18,7 +18,7 @@ they like.
 | The suspicious account | Mission | A SOC console: the logs, read-only search, the five MCP tools and their guardrails, an audit log, and an AI analyst |
 | The real Splunk lab (optional) | Add-on | Setup pages; the Docker lab itself downloads from the Kit |
 
-Each lab's Tasks page holds the **lab runner**: the goals beside the tool, and
+Each lab is one page, with the **lab runner** at the top: the tool, its goals, and
 **Check my progress**. Goals are checked in the browser where possible: commands
 the learner actually ran, answers checked against hashes (no answer is ever in
 the Kit), and facts named in a mission's notes. Judgement goals are assessed by
