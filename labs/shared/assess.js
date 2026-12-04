@@ -19,17 +19,41 @@ export const STATUSES = ['met', 'partly', 'not_yet']
 /** A lab's goals, whatever its kind: skills have goals, missions have milestones. */
 export const goalsOf = (lab) => (lab.kind === 'mission' ? lab.milestones : lab.goals) || []
 
+// Evidence comes from the tool's page and the learner's drafts, so its shape is
+// not trusted: every reader goes through cleanEvidence first. Only strings
+// (and numbers) are kept; anything else is dropped rather than thrown on.
+const text = (v) => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '')
+const list = (v) => (Array.isArray(v) ? v : [])
+const isObj = (v) => !!v && typeof v === 'object'
+function texts(v) {
+  const out = {}
+  if (isObj(v)) for (const [k, x] of Object.entries(v)) if (text(x)) out[k] = text(x)
+  return out
+}
+
+/** The evidence, keeping only well-formed parts. */
+export function cleanEvidence(ev) {
+  const e = isObj(ev) ? ev : {}
+  return {
+    commands: list(e.commands).map((c) => text(isObj(c) ? c.command : c)).filter(Boolean),
+    transcript: text(e.transcript),
+    searches: list(e.searches).map((q) => text(isObj(q) ? q.query : '')).filter(Boolean),
+    audit: list(e.audit).filter(isObj).map((a) => [text(a.event), text(a.tool), text(a.executed_query) || text(a.query), text(a.error_code)].join(' ')),
+    chat: list(e.chat).filter(isObj).map((m) => `${text(m.role)}: ${text(m.content)}`),
+    answers: texts(e.answers),
+    finals: texts(e.finals),
+    notes: text(e.notes),
+  }
+}
+
 /** Everything the learner did or wrote, as one searchable text (for grounding). */
-export function evidenceText(ev = {}) {
-  const parts = []
-  for (const c of ev.commands || []) parts.push(`$ ${c.command}`)
-  if (ev.transcript) parts.push(ev.transcript)
-  for (const q of ev.searches || []) parts.push(`search: ${q.query}`)
-  for (const a of ev.audit || []) parts.push([a.event, a.tool, a.executed_query || a.query || '', a.error_code || ''].join(' '))
-  for (const m of ev.chat || []) parts.push(`${m.role}: ${m.content}`)
-  for (const v of Object.values(ev.answers || {})) parts.push(String(v))
-  for (const v of Object.values(ev.finals || {})) parts.push(String(v))
-  if (ev.notes) parts.push(ev.notes)
+export function evidenceText(ev) {
+  const e = cleanEvidence(ev)
+  const parts = e.commands.map((c) => `$ ${c}`)
+  if (e.transcript) parts.push(e.transcript)
+  for (const q of e.searches) parts.push(`search: ${q}`)
+  parts.push(...e.audit, ...e.chat, ...Object.values(e.answers), ...Object.values(e.finals))
+  if (e.notes) parts.push(e.notes)
   return parts.join('\n')
 }
 
@@ -41,11 +65,11 @@ export function evidenceText(ev = {}) {
 const ANSI = /\u001b\[[0-9;?]*[A-Za-z]|\u001b[()][A-Za-z0-9]|\r/g
 // bash-5.2# / sh-5.1$ / user@host:~/dir$ / [user@host dir]#
 const PROMPT = /^(?:(?:bash|sh|ash|zsh)-[\d.]+|[\w.-]+@[\w.-]+(?::[^#$\n]*)?|\[[^\]\n]{1,80}\])\s?[#$] (.+)$/
-export function commandsOf(ev = {}) {
-  const listed = (ev.commands || []).map((c) => String(c && c.command != null ? c.command : c)).filter(Boolean)
-  if (listed.length || !ev.transcript) return listed
+export function commandsOf(ev) {
+  const e = cleanEvidence(ev)
+  if (e.commands.length || !e.transcript) return e.commands
   const out = []
-  for (const raw of String(ev.transcript).replace(ANSI, '').split('\n')) {
+  for (const raw of e.transcript.replace(ANSI, '').split('\n')) {
     // apply backspaces the way the screen did ("chmdo\b\b\bmod" is "chmod")
     let line = ''
     for (const ch of raw) line = ch === '\b' ? line.slice(0, -1) : line + ch
@@ -56,22 +80,24 @@ export function commandsOf(ev = {}) {
 }
 
 /** What the learner themselves claimed (answers, final answers, notes): used for indicators. */
-export function learnerClaims(ev = {}) {
-  return [...Object.values(ev.answers || {}), ...Object.values(ev.finals || {}), ev.notes || ''].join('\n')
+export function learnerClaims(ev) {
+  const e = cleanEvidence(ev)
+  return [...Object.values(e.answers), ...Object.values(e.finals), e.notes].join('\n')
 }
 
 /**
  * Steps 1 to 3. Returns { decided: { id: result }, pending: [goal] }.
  * A result is { status, how: 'answer'|'match'|'indicators', note }.
  */
-export async function decideDeterministic(lab, ev = {}) {
+export async function decideDeterministic(lab, ev) {
+  const answers = cleanEvidence(ev).answers
   const decided = {}
   const pending = []
   const commands = commandsOf(ev).join('\n')
   const claims = learnerClaims(ev)
   for (const g of goalsOf(lab)) {
     if (g.evidence === 'answer') {
-      const typed = (ev.answers || {})[g.id]
+      const typed = Object.hasOwn(answers, g.id) ? answers[g.id] : ''
       if (!typed || !String(typed).trim()) {
         decided[g.id] = { status: 'not_yet', how: 'answer', note: 'No answer yet.' }
         continue
@@ -143,6 +169,10 @@ export function parseAssessment(text, pending, ev) {
     const start = raw.indexOf('{')
     data = JSON.parse(start >= 0 ? raw.slice(start, raw.lastIndexOf('}') + 1) : raw)
   } catch {
+    data = null
+  }
+  // "null", a number or a string is valid JSON but not an answer
+  if (!data || typeof data !== 'object') {
     return Object.fromEntries(pending.map((g) => [g.id, { status: 'not_yet', how: 'ai', note: 'The AI\'s answer could not be read. Try Check my progress again.' }]))
   }
   const all = squash(evidenceText(ev))
