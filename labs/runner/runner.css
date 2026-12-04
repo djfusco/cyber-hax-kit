@@ -36,3 +36,12 @@ textarea { width: 100%; font: inherit; }
 .file-button:focus-within { outline: 3px solid var(--focus); }
 section.goal { margin: var(--s3) 0; }
 section.goal h2 { font-size: 18px; display: flex; gap: var(--s2); align-items: baseline; flex-wrap: wrap; }
+
+/* "This box is full" message under a limited field; nothing shows until then */
+.limit:empty { display: none; }
+.limit { color: inherit; font-weight: var(--ddd-font-weight-bold, 700); margin: 4px 0 0; }
+
+/* My progress: a lab card's title, details and table sit on a solid panel, so the
+   partly hatch frames the text instead of running behind it (contrast) */
+section.goal > :is(h2, p, .table-wrap) { background: var(--bg); border-radius: var(--r-xs); padding: var(--s1) var(--s2); }
+section.goal > p { width: fit-content; max-width: 100%; }

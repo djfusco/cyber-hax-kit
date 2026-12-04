@@ -4,6 +4,9 @@
 // (Progress itself stays outcomes only; this is the learner's own writing.)
 
 export const WORK_KEY = 'cyberkit.work.v1'
+// The most kept per field, in characters. The runner shows these limits and
+// says when a field reaches one, so nothing is cut silently (PRAW 9b2e454c).
+export const LIMITS = Object.freeze({ answer: 500, final: 4000, notes: 20000 })
 const memory = new WeakMap()
 const strMap = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[a-z0-9_]{1,64}$/.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, n)]))
 
@@ -12,7 +15,7 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return out
   for (const [id, w] of Object.entries(raw)) {
     if (!/^[a-z0-9-]{1,64}$/.test(id) || !w || typeof w !== 'object') continue
-    out[id] = { answers: strMap(w.answers, 500), finals: strMap(w.finals, 4000), notes: typeof w.notes === 'string' ? w.notes.slice(0, 20000) : '', savedAt: typeof w.savedAt === 'string' ? w.savedAt.slice(0, 40) : '' }
+    out[id] = { answers: strMap(w.answers, LIMITS.answer), finals: strMap(w.finals, LIMITS.final), notes: typeof w.notes === 'string' ? w.notes.slice(0, LIMITS.notes) : '', savedAt: typeof w.savedAt === 'string' ? w.savedAt.slice(0, 40) : '' }
   }
   return out
 }

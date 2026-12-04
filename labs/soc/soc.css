@@ -54,6 +54,12 @@ button.link { font: 14px var(--mono); background: none; border: 0; color: var(--
 .examples { padding-left: var(--s4); }
 .more, .settings { margin: var(--s3) 0; }
 .more summary, .settings summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: var(--s2); }
+/* display:flex drops the browser's own triangle, so draw one: without it the
+   summary reads as a plain heading and nobody knows it opens */
+.more summary, .settings summary { list-style: none; }
+.more summary::-webkit-details-marker, .settings summary::-webkit-details-marker { display: none; }
+.more summary::before, .settings summary::before { content: '\25B8'; flex: none; }
+.more[open] > summary::before, .settings details[open] > summary::before { content: '\25BE'; }
 .settings { border: 1px solid var(--line); border-radius: var(--r); padding: 0 var(--s4); }
 .help, .muted { color: var(--muted); font-size: 14px; }
 .note { border-left: 6px solid var(--primary); background: var(--surface); padding: var(--s2) var(--s3); border-radius: var(--r-xs); margin: var(--s2) 0; }

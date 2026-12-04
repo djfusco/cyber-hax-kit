@@ -25,6 +25,18 @@ const el = (tag, attrs = {}, ...kids) => {
   return n
 }
 
+// A field that keeps at most `max` characters (work.js LIMITS) and says so
+// when it is full. A browser trims a long paste to maxlength without a word,
+// so the message is what keeps the cut from being silent (PRAW 9b2e454c).
+function limited(field, max) {
+  const msg = el('p', { class: 'help limit', 'aria-live': 'polite' })
+  field.setAttribute('maxlength', String(max))
+  const update = () => { msg.textContent = field.value.length >= max ? `This box is full: it keeps up to ${max.toLocaleString()} characters, and anything past that was not kept.` : '' }
+  field.addEventListener('input', update)
+  update()
+  return [field, msg]
+}
+
 // A tiny, safe text renderer for lab instructions: paragraphs, "1." lists, `code`.
 function textBlock(md) {
   const root = el('div', { class: 'md' })
@@ -85,7 +97,7 @@ function start() {
       if (g.evidence === 'answer') {
         const id = `answer-${g.id}`
         kids.push(el('label', { for: id, class: 'help', text: g.prompt }),
-          el('input', { id, type: 'text', autocomplete: 'off', spellcheck: 'false', value: draft.answers[g.id] || '', oninput: (e) => { draft.answers[g.id] = e.target.value; saveDraft() }, onkeydown: (e) => { if (e.key === 'Enter') runCheck() } }))
+          ...limited(el('input', { id, type: 'text', autocomplete: 'off', spellcheck: 'false', value: draft.answers[g.id] || '', oninput: (e) => { draft.answers[g.id] = e.target.value; saveDraft() }, onkeydown: (e) => { if (e.key === 'Enter') runCheck() } }), work.LIMITS.answer))
       }
       if (r.note) kids.push(el('p', { class: 'note help', text: r.note }))
       const hint = (lab.hints || []).find((h) => h.goal === g.id)
@@ -109,12 +121,12 @@ function start() {
   if (lab.kind === 'mission') {
     $('#mission-work').replaceChildren(
       el('h2', { text: 'Your notes' }),
-      el('label', { for: 'notes', class: 'help', text: 'Write what you find as you go: accounts, hosts, addresses, times. Your notes count as evidence.' }),
-      el('textarea', { id: 'notes', rows: 6, oninput: (e) => { draft.notes = e.target.value; saveDraft() } }, draft.notes || ''),
+      el('label', { for: 'notes', class: 'help', text: `Write what you find as you go: accounts, hosts, addresses, times. Your notes count as evidence (up to ${work.LIMITS.notes.toLocaleString()} characters).` }),
+      ...limited(el('textarea', { id: 'notes', rows: 6, oninput: (e) => { draft.notes = e.target.value; saveDraft() } }, draft.notes || ''), work.LIMITS.notes),
       el('h2', { text: 'Final questions' }),
       ...lab.final_questions.map((q) => el('div', { class: 'field' },
         el('label', { for: `final-${q.id}`, text: q.prompt }),
-        el('textarea', { id: `final-${q.id}`, rows: 3, oninput: (e) => { draft.finals[q.id] = e.target.value; saveDraft() } }, draft.finals[q.id] || ''))),
+        ...limited(el('textarea', { id: `final-${q.id}`, rows: 3, oninput: (e) => { draft.finals[q.id] = e.target.value; saveDraft() } }, draft.finals[q.id] || ''), work.LIMITS.final))),
     )
   }
 
