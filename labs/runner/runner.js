@@ -170,12 +170,24 @@ function start() {
         `${result.met} of ${result.total} ${lab.kind === 'mission' ? 'milestones' : 'goals'} met.`,
         result.pendingCount && !result.aiUsed ? (complete ? `The AI could not assess ${result.pendingCount} goal(s)${result.aiError ? `: ${result.aiError}` : ''}.` : (ai.provider === 'openrouter' ? `${result.pendingCount} goal(s) need AI to assess: paste your OpenRouter key in AI settings.` : `${result.pendingCount} goal(s) need AI to assess: choose an AI in AI settings.`)) : '',
         result.aiUsed ? `Assessed with ${ai.provider === 'ollama' ? 'Ollama on your computer' : 'OpenRouter'}.` : '',
+        result.aiUsed && result.personalRemoved ? `${result.personalRemoved} email address(es) or phone number(s) were removed before it was sent.` : '',
+        result.aiUsed && result.evidenceCut ? `Your work was too long to send in full: the last ${result.evidenceCut.toLocaleString()} characters were left out, so the AI did not see them. Trim long pastes from your notes and check again.` : '',
       ].filter(Boolean).join(' ')
     } catch (e) {
       status.textContent = `The check did not finish: ${e.message}`
     } finally {
       btn.disabled = false
     }
+  }
+  // Say what Check my progress sends, and where, before the person presses it (PRAW 8d4e63f8).
+  const notice = $('#ai-notice')
+  if (notice) {
+    const now = forPart(loadAi(globalThis, urlDefaults(location.search, part)), part)
+    const where = now.provider === 'ollama' ? 'Ollama on your computer' : now.provider === 'openrouter' ? 'OpenRouter, a cloud service' : ''
+    notice.textContent = where
+      ? `When the AI assesses a goal, Check my progress sends your work on this lab (commands, searches, chat, answers and notes) to ${where}. Email addresses and phone numbers are removed first, but that is basic and not a guarantee: keep other personal details out of your notes.`
+      : ''
+    notice.hidden = !where
   }
   $('#check').addEventListener('click', runCheck)
   globalThis.addEventListener('storage', () => renderGoals())

@@ -1,54 +1,40 @@
 /* Cyber Kit wizard. Colours, spacing and type come from DDD tokens (adopted
    from @haxtheweb/d-d-d by app.js); each var() carries the DDD value as a
-   fallback so the page renders before or without DDD. */
+   fallback so the page renders before or without DDD. Dark mode switches
+   between two DDD palette colours with light-dark(). Status colours mean one
+   thing each (PRAW 2661bdda): red is an error, green is done, and "not
+   available" is a dashed line on a neutral hatch. */
 
 :root {
   color-scheme: light dark;
-  --kit-font: var(--ddd-font-navigation, "Roboto", "Helvetica Neue", Arial, sans-serif);
-  --kit-font-heading: var(--ddd-font-primary, "Roboto", "Helvetica Neue", Arial, sans-serif);
-  --kit-bg: var(--ddd-theme-default-white, #ffffff);
-  --kit-surface: var(--ddd-theme-default-limestoneMaxLight, #f2f2f4);
-  --kit-text: var(--ddd-theme-default-coalyGray, #262626);
-  --kit-muted: var(--ddd-theme-default-slateGray, #314d64);
+  --kit-font: var(--ddd-font-primary, "Roboto", "Franklin Gothic Medium", Tahoma, sans-serif);
+  --kit-font-heading: var(--ddd-font-primary, "Roboto", "Franklin Gothic Medium", Tahoma, sans-serif);
+  --kit-bg: light-dark(var(--ddd-theme-default-white, #ffffff), var(--ddd-theme-default-potentialMidnight, #000321));
+  --kit-surface: light-dark(var(--ddd-theme-default-limestoneMaxLight, #f2f2f4), var(--ddd-theme-default-coalyGray, #262626));
+  --kit-text: light-dark(var(--ddd-theme-default-coalyGray, #262626), var(--ddd-theme-default-limestoneMaxLight, #f2f2f4));
+  --kit-muted: light-dark(var(--ddd-theme-default-slateGray, #314d64), var(--ddd-theme-default-slateLight, #ccdae6));
   --kit-line: var(--ddd-theme-default-limestoneGray, #a2aaad);
-  --kit-primary: var(--ddd-theme-default-beaverBlue, #1e407c);
-  --kit-primary-text: var(--ddd-theme-default-white, #ffffff);
-  --kit-accent: var(--ddd-theme-default-nittanyNavy, #001e44);
+  --kit-primary: light-dark(var(--ddd-theme-default-beaverBlue, #1e407c), var(--ddd-theme-default-pughBlue, #96bee6));
+  --kit-primary-text: light-dark(var(--ddd-theme-default-white, #ffffff), var(--ddd-theme-default-potentialMidnight, #000321));
+  --kit-accent: light-dark(var(--ddd-theme-default-nittanyNavy, #001e44), var(--ddd-theme-default-slateMaxLight, #eef3f7));
   --kit-focus: var(--ddd-theme-default-keystoneYellow, #ffd100);
-  --kit-ok: var(--ddd-theme-default-success, #1e4620);
-  --kit-ok-bg: var(--ddd-theme-default-successLight, #edf7ed);
-  --kit-warn-bg: var(--ddd-theme-default-warningLight, #fff4e5);
-  --kit-warn-line: var(--ddd-theme-default-warning, #663c00);
-  --kit-off: var(--ddd-theme-default-wonderPurple, #491d70);
-  --kit-off-bg: #f1eaf7; /* proposed DDD token: wonderPurple max-light */
+  --kit-ok: light-dark(var(--ddd-theme-default-success, #1e4620), var(--ddd-theme-default-futureLime, #99cc00));
+  --kit-ok-bg: light-dark(var(--ddd-theme-default-successLight, #edf7ed), var(--ddd-theme-default-success, #1e4620));
+  --kit-warn-bg: light-dark(var(--ddd-theme-default-warningLight, #fff4e5), var(--ddd-theme-default-warning, #663c00));
+  --kit-warn-line: light-dark(var(--ddd-theme-default-warning, #663c00), var(--ddd-theme-default-roarGolden, #bf8226));
+  --kit-bad: light-dark(var(--ddd-theme-default-error, #5f2120), var(--ddd-theme-default-alertImmediate, #f8d3de));
+  --kit-bad-line: light-dark(var(--ddd-theme-default-error, #5f2120), var(--ddd-theme-default-discoveryCoral, #f2665e));
+  --kit-bad-bg: light-dark(var(--ddd-theme-default-errorLight, #fdeded), var(--ddd-theme-default-error, #5f2120));
+  --kit-off-bg: var(--kit-surface); /* "not available": neutral hatch, dashed line */
   --kit-s1: var(--ddd-spacing-1, 4px);
   --kit-s2: var(--ddd-spacing-2, 8px);
   --kit-s3: var(--ddd-spacing-3, 12px);
   --kit-s4: var(--ddd-spacing-4, 16px);
   --kit-s6: var(--ddd-spacing-6, 24px);
   --kit-s8: var(--ddd-spacing-8, 32px);
-  --kit-radius: var(--ddd-radius-sm, 4px);
-  --kit-radius-lg: var(--ddd-radius-md, 8px);
+  --kit-radius: var(--ddd-radius-sm, 8px);
+  --kit-radius-lg: var(--ddd-radius-md, 12px);
   --kit-border: 2px solid; /* width + style; colour set per use */
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --kit-bg: #0f1822;
-    --kit-surface: #1b2733;
-    --kit-text: #f2f2f4;
-    --kit-muted: #c9d3dd;
-    --kit-line: #5f7385;
-    --kit-primary: #8ab4f8;
-    --kit-primary-text: #0f1822;
-    --kit-accent: #dbe7f6;
-    --kit-ok: #9fd27a;
-    --kit-ok-bg: #20331a;
-    --kit-warn-bg: #33270f;
-    --kit-warn-line: #e0a84b;
-    --kit-off: #c9a7ea;
-    --kit-off-bg: #2b1f38;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -115,7 +101,7 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
 .lab:has(input:checked) { border-color: var(--kit-primary); box-shadow: inset 6px 0 0 var(--kit-primary); }
 .lab.unavailable { border-style: dashed; background: repeating-linear-gradient(135deg, transparent 0 10px, var(--kit-off-bg) 10px 20px); }
 .lab input { width: 1.2em; height: 1.2em; margin-top: 0.3em; }
-.lab .why { grid-column: 2; margin: 0; color: var(--kit-off); font-weight: var(--ddd-font-weight-bold, 700); }
+.lab .why { grid-column: 2; margin: 0; color: var(--kit-muted); font-weight: var(--ddd-font-weight-bold, 700); }
 .lab .why::before { content: "⊘ "; }
 .lab .runs { grid-column: 2; margin: 0; color: var(--kit-muted); font-size: var(--ddd-font-size-4xs, 16px); }
 
@@ -123,14 +109,14 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
 .summary-table th, .summary-table td { text-align: left; padding: var(--kit-s2); border-bottom: 1px solid var(--kit-line); vertical-align: top; }
 .check .ok { color: var(--kit-ok); background: var(--kit-ok-bg); padding: var(--kit-s2) var(--kit-s3); border-radius: var(--kit-radius); }
 .check .ok::before { content: "✓ "; }
-.check .bad { color: var(--kit-off); background: var(--kit-off-bg); padding: var(--kit-s2) var(--kit-s3); border-radius: var(--kit-radius); }
+.check .bad { color: var(--kit-bad); background: var(--kit-bad-bg); border-left: 6px solid var(--kit-bad-line); padding: var(--kit-s2) var(--kit-s3); border-radius: var(--kit-radius); }
 .check .bad::before { content: "✗ "; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--kit-s3); margin: var(--kit-s4) 0; }
 .result:empty { display: none; }
 .result { border-left: 6px solid var(--kit-primary); background: var(--kit-surface); padding: var(--kit-s3) var(--kit-s4); border-radius: var(--kit-radius); }
 .result.ok { border-left-color: var(--kit-ok); }
 .result.ok::before { content: "✓ "; }
-.result.bad { border-left-color: var(--kit-off); }
+.result.bad { border-left-color: var(--kit-bad-line); background: var(--kit-bad-bg); }
 .result.bad::before { content: "! "; }
 .advanced { margin-top: var(--kit-s6); }
 .advanced summary { cursor: pointer; font-weight: var(--ddd-font-weight-bold, 700); min-height: 44px; display: flex; align-items: center; }

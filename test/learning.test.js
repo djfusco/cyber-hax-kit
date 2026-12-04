@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CATALOG } from '../src/data/catalog.js'
 import { answerHash, matchedHashes, normalizeAnswer, tokens } from '../labs/shared/hash.js'
-import { assessmentMessages, checkProgress, commandsOf, decideDeterministic, parseAssessment, summarize } from '../labs/shared/assess.js'
+import { EVIDENCE_LIMIT, assessmentMessages, checkProgress, commandsOf, decideDeterministic, evidenceForAI, parseAssessment, redactPersonal, summarize } from '../labs/shared/assess.js'
 import { validateCatalog } from '../labs/shared/catalog-validate.js'
 import * as progress from '../labs/shared/progress.js'
 
@@ -144,4 +144,32 @@ test('terminal commands are read from the shell prompts in the transcript', asyn
   assert.ok(Object.values(decided).every((r) => r.status === 'met'))
   const printed = await decideDeterministic(lab, { transcript: 'bash-5.2# cat notes\r\n# mkdir secure-data; touch secrets.txt; chmod 600 secrets.txt; ls -l\r\n' })
   assert.equal(printed.pending.length, 4, 'text a program printed is not a command')
+})
+
+test('emails and phone numbers are removed before the AI sees the evidence; IPs and times are not', async () => {
+  const r = redactPersonal('Mail jo.doe@corp.example.com or call (555) 123-4567. Seen 10.0.0.12:443 at 2026-12-04 10:22:31 from root@web01$')
+  assert.equal(r.removed, 2)
+  assert.ok(!r.text.includes('jo.doe@') && !r.text.includes('123-4567'))
+  assert.ok(r.text.includes('10.0.0.12:443') && r.text.includes('2026-12-04 10:22:31') && r.text.includes('root@web01$'))
+  const m = lab('suspicious-account')
+  const pending = m.milestones.filter((g) => !g.indicators)
+  const ev = { notes: 'Reported by jo.doe@corp.example.com. The account svc-backup logged in at 03:12.' }
+  assert.ok(!JSON.stringify(assessmentMessages(m, ev, pending)).includes('jo.doe@corp.example.com'))
+  // a quote of the text as the AI saw it still grounds
+  const g = pending[0]
+  const p = parseAssessment(JSON.stringify({ goals: [{ id: g.id, status: 'met', evidence: 'Reported by [email removed].', feedback: '' }] }), pending, ev)
+  assert.equal(p[g.id].status, 'met')
+})
+
+test('evidence cut for the AI is reported, never silent', async () => {
+  const long = 'x'.repeat(EVIDENCE_LIMIT + 500)
+  const e = evidenceForAI({ notes: long })
+  assert.equal(e.cut, 500)
+  const l = lab('linux-file-permissions')
+  const ev = { notes: long }
+  const r = await checkProgress(l, ev, async () => JSON.stringify({ goals: [] }))
+  assert.equal(r.evidenceCut, 500)
+  assert.equal(r.personalRemoved, 0)
+  const off = await checkProgress(l, ev, null)
+  assert.equal(off.evidenceCut, 0, 'nothing was sent, so nothing was cut')
 })

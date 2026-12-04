@@ -10,6 +10,8 @@
 //                       hashes or answers
 //   5. grounding        an AI "met" whose quoted evidence is not in the
 //                       evidence becomes "partly"
+// Before step 4, emails and phone numbers are removed from the evidence and it
+// is cut to EVIDENCE_LIMIT; the result reports both so the page can say so.
 // Pure functions (no DOM, no network); the AI call is passed in.
 
 import { answerHash, matchedHashes } from './hash.js'
@@ -111,7 +113,35 @@ export async function decideDeterministic(lab, ev = {}) {
   return { decided, pending }
 }
 
-const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}\n[...truncated ${s.length - n} characters]` : s)
+/** The most evidence sent to the learner's AI, in characters. */
+export const EVIDENCE_LIMIT = 24000
+
+// Obvious personal details, removed before evidence goes to an AI (PRAW
+// 8d4e63f8). Basic only: names and other details can still get through, and
+// the page says so. Phone numbers need separators, so IP addresses, ports,
+// dates and log times are left alone.
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g
+const PHONE = /(?<![\w.:/-])(?:\+\d{1,3}[ -]?)?(?:\(\d{3}\) ?|\d{3}[ -])\d{3}[ -]\d{4}(?![\w:/-]|\.\d)/g
+
+/** Remove email addresses and phone numbers. Returns the text and how many were removed. */
+export function redactPersonal(text) {
+  let removed = 0
+  const out = String(text || '')
+    .replace(EMAIL, () => { removed++; return '[email removed]' })
+    .replace(PHONE, () => { removed++; return '[phone removed]' })
+  return { text: out, removed }
+}
+
+/**
+ * The evidence exactly as the AI is sent it: personal details removed, then
+ * cut to EVIDENCE_LIMIT. `cut` (characters left out) and `removed` (details
+ * taken out) are reported to the person, never hidden (PRAW 9b2e454c).
+ */
+export function evidenceForAI(ev) {
+  const { text, removed } = redactPersonal(evidenceText(ev))
+  const cut = Math.max(0, text.length - EVIDENCE_LIMIT)
+  return { text: cut ? `${text.slice(0, EVIDENCE_LIMIT)}\n[...truncated ${cut} characters]` : text, cut, removed }
+}
 
 /** Step 4: the messages for the learner's AI. Never includes hashes or answers. */
 export function assessmentMessages(lab, ev, pending) {
@@ -128,7 +158,7 @@ export function assessmentMessages(lab, ev, pending) {
     lab.acceptable_methods ? `ACCEPTABLE METHODS:\n- ${lab.acceptable_methods.join('\n- ')}` : '',
     lab.prohibited_behaviors ? `DOES NOT COUNT:\n- ${lab.prohibited_behaviors.join('\n- ')}` : '',
     `GOALS TO ASSESS:\n${JSON.stringify(goals, null, 2)}`,
-    `EVIDENCE:\n${clip(evidenceText(ev), 24000)}`,
+    `EVIDENCE:\n${evidenceForAI(ev).text}`,
   ].filter(Boolean).join('\n\n')
   return [{ role: 'system', content: system }, { role: 'user', content: user }]
 }
@@ -145,7 +175,8 @@ export function parseAssessment(text, pending, ev) {
   } catch {
     return Object.fromEntries(pending.map((g) => [g.id, { status: 'not_yet', how: 'ai', note: 'The AI\'s answer could not be read. Try Check my progress again.' }]))
   }
-  const all = squash(evidenceText(ev))
+  // grounding: the quote must be in what the learner did, as written or as the AI was sent it
+  const all = `${squash(evidenceText(ev))}\n${squash(evidenceForAI(ev).text)}`
   const byId = new Map((Array.isArray(data.goals) ? data.goals : []).map((r) => [r && r.id, r]))
   const out = {}
   for (const g of pending) {
@@ -184,7 +215,10 @@ export async function checkProgress(lab, ev, complete) {
   let ai = {}
   let aiUsed = false
   let aiError = ''
+  let sent = { cut: 0, removed: 0 }
   if (pending.length && complete) {
+    const { cut, removed } = evidenceForAI(ev)
+    sent = { cut, removed }
     try {
       ai = parseAssessment(await complete(assessmentMessages(lab, ev, pending)), pending, ev)
       aiUsed = true
@@ -194,5 +228,5 @@ export async function checkProgress(lab, ev, complete) {
   }
   const results = { ...decided, ...ai }
   for (const g of pending) if (!results[g.id]) results[g.id] = { status: 'not_yet', how: 'ai', note: complete ? 'Not assessed this time.' : 'Needs AI to assess: turn it on in AI settings, or keep working.' }
-  return { results, ...summarize(lab, results), aiUsed, aiError, pendingCount: pending.length }
+  return { results, ...summarize(lab, results), aiUsed, aiError, pendingCount: pending.length, evidenceCut: sent.cut, personalRemoved: sent.removed }
 }
