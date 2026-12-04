@@ -18,7 +18,7 @@ export function kitBase(url) {
   return u.href
 }
 
-/** Absolute links to every lab the Workbench embeds or offers. */
+/** Absolute links to every lab the site embeds or offers. */
 export function kitLinks(url) {
   const base = kitBase(url)
   const at = (p) => new URL(p, base).href

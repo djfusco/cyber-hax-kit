@@ -15,7 +15,7 @@ import { zipFiles } from '../src/zip.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-test('building a Workbench makes no network calls', () => {
+test('building a site makes no network calls', () => {
   const calls = []
   const trap = (name) => function () { calls.push(name); throw new Error(`${name} called`) }
   const saved = {}

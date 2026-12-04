@@ -10,7 +10,7 @@ never shipped.
 |---|---|---|
 | Wizard, steps 1 to 4 (light) | 0 violations | Pass |
 | Wizard (dark): colour pairs computed from the CSS tokens | All ≥ 4.5:1 text, ≥ 3:1 UI (lowest: 3.64 for borders) | Pass |
-| Workbench in local HAX: Start here, AI choices, lab 1 hints, lab 3 tasks and check, Troubleshooting | 0 violations in generated content | Pass |
+| Site in local HAX: Start here, AI choices, lab 1 hints, lab 3 tasks and check, Troubleshooting | 0 violations in generated content | Pass |
 | HAX's own editor chrome | 1 violation (`aria-required-attr` on `super-daemon-search`) | Upstream issue, not Kit content |
 
 ## 🔍 Findings and how the Kit meets them
@@ -31,13 +31,13 @@ never shipped.
   `prefers-reduced-motion: no-preference`, and last 120ms.
 - **Phone width.** At 360px the wizard reflows to one column, and the buttons go
   full width.
-- **Workbench content:**
+- **Site content:**
   - every page starts at `h2` under the theme's `h1`;
   - tables have a `caption` and `th scope="col"`;
   - the one image has alt text that describes it for the student's own choices;
   - links that open a new tab say so in their text;
   - callouts (`stop-note`) carry a title and an icon as well as colour.
-- **Workbench editing.** Editing works in HAX at 360px: in edit mode, the content
+- **Site editing.** Editing works in HAX at 360px: in edit mode, the content
   column is 308px with no sideways scroll.
 
 ## 🛠 Follow-ups
@@ -45,4 +45,4 @@ never shipped.
 - **Report upstream.** Report the `super-daemon-search` ARIA finding to
   https://github.com/haxtheweb/issues (not filed: this needs the owner's go-ahead).
 - **A human pass.** Do one screen-reader pass (VoiceOver) through the wizard and
-  one Workbench before students use it.
+  one site before students use it.

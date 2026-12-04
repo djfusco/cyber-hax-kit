@@ -2,8 +2,8 @@
 
 The Cyber Kit is for **anyone** who wants to learn cybersecurity by doing. A person
 picks **skills** (guided labs that teach a tool or technique) and **missions**
-(real problems to solve as an analyst). The Kit builds a **Workbench**, a HAX
-site that is theirs, with those labs inside it. They can make as many Workbenches
+(real problems to solve as an analyst). The Kit builds a **lab site**, a HAX
+site that is theirs, with those labs inside it. They can make as many sites
 as they like. Everything is learner-focused: no instructor accounts, no tracking
 anyone else can see.
 
@@ -124,7 +124,7 @@ The deterministic checks also work with AI turned off. A lab is **complete** whe
 ## 5. Progress: one record per person, kept where they choose
 
 - **The record.** There's one progress record for the person, across all their
-  Workbenches (`cyberkit.progress.v1`). It's outcomes only:
+  sites (`cyberkit.progress.v1`). It's outcomes only:
 
   ```json
   { "version": 1, "labs": { "linux-file-permissions": { "kind": "skill", "title": "…",
@@ -136,7 +136,7 @@ The deterministic checks also work with AI turned off. A lab is **complete** whe
   **Download my progress** to a file and keep it anywhere (a cloud drive, a USB
   stick), and **Load my progress** from that file on another computer or in a
   new browser. Loading merges, and the newer result for each goal wins.
-- **Seeing it.** The **My progress** page in every Workbench shows everything
+- **Seeing it.** The **My progress** page in every site shows everything
   recorded, what counts toward completion, and offers download, load and clear.
   Nothing is recorded that the page can't show.
 - **What's never kept:** keystrokes, the transcript itself, or the AI's raw text.
@@ -165,9 +165,9 @@ The deterministic checks also work with AI turned off. A lab is **complete** whe
 ## 7. What the person sees
 
 1. **The Kit:** pick skills and missions (grouped, with level and time), choose
-   the AI for each part, and open the Workbench in HAX. Machine questions appear
+   the AI for each part, and open the site in HAX. Machine questions appear
    only for the optional Docker lab.
-2. **The Workbench:**
+2. **The site:**
    - **Start here:** your path, and how to come back.
    - **Your AI settings.**
    - **My progress.**
@@ -177,6 +177,6 @@ The deterministic checks also work with AI turned off. A lab is **complete** whe
      - hints;
      - practice checks;
      - a notebook.
-3. **Coming back:** open browser.hax.cloud and pick the Workbench (it's saved in
+3. **Coming back:** open browser.hax.cloud and pick your site (it's saved in
    this browser), or load the downloaded copy. Progress is already there, or can be
    loaded from the progress file.

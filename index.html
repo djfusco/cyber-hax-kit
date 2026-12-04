@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cyber Kit Generator</title>
-  <meta name="description" content="Pick what you want to practise and how your machine is set up. The Cyber Kit builds your Workbench, a HAX site, in your browser and opens it in HAX.">
+  <meta name="description" content="Pick what you want to practise and how your machine is set up. The Cyber Kit builds your cyber lab site, a HAX site, in your browser and opens it in HAX.">
   <link rel="stylesheet" href="wizard/wizard.css">
   <script type="module" src="wizard/app.js"></script>
 </head>
@@ -13,8 +13,8 @@
   <header class="masthead">
     <p class="kicker">HAX Cyber Kit</p>
     <h1>Cyber Kit Generator</h1>
-    <p class="lede">Answer four questions. The Kit builds your <strong>Workbench</strong>, a HAX site where you learn, set up your tools, do the labs and keep your notes, and opens it in HAX.</p>
-    <p class="privacy"><span aria-hidden="true">🔒</span> Everything happens in this browser tab. Nothing you choose or type here is sent anywhere until you choose to open your Workbench in HAX.</p>
+    <p class="lede">Answer four questions. The Kit builds your <strong>cyber lab site</strong>, a HAX site where you learn, set up your tools, do the labs and keep your notes, and opens it in HAX.</p>
+    <p class="privacy"><span aria-hidden="true">🔒</span> Everything happens in this browser tab. Nothing you choose or type here is sent anywhere until you choose to open your site in HAX.</p>
   </header>
 
   <main id="main">
@@ -40,8 +40,8 @@
           <div class="cards" id="goals"></div>
         </fieldset>
         <div class="field">
-          <label for="title">Name your Workbench <span class="optional">(optional)</span></label>
-          <input id="title" name="title" type="text" maxlength="80" autocomplete="off" placeholder="My Cyber Workbench">
+          <label for="title">Name your site <span class="optional">(optional)</span></label>
+          <input id="title" name="title" type="text" maxlength="80" autocomplete="off" placeholder="My Cyber Lab Site">
           <p class="help" id="title-help">This stays in your browser and becomes the title of your site.</p>
         </div>
       </section>
@@ -69,7 +69,7 @@
           <div class="cards" id="ais"></div>
           <div class="field">
             <label class="opt"><input type="checkbox" id="split-ai" name="splitAi"> Use a different AI for different parts</label>
-            <p class="help">For example Ollama on your computer for the terminal's hints, and OpenRouter for the SOC analyst. You can also change this later in your Workbench, on Your AI settings.</p>
+            <p class="help">For example Ollama on your computer for the terminal's hints, and OpenRouter for the SOC analyst. You can also change this later in your site, on Your AI settings.</p>
           </div>
           <div id="ai-parts" class="parts" hidden></div>
         </fieldset>
@@ -94,7 +94,7 @@
         <div id="check" class="check" aria-live="polite"></div>
         <div class="actions">
           <button type="button" id="open-hax" class="primary">Open in HAX</button>
-          <button type="button" id="download-site" class="secondary">Download Workbench (.zip)</button>
+          <button type="button" id="download-site" class="secondary">Download site (.zip)</button>
           <button type="button" id="download-config" class="secondary" hidden>Download lab config (.zip)</button>
         </div>
         <p id="result" class="result" role="status" aria-live="polite"></p>

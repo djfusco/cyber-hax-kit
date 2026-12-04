@@ -1,15 +1,15 @@
 # Cyber Kit Generator
 
-A four-step wizard that builds anyone's **Workbench**, a real HAXcms site, in the
+A four-step wizard that builds anyone's own **lab site**, a real HAXcms site, in the
 browser and opens it in HAX. A person picks the **skills** and **missions** they
-want, and the labs run inside the Workbench. They can make as many Workbenches as
+want, and the labs run inside the site. They can make as many sites as
 they like.
 
 - **Skills** are guided labs that teach one tool or technique, with goals.
 - **Missions** are problems to solve as an analyst, with a briefing, evidence,
   milestones and final questions.
 
-| Lab | Kind | Runs inside the Workbench |
+| Lab | Kind | Runs inside the site |
 |---|---|---|
 | Linux file investigation | Skill | A real Linux VM (v86) in the page |
 | Secure a file with Linux permissions | Skill | The same VM |
@@ -24,7 +24,7 @@ the learner actually ran, answers checked against hashes (no answer is ever in
 the Kit), and facts named in a mission's notes. Judgement goals are assessed by
 the learner's own AI, which must quote their evidence.
 
-**Progress** is one record per person, across every Workbench, kept in their own
+**Progress** is one record per person, across every site, kept in their own
 browser. **My progress** shows it, and downloads and loads it as a file they keep
 wherever they like. See `docs/learning-model.md`.
 
@@ -38,11 +38,13 @@ optional real lab, the Docker containers on their laptop.
 **AI:** each part that uses AI (the terminal's hints, the SOC analyst, the
 optional real lab) can use the person's local Ollama or OpenRouter with their
 own key, independently, and that includes assessing progress. The key is
-entered once, on the Workbench's **Your AI settings** page, and every lab uses
+entered once, on the site's **Your AI settings** page, and every lab uses
 it. It's kept for the tab unless the person chooses to remember it. See `docs/ai-settings.md`.
 
-Vocabulary from the HAX team: the wizard plus its templates is the **Kit**; the
-student's site is their **Workbench**.
+Vocabulary from the HAX team: the wizard plus its templates is a hosted **Kit**;
+what it builds is the person's **site**. The **Workbench** is the HAX dashboard
+where they open and edit that site (browser.hax.cloud, desktop, a HAXcms), not
+the site itself.
 
 Live: **https://cyber-hax-kit.vercel.app/**
 
@@ -54,7 +56,7 @@ npm install
 npm start             # builds dist/ and serves it at http://127.0.0.1:5173/
 npm test              # builds the catalog, then unit tests: no network, no model calls
 npm run build:zips    # every preset through HAX's own hax-site-check
-node scripts/e2e.mjs --hax   # real Chrome: the labs, and a Workbench in HAX
+node scripts/e2e.mjs --hax   # real Chrome: the labs, and a site in HAX
 ```
 
 The first `npm start` builds the terminal, which takes a minute. After that,
@@ -65,7 +67,7 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 | Path | What |
 |---|---|
 | `index.html`, `wizard/` | The wizard |
-| `src/` | The pure builders (answers in, Workbench and config out), the content, the facts |
+| `src/` | The pure builders (answers in, site and config out), the content, the facts |
 | `catalog/` | The skills and missions (`lab.yaml`, fixtures), compiled by `npm run build:catalog` |
 | `labs/runner/`, `labs/progress/`, `labs/shared/` | The lab runner, My progress, and the shared modules (hashing, assessment, progress, AI settings, the catalog validator) |
 | `labs/soc/` | The in-browser SOC console: `engine.js` (SPL subset), `guardrails.js` (port of `security.py`), `tools.js` (the five MCP tools), `ai.js` (tool loop), the UI, and `data/` |

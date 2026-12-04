@@ -26,8 +26,8 @@ export const linuxFiles = {
     h2('What you will practise'),
     ul(['Identifying a file by its contents, not its name.', 'Decompressing a file.', 'Looking inside a text file without opening all of it.', 'Counting records and checking a file\'s format.']),
     h2('Where you work'),
-    p('The lab runs a real Linux computer inside this Workbench, at the top of this page. It starts in about 30 seconds and gives you a `#` prompt. It is disposable: nothing you do there can harm your own computer, and reloading the page starts it fresh.'),
-    note('info', 'AI help in the terminal', `The terminal has an AI Assistant panel that gives hints at four levels, from a nudge to the exact command. Your Workbench set it up for ${plan.ai === 'none' ? 'no AI' : plan.ai === 'ollama' ? 'Ollama on your computer' : 'OpenRouter with your key'}; to change it, use AI settings, or AI settings in that panel, and set AI provider to ${aiProviderLine(plan)}. Try each task yourself before asking.`),
+    p('The lab runs a real Linux computer inside this site, at the top of this page. It starts in about 30 seconds and gives you a `#` prompt. It is disposable: nothing you do there can harm your own computer, and reloading the page starts it fresh.'),
+    note('info', 'AI help in the terminal', `The terminal has an AI Assistant panel that gives hints at four levels, from a nudge to the exact command. Your site set it up for ${plan.ai === 'none' ? 'no AI' : plan.ai === 'ollama' ? 'Ollama on your computer' : 'OpenRouter with your key'}; to change it, use AI settings, or AI settings in that panel, and set AI provider to ${aiProviderLine(plan)}. Try each task yourself before asking.`),
     plan.ai === 'ollama' ? note('tip', 'One-time Ollama setup for this page', `So the terminal can reach your Ollama, run launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}", quit and reopen Ollama, and click Allow if Chrome asks about your local network. The AI choices page explains why.`) : '',
   ),
   tasks: (plan) => h(
@@ -231,7 +231,7 @@ const providerSetup = (plan) => ({
 export const socAi = {
   before: () => p('Investigate in the SOC console below: search the logs, or ask the AI analyst. Write what you find in the notes box, answer the final questions, and press **Check my progress**.'),
   briefing: (plan) => h(
-    p('In Reading logs by eye you read 14 lines by eye. Now the same company\'s logs are loaded into a SOC console in your Workbench: about 10,000 events over a week. You will investigate with an AI analyst that searches the logs for you, then check its work yourself.'),
+    p('In Reading logs by eye you read 14 lines by eye. Now the same company\'s logs are loaded into a SOC console in your site: about 10,000 events over a week. You will investigate with an AI analyst that searches the logs for you, then check its work yourself.'),
     h2('What you will practise'),
     ul(['Asking an AI analyst good investigation questions.', 'Reading its tool calls to see the evidence behind each claim.', 'Watching the audit log to see what the AI actually did.', 'Verifying findings yourself with searches.', 'Judging where the AI was right, wrong or tricked.']),
     h2('How the console works'),

@@ -10,7 +10,7 @@ Version 1 now embeds its labs (the terminal, CyberChef and the SOC console)
 with `iframe-loader`. Testing that inside browser.hax.cloud found four limits.
 Small changes to `iframe-loader` would remove them:
 
-- **A `credentialless` attribute on the frame.** HAX serves Workbench pages with
+- **A `credentialless` attribute on the frame.** HAX serves site pages with
   `Cross-Origin-Embedder-Policy: credentialless`, so an embedded page from another
   address is blocked unless its host sends COEP and CORP headers. GitHub Pages
   can't, which is why the Kit moved to Vercel (see `docs/hosting.md`). With
@@ -47,7 +47,7 @@ each, and explains each state. Two details:
 
 **What happens today.** Every question element carries its answer in the page
 (`data-correct`), so v1 labels all checks "practice" and keeps graded answer
-keys out of the Workbench.
+keys out of the site.
 
 **What we'd want.** A question mode that checks against a hash, or against a
 grader the instructor runs. It should record the outcome under the PRAW tracking

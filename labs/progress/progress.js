@@ -28,7 +28,7 @@ function render() {
   const rec = progress.load()
   const ids = Object.keys(rec.labs)
   const complete = ids.filter((id) => rec.labs[id].complete).length
-  $('#summary').textContent = ids.length ? `${complete} of ${ids.length} started labs complete. ${CATALOG.length - ids.length} more in this Kit not started yet.` : 'Nothing recorded yet. Open a lab in your Workbench and press Check my progress.'
+  $('#summary').textContent = ids.length ? `${complete} of ${ids.length} started labs complete. ${CATALOG.length - ids.length} more in this Kit not started yet.` : 'Nothing recorded yet. Open a lab in your site and press Check my progress.'
   const labs = [...CATALOG.filter((l) => rec.labs[l.id]), ...ids.filter((id) => !CATALOG.find((l) => l.id === id)).map((id) => ({ id, title: rec.labs[id].title, kind: rec.labs[id].kind, unknown: true }))]
   $('#labs').replaceChildren(...labs.map((l) => {
     const r = rec.labs[l.id]
@@ -44,7 +44,7 @@ function render() {
         })))))
   }))
   const notStarted = CATALOG.filter((l) => !rec.labs[l.id])
-  if (notStarted.length) $('#labs').append(el('p', { class: 'help', text: `Not started: ${notStarted.map((l) => l.title).join(', ')}. To add one, make a new Workbench in the Kit that includes it.` }))
+  if (notStarted.length) $('#labs').append(el('p', { class: 'help', text: `Not started: ${notStarted.map((l) => l.title).join(', ')}. To add one, make a new site in the Kit that includes it.` }))
   prepareDownload()
 }
 
@@ -61,7 +61,7 @@ $('#download').addEventListener('click', () => {
   prepareDownload()
   const name = `cyber-kit-progress-${new Date().toISOString().slice(0, 10)}.json`
   const a = el('a', { href: downloadUrl, download: name, text: `Save ${name}` })
-  $('#file-status').replaceChildren('Your file is ready: ', a, '. (If nothing happens when you click, open My progress in its own tab with the link on the Workbench page, and download from there.)')
+  $('#file-status').replaceChildren('Your file is ready: ', a, '. (If nothing happens when you click, open My progress in its own tab with the link on the site page, and download from there.)')
   a.focus()
 })
 $('#include-work').addEventListener('change', prepareDownload)

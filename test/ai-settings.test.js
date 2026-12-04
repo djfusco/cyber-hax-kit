@@ -45,7 +45,7 @@ test('Forget my key removes the key and keeps the choices', () => {
   assert.ok(!w.localStorage.getItem(STORE_KEY).includes('secret'))
 })
 
-test('Workbench defaults fill only parts the student has not set, and never carry a key', () => {
+test('Site defaults fill only parts the student has not set, and never carry a key', () => {
   assert.deepEqual(urlDefaults('?terminal=ollama&soc=openrouter&openrouterKey=x'), { terminal: 'ollama', soc: 'openrouter' })
   assert.deepEqual(urlDefaults('?ai=ollama', 'soc'), { soc: 'ollama' })
   assert.deepEqual(urlDefaults('?ai=evil'), {})

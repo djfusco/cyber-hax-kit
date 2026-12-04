@@ -1,7 +1,7 @@
 # Adding a lab
 
 A lab is one folder in `catalog/`, with no code. The wizard lists it, the
-Workbench gets its pages, and the lab runner checks it. The full format and how
+site gets its pages, and the lab runner checks it. The full format and how
 completion is decided are in `docs/learning-model.md`; this page is the recipe.
 
 - **A skill** (`catalog/skills/<id>/`) teaches one tool or technique, step by
@@ -21,7 +21,7 @@ Copy the closest existing lab:
 
 Then set `id` (it must match the folder), `kind`, `order`, `title`, `summary`,
 `level`, `minutes`, `tool` (`terminal`, `soc`, `cyberchef` or `none`) and
-`pages: generated`. The Workbench builds the briefing, Tasks and Hints pages from
+`pages: generated`. The site builds the briefing, Tasks and Hints pages from
 the file. (`builtin:<id>` is only for the Kit's own hand-written pages in
 `src/content/labs.js`.)
 

@@ -13,7 +13,7 @@ export function helpIndex(plan) {
   ]
   if (plan.parts.soc) items.push(['help/splunk', 'Splunk', 'what a SIEM is, and how the logs are organised.'], ['help/mcp-server', 'The MCP server', 'how the AI is allowed to search, and nothing more.'])
   if (plan.docker) items.push(['help/docker', 'Docker', 'how the real Splunk lab runs on your laptop.'])
-  items.push(['help/about-this-workbench', 'About this Workbench', 'what you chose, and what runs where.'], ['help/licences', 'Licences and credits', 'where each tool comes from.'])
+  items.push(['help/about-this-site', 'About this site', 'what you chose, and what runs where.'], ['help/licences', 'Licences and credits', 'where each tool comes from.'])
   return h(
     p('You do not need to read these before starting a lab. Come here when you are stuck or curious.'),
     raw(`<ul>\n${items.map(([slug, t, d]) => `  <li>${a(slug, t)}: ${esc(d)}</li>`).join('\n')}\n</ul>`),
@@ -79,7 +79,7 @@ export function splunkPage(plan) {
     p('This is called **least privilege**: give each account only what it needs. If the AI is tricked, the worst it can do is read logs it was already allowed to read.'),
     plan.docker ? h2('Licensing') : '',
     plan.docker ? p('Splunk Enterprise is proprietary software. The lab does not include it: Docker downloads Splunk\'s own image, and `make setup` asks you to read and accept Splunk\'s terms first. A new install runs as a 60-day trial (500 MB of data a day; one scenario is about 4 MB).') : '',
-    plan.docker ? note('warning', 'After the 60-day trial', 'When the trial ends, Splunk can switch to Splunk Free, which turns off sign-in and roles. The read-only service account would then no longer be enforced by Splunk itself. Ask your instructor before switching, and see the Splunk licensing page in this Workbench.') : '',
+    plan.docker ? note('warning', 'After the 60-day trial', 'When the trial ends, Splunk can switch to Splunk Free, which turns off sign-in and roles. The read-only service account would then no longer be enforced by Splunk itself. Ask your instructor before switching, and see the Splunk licensing page in this site.') : '',
     h2('Check your understanding'),
     practiceNote(),
     choice(`The AI searches Splunk as ${LAB.serviceAccount}. Which of these can that account do?`, [
@@ -102,7 +102,7 @@ export function mcpPage(plan) {
   return h(
     p('**MCP** (Model Context Protocol) is a standard way for an AI chat app to offer an AI a set of **tools** it may call. The lab\'s MCP server offers five tools, and every one only reads.'),
     table(['Tool', 'What it does'], MCP_TOOLS.map((t) => [`\`${t.name}\``, t.does]), 'The five MCP tools'),
-    p('When you ask the analyst a question, the AI decides which tools to call. You can open each tool call to see the exact search it ran and what came back. In your Workbench, the SOC console runs these five tools, with the same rules, inside the page; in the real Splunk lab, the MCP server runs them in Docker.'),
+    p('When you ask the analyst a question, the AI decides which tools to call. You can open each tool call to see the exact search it ran and what came back. In your site, the SOC console runs these five tools, with the same rules, inside the page; in the real Splunk lab, the MCP server runs them in Docker.'),
     h2('Why the guardrails are in code'),
     p('A prompt is a request; code is a rule. If the only thing stopping the AI from running a dangerous search were its instructions, one cleverly worded log line could talk it out of them. So the lab stacks several layers, and each one would stop a mistake on its own:'),
     table(['Layer', 'What it does', 'If it fails'], [
@@ -135,7 +135,7 @@ export function mcpPage(plan) {
 
 const PROVIDER_NAME = { none: 'No AI', ollama: AI.ollama.label, openrouter: AI.openrouter.label }
 
-/** Which AI each part of this Workbench uses (rows only for the parts it has). */
+/** Which AI each part of this site uses (rows only for the parts it has). */
 export function aiPartsRows(plan) {
   const rows = []
   if (plan.parts.terminal) rows.push(['The terminal\'s AI hints and checks', PROVIDER_NAME[plan.aiFor.terminal]])
@@ -150,7 +150,7 @@ export function aiPage(plan) {
   const rows = aiPartsRows(plan)
   return h(
     p(rows.length
-      ? 'Each part of your Workbench that uses AI can use a different one. Yours are set up like this (change them any time on AI settings):'
+      ? 'Each part of your site that uses AI can use a different one. Yours are set up like this (change them any time on AI settings):'
       : 'Your labs do not use AI. This page explains the options in case you add a lab that does.'),
     rows.length ? table(['Part', 'AI'], rows, 'Your AI for each part') : '',
     table(['', AI.ollama.label, AI.openrouter.label], [
@@ -175,7 +175,7 @@ export function aiPage(plan) {
     h2('Keep your API key safe'),
     ul([
       'Treat an API key like a password: it spends your money.',
-      'Enter it once, on **AI settings**: every lab in your Workbench uses it from there. For the real Splunk lab, it also goes in that lab\'s `.env` file (which git ignores). Never put it in a Workbench page, a screenshot, a chat or a shared file.',
+      'Enter it once, on **AI settings**: every lab in your site uses it from there. For the real Splunk lab, it also goes in that lab\'s `.env` file (which git ignores). Never put it in a site page, a screenshot, a chat or a shared file.',
       'If a key is ever shown to anyone, delete it at OpenRouter and make a new one.',
       `Pin a model by name (\`${AI.openrouter.model}\`). Never use \`openrouter/auto\`, which can pick a different, more expensive model.`,
     ]),
@@ -188,7 +188,7 @@ export function aiPage(plan) {
     p('The **Real Splunk lab** pages show where to put the model name.'),
     plan.uses.ollama || plan.parts.terminal || plan.parts.soc ? h(
       h2('Using Ollama from a web page'),
-      p(`The labs in your Workbench (the terminal's hints and the SOC analyst) ask your local Ollama from the browser. Two one-time fixes make that work:`),
+      p(`The labs in your site (the terminal's hints and the SOC analyst) ask your local Ollama from the browser. Two one-time fixes make that work:`),
       collapse('Fix 1: let the web page talk to Ollama (OLLAMA_ORIGINS)', h(
         p('Ollama only answers web pages from your own computer unless you allow another site. The Ollama app runs in the background, so set the value with launchctl and then quit and reopen Ollama:'),
         code(`launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}"`),
@@ -205,7 +205,7 @@ export function aiPage(plan) {
       incorrect: 'With cloud AI, the logs the AI reads are sent to the provider. Only local AI keeps them on your laptop.',
       correct: 'Right: local AI is the private option. Cloud AI trades some privacy for running on smaller laptops.',
     }),
-    selfCheck('Where does your key go?', 'Name two places your OpenRouter key must never go.', 'Any two of: your Workbench pages, a screenshot, a chat message, a shared or committed file. The key belongs only in the git-ignored `.env` file or a tool\'s own settings box.'),
+    selfCheck('Where does your key go?', 'Name two places your OpenRouter key must never go.', 'Any two of: your site pages, a screenshot, a chat message, a shared or committed file. The key belongs only in the git-ignored `.env` file or a tool\'s own settings box.'),
   )
 }
 
@@ -222,7 +222,7 @@ export function aiSettingsPage(plan) {
   }
   q.set('parts', parts.join(','))
   return h(
-    p('Choose which AI each lab uses, and paste your OpenRouter key once if you use it. Every lab in your Workbench uses these settings. No AI is fine too: every lab works without it.'),
+    p('Choose which AI each lab uses, and paste your OpenRouter key once if you use it. Every lab in your site uses these settings. No AI is fine too: every lab works without it.'),
     embed(`${plan.kit.settings}?${q.toString()}`, 'AI settings', '900px'),
     note('info', 'How long your key is kept', 'For this browser tab only, unless you tick "Remember my AI settings and key on this computer". Never tick it on a shared computer.'),
     plan.docker ? p('The real Splunk lab has its own settings, in its `.env` file: see Real Splunk lab.') : '',
@@ -235,7 +235,7 @@ export function safetyPage(plan) {
     p('These rules keep your laptop, your money and your results safe. They apply to every lab.'),
     h2('The rules'),
     ul([
-      '**No secrets in anything you share.** Passwords and keys live in `.env` (git ignores it). Your Workbench, notes and portfolio never contain them.',
+      '**No secrets in anything you share.** Passwords and keys live in `.env` (git ignores it). Your site, notes and portfolio never contain them.',
       '**Localhost only.** Lab services listen on `127.0.0.1`. Never change a port line to expose them to your network.',
       '**The AI is read-only.** It can search the lab\'s logs and nothing else, and the limits are enforced in code and by Splunk, not just asked for in a prompt.',
       '**Always verify the AI\'s evidence.** The AI can be wrong, and log data can contain text written to fool it. Before you accept a finding, open the tool call, look at the events, and check the times and names yourself.',
@@ -254,10 +254,10 @@ export function safetyPage(plan) {
     }),
     choice('Where should the lab\'s passwords and your API key be kept?', [
       { text: 'In the .env file, which git ignores', correct: true },
-      { text: 'On a Workbench page, so you can find them' },
+      { text: 'On a site page, so you can find them' },
       { text: 'In the README you share with your group' },
     ], {
-      incorrect: 'Anything in your Workbench or a shared file can be seen by others. Secrets belong only in .env.',
+      incorrect: 'Anything in your site or a shared file can be seen by others. Secrets belong only in .env.',
       correct: 'Right: .env stays on your laptop and out of git.',
     }),
   )

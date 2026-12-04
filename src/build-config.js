@@ -75,7 +75,7 @@ Made by the Cyber Kit Generator for **${AI[ai.AI_PROVIDER].label}**.
 Nothing in this folder is secret: passwords are placeholders, and your key
 never goes here.
 
-Follow the **Real Splunk lab** pages in your Workbench. In short:
+Follow the **Real Splunk lab** pages in your site. In short:
 
 \`\`\`
 ${downloadCommand(plan.kit)}

@@ -42,7 +42,7 @@ export function troubleshootingPage(plan) {
         ['`model ... not installed`', 'The exact model tag is not downloaded.', `\`ollama pull ${AI.ollama.model}\`. Tags matter: \`:latest\` and \`:q4_K_M\` are different names.`],
         ['The model never calls tools', 'The model has no tool calling.', '`ollama show <model>` must list `tools` under Capabilities. Pick another model.'],
         ['Answers are very slow', 'The model is too big for the memory you have.', 'Close other apps, use a smaller model that supports tools, or switch to cloud AI.'],
-        ['A lab in the Workbench (the terminal or the SOC console) cannot reach Ollama', 'Ollama only answers pages from your own computer, and some browsers block a page inside another page from reaching your computer.', `Run \`launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}"\`, then quit and reopen Ollama. In Chrome, allow the local network prompt. Still blocked? Open the lab with the link under it, in its own tab.`],
+        ['A lab in the site (the terminal or the SOC console) cannot reach Ollama', 'Ollama only answers pages from your own computer, and some browsers block a page inside another page from reaching your computer.', `Run \`launchctl setenv OLLAMA_ORIGINS "${plan.kit.origin}"\`, then quit and reopen Ollama. In Chrome, allow the local network prompt. Still blocked? Open the lab with the link under it, in its own tab.`],
       ], 'Ollama problems'),
     )
   }

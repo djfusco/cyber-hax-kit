@@ -54,7 +54,7 @@ const STATUS = { met: { icon: '✓', text: 'Met' }, partly: { icon: '◐', text:
 
 if (!lab) {
   $('#lab-title').textContent = 'Lab not found'
-  $('#lab-meta').textContent = 'This Workbench names a lab that is not in this Kit. Rebuild the Workbench from the Kit, or check the address.'
+  $('#lab-meta').textContent = 'This site names a lab that is not in this Kit. Rebuild the site from the Kit, or check the address.'
   $('#check').hidden = true
 } else {
   start()

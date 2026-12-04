@@ -2,7 +2,7 @@
 
 ## What ships
 
-Everything in this repository and in a generated Workbench is Apache-2.0, or
+Everything in this repository and in a generated site is Apache-2.0, or
 something an Apache-2.0 project can ship:
 
 | Part | Licence |
@@ -18,15 +18,15 @@ something an Apache-2.0 project can ship:
 | puppeteer-core (dev only, e2e tests) | Apache-2.0 |
 | fast-check (dev only, tests) | MIT |
 | axe-core (used in testing; not in the repo or shipped) | MPL-2.0. Approved for test use only |
-| Generated Workbench content | The site's `license` is `by-sa`, HAX's default. Students own what they write |
+| Generated site content | The site's `license` is `by-sa`, HAX's default. Students own what they write |
 
-The Workbench quotes 14 log lines from `local-ai-cyberlab`'s generated
+The site quotes 14 log lines from `local-ai-cyberlab`'s generated
 `suspicious-account` scenario. They are fictional data, with IP addresses from
 the RFC 1918 and RFC 5737 ranges.
 
 ## What the Kit only points to (not shipped)
 
-How the Workbench's "Licences and credits" page describes each tool:
+How the site's "Licences and credits" page describes each tool:
 
 | Tool | Wording used |
 |---|---|

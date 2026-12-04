@@ -25,7 +25,7 @@ const LABELS = {
 }
 const PROVIDER_LABELS = { none: 'Off', ollama: 'Ollama on my computer', openrouter: 'OpenRouter with my key' }
 
-// Only the parts this Workbench has are listed (?parts=terminal,soc); defaults come from the wizard (?terminal=ollama&soc=openrouter).
+// Only the parts this site has are listed (?parts=terminal,soc); defaults come from the wizard (?terminal=ollama&soc=openrouter).
 const params = new URLSearchParams(location.search)
 const shown = (params.get('parts') || PARTS.join(',')).split(',').filter((p) => PARTS.includes(p))
 let all = load(globalThis, urlDefaults(location.search))
@@ -53,7 +53,7 @@ function render() {
 function commit(message) {
   all = save(all)
   render()
-  $('#saved').textContent = message || (all.remember ? 'Saved on this computer. Every lab in your Workbench uses these settings.' : 'Saved for this browser tab. Every lab in your Workbench uses these settings.')
+  $('#saved').textContent = message || (all.remember ? 'Saved on this computer. Every lab in your site uses these settings.' : 'Saved for this browser tab. Every lab in your site uses these settings.')
 }
 
 $('#parts').addEventListener('change', (e) => {
@@ -103,4 +103,4 @@ $('#check-or').addEventListener('click', async () => {
 })
 
 render()
-if (!shown.length) $('#parts').replaceChildren(el('p', { text: 'This Workbench has no labs that use AI.' }))
+if (!shown.length) $('#parts').replaceChildren(el('p', { text: 'This site has no labs that use AI.' }))
