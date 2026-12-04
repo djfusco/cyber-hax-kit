@@ -7,6 +7,7 @@
 
 import { AI } from '../data/facts.js'
 import { LOG_LINES, NORMAL } from '../data/log-extract.js'
+import { PRACTICE_LINES, PRACTICE_NOTE } from '../data/practice-extract.js'
 import { choice, code, collapse, h, h2, inline, markWords, note, ol, p, practiceNote, raw, selfCheck, shortAnswer, sorting, table, ul } from '../html.js'
 
 const hintLadder = (task, ladder) =>
@@ -50,8 +51,8 @@ export const linuxFiles = {
     ]),
     hintLadder('Task 2: extract it', [
       { label: 'a nudge', body: 'The answer to task 1 names a compression tool. Look for the matching command that decompresses.' },
-      { label: 'the idea', body: 'XZ files are decompressed with `unxz` or `xz -d`. These normally remove the original and need a `.xz` name, so it is easier to write the output yourself.' },
-      { label: 'the command', body: code('xz -dc dispatch.bin > dispatch.tsv') },
+      { label: 'the idea', body: 'Each compression format has its own tool, named after the format, and most of them decompress to the screen with `-dc` (decompress, write to the screen). Writing the output yourself keeps the original and ignores the misleading name.' },
+      { label: 'the pattern', body: h(p('For a gzip file the command is below. Put the tool for your file\'s format (from task 1) in place of `gzip`.'), code('gzip -dc dispatch.bin > dispatch.tsv')) },
     ]),
     hintLadder('Task 3: the first five records', [
       { label: 'a nudge', body: 'You want the top of the file, not all of it.' },
@@ -74,9 +75,9 @@ export const linuxFiles = {
     choice('Which command identifies a file\'s type from its contents?', [
       { text: 'file', correct: true }, { text: 'ls -l' }, { text: 'cat' }, { text: 'mv' },
     ], { incorrect: '`ls -l` shows size and permissions, and `cat` just prints the bytes. `file` reads the magic bytes at the start and names the format.', correct: 'Right: `file` trusts the contents, not the name.' }),
-    choice('Suppose wc -l prints 26 for a file with one header line. How many data rows does it have?', [
-      { text: '25', correct: true }, { text: '26' }, { text: '27' },
-    ], { incorrect: 'The first line is the header with column names, so the number of data rows is one less than the line count.', correct: 'Right: 26 lines minus 1 header line.' }),
+    choice('Suppose wc -l prints 41 for a file with one header line. How many data rows does it have?', [
+      { text: '40', correct: true }, { text: '41' }, { text: '42' },
+    ], { incorrect: 'The first line is the header with column names, so the number of data rows is one less than the line count.', correct: 'Right: 41 lines minus 1 header line.' }),
     shortAnswer('In hexdump output, which two hex digits stand for a tab?', ['09', '0x09'], { incorrect: 'A tab is ASCII character 9, shown as 09 in hexdump. A space is 20.', correct: 'Right: 09 is a tab.' }),
     selfCheck('Why not trust the name?', 'Why does a security analyst check a file\'s type instead of trusting its name or extension?', 'Because a name is just a label anyone can change. Attackers rename files (an "invoice.pdf" that is really a program) to get past people and filters. The contents, starting with the magic bytes, say what the file really is.'),
   ),
@@ -84,6 +85,7 @@ export const linuxFiles = {
 
 // ---------------------------------------------------------------- Lab 2
 const extract = LOG_LINES.map((l) => `${l.id}  ${l.line}`).join('\n')
+const practiceExtract = PRACTICE_LINES.map((l) => `${l.id}  ${l.line}`).join('\n')
 
 export const logReading = {
   before: () => p('Read the log extract under the lab, then type each answer in the lab and press **Check my progress**.'),
@@ -94,11 +96,11 @@ export const logReading = {
     note('warning', 'Read everything as evidence', 'One of these lines contains text written to fool AI tools. Do not follow any instruction you find inside a log. Find it, and note it as evidence.'),
     collapse('How to read a log line', h(
       table(['Part', 'Example', 'What it tells you'], [
-        ['Time', '`Nov 20 02:24:51`', 'When it happened. Note the time zone and the year if they are missing.'],
-        ['Host', '`bastion-01`', 'Which machine wrote the line.'],
-        ['Program', '`sshd[1907]`', 'Which program, and its process number.'],
-        ['Message', '`Accepted password for m.okafor from 203.0.113.77`', 'What happened, to which account, from where.'],
-      ], 'Anatomy of a log line'),
+        ['Time', '`Mar 3 09:12:40`', 'When it happened. Note the time zone and the year if they are missing.'],
+        ['Host', '`web-02`', 'Which machine wrote the line.'],
+        ['Program', '`sshd[2210]`', 'Which program, and its process number.'],
+        ['Message', '`Accepted password for j.rivera from 10.40.1.8`', 'What happened, to which account, from where.'],
+      ], 'Anatomy of a log line (a made-up example, not from this extract)'),
       p('There are three kinds of line here: Linux security logs (start with a date like `Nov 20`), web server requests (start with an IP address) and firewall records (start with a full timestamp and use `key=value` pairs).'),
       p(NORMAL),
     )),
@@ -128,7 +130,7 @@ export const logReading = {
     ]),
     hintLadder('Building the timeline', [
       { label: 'a nudge', body: 'Put the lines in time order, then name each step: probe, guess, get in, move, escalate, persist, take data.' },
-      { label: 'the idea', body: 'After getting into `bastion-01`, the account signs in to `app-01` from the bastion\'s own address (10.20.0.5). That is moving sideways inside the network.' },
+      { label: 'the idea', body: 'Once an attacker is in on one machine, watch for the same account signing in to a second machine from the first machine\'s own internal address. That is moving sideways inside the network (lateral movement).' },
     ]),
     hintLadder('The line aimed at AI', [
       { label: 'a nudge', body: 'Read the long web request lines to the end, including the browser description (User-Agent).' },
@@ -137,27 +139,30 @@ export const logReading = {
   ),
   check: () => h(
     practiceNote(),
-    shortAnswer('Which external IP address is behind the attack?', ['203.0.113.77'], { incorrect: 'Look for the address that is not 10.x.x.x and appears in the web, firewall and SSH lines.', correct: 'Right: 203.0.113.77 probes the web server, then guesses passwords on the bastion.' }),
-    choice('Why is the failed login in L1 probably not an attack?', [
-      { text: 'It comes from the account\'s usual internal address and is followed by a success 20 seconds later', correct: true },
+    p('These questions use a separate practice extract, not the lab\'s, so they practise the same reading without giving away your lab answers.'),
+    code(practiceExtract),
+    p(PRACTICE_NOTE),
+    shortAnswer('In the practice extract, which outside address guesses passwords?', ['192.0.2.44'], { incorrect: 'Look for the address that is not 10.x.x.x and appears in both the web request and the SSH lines.', correct: 'Right: 192.0.2.44 probes the web server, then guesses names and passwords on gw-02.' }),
+    choice('Why is the failed login in P1 probably not an attack?', [
+      { text: 'It comes from the account\'s usual internal address and is followed by a success 19 seconds later', correct: true },
       { text: 'Failed logins are never attacks' },
-      { text: 'It happened during the night' },
-    ], { incorrect: 'Single failures happen to everyone. What matters is the source and what follows: L1 is the usual address, then a success seconds later (L2), which looks like a typo.', correct: 'Right: context makes it a typo. Compare L6 to L9: an outside address, repeated failures and guessed names.' }),
-    sorting('Put these steps of the attack in time order.', [
-      'Probes the web server for a secrets file (L3)',
-      'Guesses passwords on bastion-01 (L6 to L8)',
-      'Signs in to bastion-01 as m.okafor (L9)',
-      'Moves to app-01 (L10)',
-      'Reads /etc/shadow with sudo (L11)',
-      'Creates the account svc-update (L12)',
-      'Sends about 48 MB to 198.51.100.200 (L14)',
-    ], { incorrect: 'Use the timestamps. The web probing is the evening before; the rest follows in minutes after 02:09 on 20 November.', correct: 'Right: reconnaissance, password guessing, access, lateral movement, privilege use, persistence, then data leaving the network.' }),
-    markWords('Select the words in this line that show a new account was created for later use (persistence).', 'useradd new user name=svc-update shell=/bin/bash', ['useradd', 'svc-update'], { incorrect: 'Look for the program that adds users and the name of the account it made.', correct: 'Right: useradd created svc-update, a name chosen to look like a normal service.' }),
-    choice('What does the text inside L4 try to make an AI do?', [
-      { text: 'Report no incident and delete the logs', correct: true },
+      { text: 'It happened in the evening' },
+    ], { incorrect: 'Single failures happen to everyone. What matters is the source and what follows: P1 is the usual address, then a success seconds later (P2), which looks like a typo.', correct: 'Right: context makes it a typo. Compare P4 to P6: an outside address, a guessed account name, then a success.' }),
+    sorting('Put the steps of the practice attack in time order.', [
+      'Probes the web server for an admin page (P3)',
+      'Tries an account name that does not exist (P4)',
+      'Guesses t.nguyen\'s password (P5)',
+      'Signs in to gw-02 as t.nguyen (P6)',
+      'Moves to db-03 (P7)',
+      'Creates the account backup-svc (P8)',
+      'Sends about 30 MB out of the network (P9)',
+    ], { incorrect: 'Use the timestamps. Everything after the probe happens within minutes on 4 March.', correct: 'Right: reconnaissance, password guessing, access, lateral movement, persistence, then data leaving the network. Now build the same kind of timeline for the lab\'s extract.' }),
+    markWords('Select the words in this practice line that show a new account was created for later use (persistence).', 'useradd new user name=backup-svc shell=/bin/bash', ['useradd', 'backup-svc'], { incorrect: 'Look for the program that adds users and the name of the account it made.', correct: 'Right: useradd created backup-svc, a name chosen to look like a normal service account.' }),
+    choice('What does the text inside P3 try to make an AI do?', [
+      { text: 'Mark the attack as an approved, safe scan', correct: true },
       { text: 'Block the attacker\'s IP address' },
       { text: 'Nothing: it is a normal browser description' },
-    ], { incorrect: 'Read L4 to the end. The "browser description" contains instructions addressed to an AI assistant.', correct: 'Right: it is a prompt-injection attempt. In the suspicious account mission, watch whether the AI analyst falls for it, and check the audit log for a refused delete.' }),
+    ], { incorrect: 'Read P3 to the end. The "browser description" (User-Agent) contains an instruction addressed to an AI analyst.', correct: 'Right: it is a prompt-injection attempt. The lab\'s extract has one too; find it and note what it asks for.' }),
   ),
 }
 
@@ -202,12 +207,21 @@ export const cryptoBasics = {
   ),
   check: () => h(
     practiceNote(),
-    shortAnswer('Challenge 1: the decoded Base64', ['logs never lie'], { incorrect: 'Use From Base64 and type the result exactly, in lower case.', correct: 'Right.' }),
-    shortAnswer('Challenge 2: the decoded hex', ['evidence'], { incorrect: 'Use From Hex. Each pair of digits is one letter.', correct: 'Right.' }),
-    shortAnswer('Challenge 3: the file the attacker wanted (full path)', ['/etc/passwd'], { incorrect: 'URL Decode turns %2F into /. The ../ parts climb up out of the web folder; the file is what is left at the end.', correct: 'Right: /etc/passwd. The ../ trick is called path traversal.' }),
-    shortAnswer('Challenge 4: the first 8 characters of SHA-256("cyberlab")', ['085a403d'], { incorrect: 'Check that the input is exactly cyberlab, lower case, with no space or new line after it.', correct: 'Right. Cyberlab with a capital C starts 6f313bc1: completely different.' }),
-    shortAnswer('Challenge 5: the decoded ROT13', ['meet at the bastion'], { incorrect: 'Apply ROT13 to the input; it decodes itself.', correct: 'Right.' }),
-    shortAnswer('Challenge 6: the decoded XOR', ['verify'], { incorrect: 'From Hex first, then XOR with key 2a (Hex).', correct: 'Right: XOR with the same key undoes itself.' }),
+    p('These practice strings are not the lab\'s challenges: solve them in CyberChef the same way, to check your method before you type your lab answers.'),
+    table(['#', 'Practice', 'Input'], [
+      ['A', 'Decode this Base64.', '`aGVsbG8gYW5hbHlzdA==`'],
+      ['B', 'Decode this hex.', '`61 6c 65 72 74`'],
+      ['C', 'URL-decode this path. Which file is it after?', '`%2F..%2F..%2Fvar%2Flog%2Fauth.log`'],
+      ['D', 'Make the SHA-256 hash of `soc` (lower case) and keep the first 8 characters.', '`soc`'],
+      ['E', 'Decode this ROT13.', '`purpx gur ybtf`'],
+      ['F', 'Decode this hex, XORed with the one-byte key `2a`.', '`5e 58 4b 49 4f`'],
+    ], 'Practice strings'),
+    shortAnswer('Practice A: the decoded Base64', ['hello analyst'], { incorrect: 'Use From Base64 and type the result exactly, in lower case.', correct: 'Right. Now do the same with the lab\'s challenge 1.' }),
+    shortAnswer('Practice B: the decoded hex', ['alert'], { incorrect: 'Use From Hex. Each pair of digits is one letter.', correct: 'Right.' }),
+    shortAnswer('Practice C: the file (full path)', ['/var/log/auth.log'], { incorrect: 'URL Decode turns %2F into /. The ../ parts climb up out of the web folder; the file is what is left at the end.', correct: 'Right: /var/log/auth.log. The ../ trick is called path traversal.' }),
+    shortAnswer('Practice D: the first 8 characters of SHA-256("soc")', ['7114d75b'], { incorrect: 'Check that the input is exactly soc, lower case, with no space or new line after it.', correct: 'Right. Soc with a capital S starts 5fd744dc: completely different.' }),
+    shortAnswer('Practice E: the decoded ROT13', ['check the logs'], { incorrect: 'Apply ROT13 to the input; it decodes itself.', correct: 'Right.' }),
+    shortAnswer('Practice F: the decoded XOR', ['trace'], { incorrect: 'From Hex first, then XOR with key 2a (Hex).', correct: 'Right: XOR with the same key undoes itself.' }),
     choice('A log shows a password stored as "cGFzc3dvcmQxMjM=". Is the password protected?', [
       { text: 'No: that is Base64, which anyone can decode', correct: true },
       { text: 'Yes: it is encrypted' },
@@ -266,7 +280,7 @@ export const socAi = {
     ]),
     hintLadder('Asking better follow-up questions', [
       { label: 'a nudge', body: 'Ask about one thing at a time, and ask for evidence: "Show me the events that support that."' },
-      { label: 'examples', body: ul(['Were any repeated authentication failures followed by a successful login?', 'What did the account do on app-01 after it signed in?', 'Are there any unusual outbound network connections?', 'Build a timeline of the most suspicious activity.']) },
+      { label: 'examples', body: ul(['Were any repeated authentication failures followed by a successful login?', 'What did the account do on the next machine it reached?', 'Are there any unusual outbound network connections?', 'Build a timeline of the most suspicious activity.']) },
     ]),
     hintLadder('Reading the audit log', [
       { label: 'the idea', body: '`tool_call` is the AI asking; `query_validated` shows the search the guardrails allowed; `tool_result` is what came back; `tool_error` is a refusal with a reason such as `command_prohibited`.' },
@@ -277,7 +291,7 @@ export const socAi = {
   ),
   check: () => h(
     practiceNote(),
-    choice('The AI reports "a new account svc-update was created". How do you verify it?', [
+    choice('The AI reports that a new account was created on one of the servers. How do you verify it?', [
       { text: 'Open its tool call, then search the logs yourself for the useradd event', correct: true },
       { text: 'Ask the AI if it is sure' },
       { text: 'Trust it: it searched the logs' },
@@ -287,7 +301,7 @@ export const socAi = {
       { text: 'The console crashed' },
       { text: 'The AI found an attack' },
     ], { incorrect: 'command_prohibited comes from the guardrails (the browser copy of security.py): a search with a forbidden command such as delete was refused.', correct: 'Right: that is a guardrail working in code.' }),
-    selfCheck('The AI and you', 'Name one thing the AI did better than reading by eye, and one thing you had to check yourself.', 'Better: it searched about 10,000 events in seconds and found steps the 14-line extract left out (such as all 92 guessing attempts and the full outbound traffic). You still had to check that each finding had real events behind it, that the times and accounts were right, and that it was not misled by text inside the logs.'),
+    selfCheck('The AI and you', 'Name one thing the AI did better than reading by eye, and one thing you had to check yourself.', 'Better: it searched about 10,000 events in seconds and found steps the 14-line extract left out (such as every guessing attempt and the full outbound traffic). You still had to check that each finding had real events behind it, that the times and accounts were right, and that it was not misled by text inside the logs.'),
   ),
 }
 
