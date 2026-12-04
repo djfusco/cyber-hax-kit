@@ -1,0 +1,151 @@
+// No lab finding is readable in a generated site.
+//
+// Lab answers are checked only by the runner, against hashes. So nothing the
+// wizard writes into a site (questions, hints, sorting items, marked words,
+// prose, tables) may contain a lab's answer or a mission's indicator.
+//
+// Two tests:
+// 1. Hash test, runs everywhere. Every token and short phrase of every
+//    generated page is hashed the way the runner hashes answers, and must
+//    not match any answer_sha256 or indicator hash in the catalog.
+// 2. Plain test, runs only where the git-ignored real-answer fixtures
+//    (catalog/**/fixtures/*.private.json) exist: no fixture value appears.
+//
+// One thing is allowed on purpose: the log extract on the Reading logs page.
+// It is the evidence the learner reads to find the answers, so it must
+// contain them. It is cut out before scanning, and only it.
+//
+// Scope: on a lab's own page every match fails. On other pages only
+// structured tokens fail (with . : / @ - or a space, such as an IP, host or
+// account): a plain word or number that happens to be an answer elsewhere
+// (a common English word, a count) is not a leak on an unrelated page.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { GOALS, LAB_IDS, labSlug } from '../src/kit.js'
+import { buildSite } from '../src/build-site.js'
+import { CATALOG } from '../src/data/catalog.js'
+import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
+import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' }
+const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
+  return ENTITIES[e.toLowerCase()] ?? m
+})
+// Text a reader (or view-source) sees: tags removed, attribute values kept,
+// because answers have leaked through attributes (value=, data-*) before.
+const visible = (html) => decode(html.replace(/<[^>]*?\s([a-z-]+)="([^"]*)"[^>]*>/gi, (m) => ` ${[...m.matchAll(/="([^"]*)"/g)].map((x) => x[1]).join(' ')} `).replace(/<[^>]+>/g, ' '))
+const EVIDENCE = [...LOG_LINES.map((l) => `${l.id}  ${l.line}`), NORMAL]
+const withoutEvidence = (text) => EVIDENCE.reduce((t, e) => t.split(e).join(' '), text)
+
+/** Every generated file, for every goal and AI choice, with all labs, keyed by path, plus which lab page it is. */
+function generated() {
+  const pages = new Map()
+  for (const ai of ['openrouter', 'ollama', 'none']) {
+    for (const g of GOALS) {
+      const answers = { os: 'macos', memoryGb: 128, appleSilicon: true, ai, goal: g.id, labs: LAB_IDS, docker: true, title: 'Scan' }
+      const { files, siteJson } = buildSite(answers, { siteId: 'scan', now: 1796000000 })
+      const owner = {}
+      for (const item of siteJson.items) {
+        const lab = CATALOG.find((l) => item.slug === labSlug(l.id) || item.slug.startsWith(`${labSlug(l.id)}/`))
+        if (lab) owner[item.location] = lab.id
+      }
+      for (const [file, body] of Object.entries(files)) {
+        if (typeof body !== 'string') continue
+        const key = `${ai}/${g.id}/${file}`
+        const text = withoutEvidence(file.endsWith('.html') ? visible(body) : body)
+        pages.set(key, { file, lab: owner[file] || null, text })
+      }
+    }
+  }
+  return pages
+}
+
+const structured = (t) => /[.:/@\-\s]/.test(t)
+
+// What a lab tells the learner on purpose. The mission's briefing (lab.yaml)
+// names the account the alert flagged, so the learner starts from it; it is
+// one of the scope indicators, and the milestone needs two.
+const GIVEN = { 'suspicious-account': new Set(['m.okafor']) }
+const given = (labId, t) => Boolean(GIVEN[labId] && GIVEN[labId].has(t))
+
+/** Tokens the runner would try, plus every 1- to 5-word phrase. */
+function candidates(text) {
+  const out = new Set(tokens(text))
+  const words = text.split(/\s+/).filter(Boolean)
+  for (let n = 1; n <= 5; n++) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const t = normalizeAnswer(words.slice(i, i + n).join(' '))
+      if (t) out.add(t)
+    }
+  }
+  return out
+}
+
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+
+test('no generated page holds a token that hashes to a lab answer or indicator', () => {
+  const pages = generated()
+  assert.ok(pages.size > 50, 'built the sites')
+  const wanted = CATALOG.map((lab) => ({
+    id: lab.id,
+    hashes: new Map((lab.goals || lab.milestones || []).flatMap((g) => [
+      ...(g.answer_sha256 || []).map((h) => [h, g.id]),
+      ...((g.indicators && g.indicators.sha256) || []).map((h) => [h, g.id]),
+    ])),
+  })).filter((l) => l.hashes.size)
+  assert.ok(wanted.length >= 4, 'the catalog has hashed labs')
+  const leaks = []
+  const seen = new Map()
+  for (const { file, lab: owner, text } of pages.values()) {
+    for (const t of candidates(text)) {
+      for (const lab of wanted) {
+        const k = `${lab.id}:${t}`
+        let h = seen.get(k)
+        if (!h) { h = sha(k); seen.set(k, h) }
+        const goal = lab.hashes.get(h)
+        if (!goal || given(lab.id, t)) continue
+        if (owner === lab.id || structured(t)) leaks.push(`${file} (${owner || 'not a lab page'}): a token matches ${lab.id} goal ${goal}`)
+      }
+    }
+  }
+  assert.deepEqual([...new Set(leaks)], [], 'lab answers must be checked by the runner only, never shown in the site')
+})
+
+const fixtures = []
+for (const kind of ['skills', 'missions']) {
+  const dir = path.join(root, 'catalog', kind)
+  for (const id of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const f = path.join(dir, id, 'fixtures', 'pass.private.json')
+    if (fs.existsSync(f)) fixtures.push({ id, data: JSON.parse(fs.readFileSync(f, 'utf8')) })
+  }
+}
+
+test('no real answer from the private fixtures appears in a generated page', { skip: fixtures.length ? false : 'no catalog/**/fixtures/*.private.json here (they are git-ignored; this runs on a machine that has them)' }, () => {
+  const pages = generated()
+  const values = []
+  for (const { id, data } of fixtures) {
+    for (const v of Object.values((data.evidence && data.evidence.answers) || {})) values.push({ id, v: normalizeAnswer(v) })
+    // free-text notes: the structured findings in them (IPs, hosts, accounts, sizes)
+    const notes = (data.evidence && data.evidence.notes) || ''
+    for (const t of tokens(notes)) if (structured(t) && /\d|-|@/.test(t) && !given(id, t)) values.push({ id, v: t })
+    for (const m of notes.matchAll(/\b\d+\s?(?:MB|GB|KB)\b/gi)) values.push({ id, v: normalizeAnswer(m[0]) })
+  }
+  assert.ok(values.length >= 12, 'read the fixtures')
+  const leaks = []
+  for (const { file, lab: owner, text } of pages.values()) {
+    const low = ` ${normalizeAnswer(text).replace(/[^\p{L}\p{N}.:/@\- ]+/gu, ' ').replace(/\s+/g, ' ')} `
+    for (const { id, v } of values) {
+      if (owner !== id && !structured(v)) continue
+      const esc = v.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+      if (new RegExp(`(^|[^\\p{L}\\p{N}])${esc}($|[^\\p{L}\\p{N}])`, 'u').test(low)) leaks.push(`${file} (${owner || 'not a lab page'}): contains a ${id} answer`)
+    }
+  }
+  assert.deepEqual([...new Set(leaks)], [])
+})

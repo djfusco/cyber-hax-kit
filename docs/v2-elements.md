@@ -48,6 +48,10 @@ each, and explains each state. Two details:
 **What happens today.** Every question element carries its answer in the page
 (`data-correct`), so v1 labels all checks "practice" and keeps graded answer
 keys out of the site.
+The practice questions use their own made-up data (a separate practice log
+extract, their own CyberChef strings), so no question, hint or sorting item
+holds a lab answer; lab answers are checked only by the runner, against hashes.
+`test/no-answers-in-pages.test.js` enforces it.
 
 **What we'd want.** A question mode that checks against a hash, or against a
 grader the instructor runs. It should record the outcome under the PRAW tracking
