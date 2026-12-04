@@ -16,7 +16,7 @@ cd ~/code/cyber-hax-kit && nvm use && npm start   # http://127.0.0.1:5173/
      computer" under Advanced in step 4.
 
 Each preset should report "Checked with HAX's own site checker … ready to open",
-and Open in HAX should end with "Your Workbench … is open in HAX".
+and Open in HAX should end with "Your site … is open in HAX".
 
 ## 3. The labs and Check my progress
 
@@ -42,7 +42,7 @@ the embedded checks inside HAX (`--hax`) run against the deployed Kit:
 ## 4. The real Splunk lab, word for word (needs you: two steps can't be automated)
 
 Run it twice: once with local Ollama, once with OpenRouter. Each run follows a
-generated Workbench's **Real Splunk lab** pages exactly. Two steps are yours
+generated site's **Real Splunk lab** pages exactly. Two steps are yours
 alone:
 
 - **The Splunk terms.** `make env` asks you to accept the Splunk General Terms.
@@ -85,7 +85,7 @@ If any expected output on the page differs from what you see, the fix belongs in
 - **Downloads.** Both downloads work, and the config zip holds placeholders only.
 - **Editing.** An edit and save on a 360px-wide page round-trips. Pathauto is now
   off, so slugs stay stable.
-- **Accessibility.** axe finds 0 violations on all wizard steps and in Workbench
+- **Accessibility.** axe finds 0 violations on all wizard steps and in site
   content.
 - **Lab 1:**
   - boots;
@@ -93,18 +93,18 @@ If any expected output on the page differs from what you see, the fix belongs in
   - AI help through local Ollama answers from the browser.
 - **Lab 4 preflight.** On the `openrouter-provider` branch, Ollama mode passes,
   matching the page's expected output.
-- **Lab 4 end to end, following the Workbench pages** (clone of `openrouter-provider`):
+- **Lab 4 end to end, following the site pages** (clone of `openrouter-provider`):
   - OpenRouter: `make preflight` passed, then `make setup`, `make ingest` and `make status`, and `make smoke` gave 6/6;
   - Ollama (same clone, AI lines switched, `make start`): `make smoke` gave 6/6;
   - fixed along the way: the `.env.example` comments looked like settings; python.org Python has no root certificates (smoke now uses certifi); and repeated smoke runs trip the repeat guard (now documented).
 
-## In-Workbench labs (verified 2 December 2026)
+## Labs inside a site (verified 2 December 2026)
 
 `node scripts/e2e.mjs` drives a throwaway Chrome profile (puppeteer-core):
 
 | Run | Result |
 |---|---|
-| `KIT=http://127.0.0.1:5173/ HAX=http://127.0.0.1:8080/haxcms-browser/ node scripts/e2e.mjs --hax --ollama` (local Kit, local HAX) | 14/14: each lab directly; the Workbench imported into HAX; the terminal, CyberChef and SOC console running inside it; the SOC analyst answering through local Ollama from inside HAX |
+| `KIT=http://127.0.0.1:5173/ HAX=http://127.0.0.1:8080/haxcms-browser/ node scripts/e2e.mjs --hax --ollama` (local Kit, local HAX) | 14/14: each lab directly; the site imported into HAX; the terminal, CyberChef and SOC console running inside it; the SOC analyst answering through local Ollama from inside HAX |
 | `KIT=https://cyber-hax-kit.vercel.app/ HAX=https://browser.hax.cloud/ node scripts/e2e.mjs --hax` (live) | 12/12: the same, without Ollama |
 | axe-core on the SOC console: 1280px and 360px, light and dark | 0 WCAG 2.0 AA violations; no sideways scroll at 360px |
 | CodeQL security-and-quality (Kit code; synced copies excluded) | 0 alerts in 38 files |
@@ -120,5 +120,5 @@ If any expected output on the page differs from what you see, the fix belongs in
 |---|---|
 | `npm test` | 96/96, including the catalog build (5 labs, 11 fixtures valid) |
 | `node scripts/e2e.mjs --ollama` (local Kit) | 24/24. The runner checks a terminal skill from the commands run (4 of 4, no AI), typed answers by hash (wrong 0 of 6, right 6 of 6, kept on reload) and a mission's notes (4 of 6 without AI). Local Ollama meets the two judgement milestones when the notes show them, and doesn't when they don't. My progress lists the labs and downloads with or without notes and answers. |
-| `KIT=https://cyber-hax-kit.vercel.app/ node scripts/e2e.mjs --hax` (live) | 30/30. The same without Ollama, plus Check my progress and My progress working inside a Workbench on browser.hax.cloud. |
+| `KIT=https://cyber-hax-kit.vercel.app/ node scripts/e2e.mjs --hax` (live) | 30/30. The same without Ollama, plus Check my progress and My progress working inside a site on browser.hax.cloud. |
 | CodeQL security-and-quality | 0 alerts |

@@ -34,7 +34,7 @@ http
         return
       }
       const headers = { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
-      // HAX serves Workbench pages with COEP credentialless, so an embedded lab
+      // HAX serves site pages with COEP credentialless, so an embedded lab
       // page must opt in to being embedded across origins (see docs/hosting.md).
       if (rel.startsWith('labs/')) Object.assign(headers, { 'Cross-Origin-Embedder-Policy': 'credentialless', 'Cross-Origin-Resource-Policy': 'cross-origin' })
       res.writeHead(200, headers)

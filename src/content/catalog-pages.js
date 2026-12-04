@@ -1,4 +1,4 @@
-// The Workbench's lab pages. Every lab is ONE page, the same shape for all:
+// The site's lab pages. Every lab is ONE page, the same shape for all:
 //   a line saying what it is -> the lab itself (the runner: goals, the tool,
 //   Check my progress) -> hints -> About this lab and Step by step, folded ->
 //   practice questions (Kit-written labs) -> a link to the notebook.
@@ -115,7 +115,7 @@ export function labPage(plan, id, page) {
 
 export function myProgressPage(plan) {
   return h(
-    p('Every lab you check, in every Workbench you make in this browser, shows here. It stays in this browser unless you download it.'),
+    p('Every lab you check, in every site you make in this browser, shows here. It stays in this browser unless you download it.'),
     embed(plan.kit.progress, 'My progress', '900px'),
     note('info', 'Keep a copy', 'Browsers can clear saved data. Download your progress now and then, and keep the file wherever you like. Load it again here, or on another computer, to carry on.'),
   )

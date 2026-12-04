@@ -19,14 +19,14 @@
 
 1. **"Always scaffold with `hax site` and never hand-write `site.json`"** versus
    the generator contract's pure-function builder. The generator skill is the
-   specific rule, so it wins for generated Workbenches. `hax site` was used for the
+   specific rule, so it wins for generated sites. `hax site` was used for the
    reference shape, and every zip goes through HAX's own checker.
 2. **`hax skills install --all`** isn't a valid flag. Use `--skill-name all`.
 3. **The two Ollama fixes.** `OLLAMA_ORIGINS` and the Chrome local network prompt
    are now real, because lab 1's terminal calls Ollama from the browser. They are
    taught on AI choices, in lab 1's briefing and in Troubleshooting.
 
-## Workbench outline (Everything preset, 19 pages)
+## Site outline (Everything preset, 19 pages)
 
 Kept flat and plain, so a person always knows where the lab is:
 
@@ -40,5 +40,5 @@ Kept flat and plain, so a person always knows where the lab is:
 6. **Real Splunk lab (optional),** only when it's chosen: three numbered setup
    steps and Controls.
 7. **Help:** Troubleshooting · AI choices · Lab safety · Splunk · The MCP server ·
-   Docker · About this Workbench · Licences and credits. You don't need to read
+   Docker · About this site · Licences and credits. You don't need to read
    these to start a lab.

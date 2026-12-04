@@ -1,4 +1,4 @@
-// One progress record per person, across all their Workbenches.
+// One progress record per person, across all their sites.
 //
 // Outcomes only (PRAW: tracking records the outcome, not the stream): each
 // goal's best status, when, how it was decided, and a one-line note. Never

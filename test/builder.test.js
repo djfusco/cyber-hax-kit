@@ -33,7 +33,7 @@ test('site.json follows the JSON Outline Schema rules HAX imports', () => {
     assert.ok(!it.slug.startsWith('x/'), 'x/ is reserved')
   }
   assert.equal(siteJson.metadata.theme.element, 'polaris-flex-theme')
-  assert.equal(siteJson.metadata.site.name, 'my-cyber-workbench')
+  assert.equal(siteJson.metadata.site.name, 'my-cyber-lab-site')
   assert.equal(siteJson.metadata.site.settings.pathauto, false, 'slugs survive edits, so internal links keep working')
 })
 
@@ -80,7 +80,7 @@ test('every question element has feedback and every background page ends with a 
   }
 })
 
-test('the Workbench is simple: few menu items, one page per lab, the lab at the top', () => {
+test('the site is simple: few menu items, one page per lab, the lab at the top', () => {
   const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true }))
   assert.deepEqual(tree.map((n) => n.slug), ['start-here', 'skills', 'missions', 'my-progress', 'my-notebook', 'ai-settings', 'real-splunk-lab', 'help'])
   const start = tree[0].html
@@ -142,7 +142,7 @@ test('each part can use a different AI, and the labs start with that choice', ()
   assert.equal(plan({ ...a, aiParts: { docker: 'none' } }).docker, false, 'the real lab needs an AI')
 })
 
-test('the Kit address cannot point the Workbench at an unsafe site', () => {
+test('the Kit address cannot point the site at an unsafe site', () => {
   assert.equal(kitBase('https://cyber-hax-kit.vercel.app/index.html?x=1#y'), 'https://cyber-hax-kit.vercel.app/')
   assert.equal(kitBase('http://127.0.0.1:5173/'), 'http://127.0.0.1:5173/')
   assert.equal(kitBase('http://evil.example/'), 'https://cyber-hax-kit.vercel.app/', 'plain http only on this computer')

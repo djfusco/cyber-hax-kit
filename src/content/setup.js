@@ -20,7 +20,7 @@ export function setupIndex(plan) {
     p(`These pages set up ${LAB.name} on your Mac for **${AI[plan.ai].label}**. Follow them in order, one step at a time. Each step shows what you should see, and what to do if you see something else.`),
     h2('What you need'),
     ul([
-      `macOS on Apple Silicon (an M-series Mac). Your Workbench was made for ${plan.answers.memoryGb} GB of memory.`,
+      `macOS on Apple Silicon (an M-series Mac). Your site was made for ${plan.answers.memoryGb} GB of memory.`,
       `About ${LAB.diskFreeGb} GB of free disk space${local ? `, plus ${AI.ollama.modelSizeGb} GB for the AI model` : ''}.`,
       'An internet connection while you set up (Docker downloads about 3 GB).',
       local ? 'About an hour the first time, most of it waiting for downloads.' : 'About 30 to 45 minutes the first time, most of it waiting for downloads.',
@@ -91,7 +91,7 @@ export function setupInstall(plan) {
       body: h(
         raw(`<p>Sign in at OpenRouter and open ${ext(AI.openrouter.keysUrl, 'the API keys page')}. Create a key and <strong>set a credit limit</strong> on it (a few dollars is plenty for this lab).</p>`),
         p('Copy the key somewhere safe for the next part. It starts with `sk-or-`. You will paste it into one file on your laptop and nowhere else.'),
-        note('warning', 'Your key is a password', 'Never paste the key into your Workbench, a chat, a screenshot or a shared file. If that happens, delete the key at OpenRouter and create a new one.'),
+        note('warning', 'Your key is a password', 'Never paste the key into your site, a chat, a screenshot or a shared file. If that happens, delete the key at OpenRouter and create a new one.'),
       ),
     })
   }

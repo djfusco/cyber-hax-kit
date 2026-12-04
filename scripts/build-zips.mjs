@@ -20,7 +20,7 @@ let failed = 0
 const machines = { openrouter: { os: 'macos', memoryGb: 16, appleSilicon: true, ai: 'openrouter' }, ollama: { os: 'macos', memoryGb: 128, appleSilicon: true, ai: 'ollama' } }
 for (const preset of PRESETS) {
   for (const [ai, machine] of Object.entries(machines)) {
-    const answers = { ...machine, goal: preset.goal, labs: preset.labs, title: `${preset.label} Workbench` }
+    const answers = { ...machine, goal: preset.goal, labs: preset.labs, title: `${preset.label} lab site` }
     const { files, siteJson, plan } = buildSite(answers, { siteId: `kit-${preset.id}-${ai}`, now: 1796000000 })
     const folder = siteName(siteJson.title)
     const zip = zipFiles(files, folder)

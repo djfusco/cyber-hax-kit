@@ -1,6 +1,6 @@
 /* Lab runner: a sticky bar (name, score, Check my progress), then the tool
    first so the lab is what you see, then the goals: beside the tool on a wide
-   screen, under it in the Workbench. */
+   screen, under it in the site. */
 .runner-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); background: var(--bg); }
 .runner-bar .titles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); }
 .runner-bar .bar-actions { display: flex; align-items: center; gap: var(--s3); }

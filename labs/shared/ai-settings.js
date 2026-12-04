@@ -10,9 +10,9 @@
 //   remember: false  sessionStorage: this browser tab only (the default)
 //   remember: true   localStorage: this browser on this computer, until "Forget"
 // The key is sent only to openrouter.ai. It is never put in a URL; the
-// Workbench passes only each part's default provider (?ai=ollama).
+// site passes only each part's default provider (?ai=ollama).
 //
-// Storage belongs to the Kit's address. Inside a Workbench (embedded in HAX)
+// Storage belongs to the Kit's address. Inside a site (embedded in HAX)
 // every lab shares it; a lab opened in its own tab has separate storage.
 
 export const STORE_KEY = 'cyberkit.ai.v1'
@@ -67,7 +67,7 @@ const memory = new WeakMap()
 
 /**
  * Load the settings. Remembered settings win; then this tab's; then defaults.
- * `defaults` (from the Workbench URL, e.g. { soc: 'openrouter' }) only fills
+ * `defaults` (from the site URL, e.g. { soc: 'openrouter' }) only fills
  * parts the student has not chosen yet.
  */
 export function load(win = globalThis, defaults = {}) {

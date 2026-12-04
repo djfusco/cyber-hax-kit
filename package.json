@@ -2,7 +2,7 @@
   "name": "cyber-hax-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "Cyber Kit Generator: a wizard that builds a student's HAXcms Workbench for cyber labs, in the browser.",
+  "description": "Cyber Kit Generator: a wizard that builds a person's HAXcms lab site for cyber labs, in the browser.",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {

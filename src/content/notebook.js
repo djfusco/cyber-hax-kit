@@ -52,7 +52,7 @@ function portfolioPage(plan) {
 
 export function licensesPage(plan) {
   const rows = [
-    ['This Workbench', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
+    ['This site', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
   if (plan.parts.terminal) rows.push([`${TERMINAL.name} (the terminal)`, raw(`Apache-2.0, copied from ${esc(TERMINAL.repoWeb)}. Its Linux image bundles GPL-2.0 software (the kernel and BusyBox) and LGPL BIOS files: see ${ext(plan.kit.linuxSources, 'the source offer')}.`), 'Part of this Kit'])

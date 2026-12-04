@@ -3,7 +3,7 @@
 //
 //   node scripts/e2e.mjs                 labs opened directly
 //   node scripts/e2e.mjs --ollama        also ask the SOC analyst through local Ollama (slow: loads the model)
-//   node scripts/e2e.mjs --hax           also hand a Workbench to HAX and use the embedded labs
+//   node scripts/e2e.mjs --hax           also hand a site to HAX and use the embedded labs
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ ...
 //
 // No paid model calls: OpenRouter is never used here.
@@ -96,7 +96,7 @@ await step('shared AI settings', async () => {
   const page = await browser.newPage()
   await page.goto(new URL('labs/settings/?parts=terminal,soc&terminal=ollama&soc=openrouter', KIT).href, { waitUntil: 'networkidle0' })
   const pre = await page.evaluate(() => ({ t: document.querySelector('#terminal-provider').value, s: document.querySelector('#soc-provider').value }))
-  check('Settings page starts from the Workbench choices', pre.t === 'ollama' && pre.s === 'openrouter', JSON.stringify(pre))
+  check('Settings page starts from the site choices', pre.t === 'ollama' && pre.s === 'openrouter', JSON.stringify(pre))
   await page.$eval('#or-key', (e) => { e.value = 'test-key-not-real'; e.dispatchEvent(new Event('change', { bubbles: true })) })
   await page.goto(new URL('labs/soc/', KIT).href, { waitUntil: 'networkidle0' })
   const soc = await page.evaluate(() => ({ provider: document.querySelector('#provider').value, key: document.querySelector('#or-key').value }))
@@ -225,9 +225,9 @@ await step('lab runner', async () => {
   await page.close()
 })
 
-// ---------------------------------------------------------- a Workbench in HAX, labs embedded
+// ---------------------------------------------------------- a site in HAX, labs embedded
 if (args.includes('--hax')) {
-  await step('Workbench in HAX', async () => {
+  await step('Site in HAX', async () => {
     const wiz = await browser.newPage()
     await wiz.goto(`${KIT}?hax=${HAX.includes('127.0.0.1:8080') ? 'local' : 'cloud'}`, { waitUntil: 'networkidle0' })
     await wiz.$eval('#target', (e, v) => { e.value = v }, HAX)
@@ -238,7 +238,7 @@ if (args.includes('--hax')) {
     await wiz.select('#memory', '128')
     await wiz.click('#stepper button[data-goto="4"]')
     await wiz.waitForFunction(() => /ready to open/.test(document.querySelector('#check').textContent), { timeout: 30000 })
-    check('Wizard builds and checks the Workbench', true, await wiz.$eval('#check', (e) => e.textContent.slice(0, 70)))
+    check('Wizard builds and checks the site', true, await wiz.$eval('#check', (e) => e.textContent.slice(0, 70)))
     const failures = []
     browser.on('targetcreated', async (t) => {
       const pg = await t.page().catch(() => null)
@@ -267,10 +267,10 @@ if (args.includes('--hax')) {
         if (f) return f
         await new Promise((r) => setTimeout(r, 1000))
       }
-      throw new Error('the Workbench never opened in HAX')
+      throw new Error('the site never opened in HAX')
     }
     await siteFrame()
-    check('HAX imports and opens the Workbench', true)
+    check('HAX imports and opens the site', true)
     // SHOTS=1 keeps a screenshot of each page visited inside HAX, in /tmp/kit-e2e/
     const shot = async (name) => { if (process.env.SHOTS) { const fs = await import('node:fs'); fs.mkdirSync('/tmp/kit-e2e', { recursive: true }); await hax.screenshot({ path: `/tmp/kit-e2e/hax-${name.replace(/\W+/g, '-')}.png` }) } }
     await new Promise((r) => setTimeout(r, 3000))
@@ -358,7 +358,7 @@ if (args.includes('--hax')) {
           await f.waitForFunction(() => /started labs complete|Nothing recorded/.test(document.querySelector('#summary').textContent), { timeout: 30000 })
           return f.$eval('#summary', (e) => e.textContent)
         })
-        check('My progress inside the Workbench shows the check made in another page', /started labs complete/.test(summary), summary)
+        check('My progress inside the site shows the check made in another page', /started labs complete/.test(summary), summary)
         continue
       }
       if (lab === 'labs/settings/') {
@@ -367,7 +367,7 @@ if (args.includes('--hax')) {
           await f.$eval('#soc-provider', (e) => { e.value = 'openrouter'; e.dispatchEvent(new Event('change', { bubbles: true })) })
           await f.$eval('#or-key', (e) => { e.value = 'test-key-not-real'; e.dispatchEvent(new Event('change', { bubbles: true })) })
         })
-        check('Your AI settings page works inside the Workbench', true, 'key entered once')
+        check('Your AI settings page works inside the site', true, 'key entered once')
         continue
       }
       if (lab === 'labs/soc/') {
@@ -389,7 +389,7 @@ if (args.includes('--hax')) {
           })
         })
         frame = await current()
-        check('SOC console runs inside the Workbench', true, 'scenario loaded, search ran')
+        check('SOC console runs inside the site', true, 'scenario loaded, search ran')
         if (args.includes('--ollama')) {
           await frame.$eval('#tab-ai', (b) => b.click())
           await frame.select('#provider', 'ollama')
@@ -401,16 +401,16 @@ if (args.includes('--hax')) {
         }
       } else if (lab === 'labs/linux/') {
         await frame.waitForFunction(() => /Start disposable lab|Linux/.test(document.body.innerText), { timeout: 60000 })
-        check('Linux terminal loads inside the Workbench', true)
+        check('Linux terminal loads inside the site', true)
       } else {
         await frame.waitForFunction(() => /CyberChef/.test(document.title), { timeout: 60000 })
-        check('CyberChef loads inside the Workbench', true)
+        check('CyberChef loads inside the site', true)
         // the runner around it: type an answer and Check my progress, inside HAX's sandboxed frame
         const runner = hax.frames().find((x) => x.url().startsWith(new URL('labs/runner/?lab=crypto-basics', KIT).href) && !x.detached)
         await runner.type('#answer-hex', 'not it')
         await runner.$eval('#check', (b) => b.click())
         await runner.waitForFunction(() => / met\./.test(document.querySelector('#check-status').textContent), { timeout: 30000 })
-        check('Check my progress works inside the Workbench', true, await runner.$eval('#check-status', (e) => e.textContent))
+        check('Check my progress works inside the site', true, await runner.$eval('#check-status', (e) => e.textContent))
       }
     }
   })

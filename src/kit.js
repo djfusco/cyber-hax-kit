@@ -29,10 +29,10 @@ export const AI_CHOICES = [
   { id: 'none', label: 'No AI for now' },
 ]
 
-const RUNS = { terminal: 'In your Workbench: a Linux terminal in the page', soc: 'In your Workbench: a SOC console in the page', cyberchef: 'In your Workbench, with CyberChef in the page', none: 'In your Workbench' }
+const RUNS = { terminal: 'In your site: a Linux terminal in the page', soc: 'In your site: a SOC console in the page', cyberchef: 'In your site, with CyberChef in the page', none: 'In your site' }
 const sorted = [...CATALOG].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'skill' ? -1 : 1) || (a.order || 999) - (b.order || 999) || a.title.localeCompare(b.title))
 
-// Lab order is the order they appear in a Workbench: skills, then missions.
+// Lab order is the order they appear in a site: skills, then missions.
 export const LAB_IDS = sorted.map((l) => l.id)
 
 export const LAB_INFO = Object.fromEntries(sorted.map((l) => [l.id, {
@@ -49,11 +49,11 @@ export const LAB_INFO = Object.fromEntries(sorted.map((l) => [l.id, {
   goals: [...new Set((l.topics || []).map((t) => TOPIC_GOALS[t]).filter(Boolean))],
 }]))
 export const labById = (id) => CATALOG.find((l) => l.id === id)
-/** A lab's page slug in the Workbench: skills/<id> or missions/<id>. */
+/** A lab's page slug in the site: skills/<id> or missions/<id>. */
 export const labSlug = (id) => `${(labById(id) || {}).kind === 'mission' ? 'missions' : 'skills'}/${id}`
 
 // Parts of the Kit that use AI, each of which can have its own provider. A part
-// is in a Workbench when any of its labs needs it.
+// is in a site when any of its labs needs it.
 export const AI_PARTS = [
   { id: 'terminal', label: 'The terminal\'s AI hints and checks (terminal skills)', allowNone: true, uses: (labs) => labs.some((id) => LAB_INFO[id] && LAB_INFO[id].tool === 'terminal') },
   { id: 'soc', label: 'The SOC analyst (missions)', allowNone: true, uses: (labs) => labs.some((id) => LAB_INFO[id] && LAB_INFO[id].tool === 'soc') },
@@ -115,7 +115,7 @@ export function labsForGoal(goal) {
   return LAB_IDS.filter((id) => LAB_INFO[id].goals.includes(goal))
 }
 
-/** The AI each part will use: its own choice, or the Workbench's default. */
+/** The AI each part will use: its own choice, or the site's default. */
 export function aiFor(answers) {
   const a = normalizeAnswers(answers)
   return Object.fromEntries(AI_PARTS.map((part) => [part.id, a.aiParts[part.id] === 'same' ? a.ai : a.aiParts[part.id]]))
@@ -149,7 +149,7 @@ export function labAvailability(labId, answers) {
 export function dockerAvailability(answers) {
   const a = normalizeAnswers(answers)
   if (a.os !== 'macos') {
-    return { ok: false, reason: `The real Splunk lab runs Splunk, the MCP server and Open WebUI in Docker, and has only been tested on macOS so far. It is not offered for ${OSES.find((o) => o.id === a.os).label} yet. The SOC console in your Workbench works on any computer.` }
+    return { ok: false, reason: `The real Splunk lab runs Splunk, the MCP server and Open WebUI in Docker, and has only been tested on macOS so far. It is not offered for ${OSES.find((o) => o.id === a.os).label} yet. The SOC console in your site works on any computer.` }
   }
   const dockerAi = aiFor(a).docker
   if (dockerAi === 'none') {
@@ -186,17 +186,17 @@ export function plan(answers) {
     labs,
     skipped,
     docker,
-    // which AI parts this Workbench has
+    // which AI parts this site has
     parts: Object.fromEntries(AI_PARTS.map((part) => [part.id, part.uses(labs, docker)])),
     ai: a.ai,
     aiFor: aiFor(a),
-    // which providers this Workbench uses anywhere (for the pages about the whole Workbench)
+    // which providers this site uses anywhere (for the pages about the whole site)
     uses: (() => {
       const ai = aiFor(a)
       const present = AI_PARTS.filter((part) => part.uses(labs, docker))
       return { ollama: present.some((p) => ai[p.id] === 'ollama'), openrouter: present.some((p) => ai[p.id] === 'openrouter') }
     })(),
-    title: a.title || 'My Cyber Workbench',
+    title: a.title || 'My Cyber Lab Site',
     lab: LAB,
   }
 }

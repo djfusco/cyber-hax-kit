@@ -24,7 +24,7 @@ export function diagramSvg(plan) {
     lines.map((l, i) => `<text x="${x + 14}" y="${y + 54 + i * 22}" font-size="15" fill="#262626">${esc(l)}</text>`).join('') +
     '</g>'
   const parts = []
-  parts.push(box(20, 20, 300, 170, 'Your browser', ['This Workbench (HAX) and', 'its labs: terminal, logs,', 'SOC console, CyberChef'], '#e4e5e7'))
+  parts.push(box(20, 20, 300, 170, 'Your browser', ['This site (HAX) and', 'its labs: terminal, logs,', 'SOC console, CyberChef'], '#e4e5e7'))
   const laptopLines = []
   if (docker) laptopLines.push('Docker: Splunk, MCP server,', '  Open WebUI (all on 127.0.0.1)')
   if (local) laptopLines.push(`Ollama: ${AI.ollama.model}`)
@@ -49,7 +49,7 @@ ${arrows}
 }
 
 export function describeDiagram(plan) {
-  const s = ['Your browser runs this Workbench and every lab in it: the Linux terminal, the log extract, the SOC console and CyberChef.']
+  const s = ['Your browser runs this site and every lab in it: the Linux terminal, the log extract, the SOC console and CyberChef.']
   if (plan.docker) s.push('For the optional real Splunk lab, your laptop also runs Splunk, the MCP server and Open WebUI in Docker, reachable only from your laptop.')
   if (plan.uses.ollama) s.push(`Your laptop also runs the AI model ${AI.ollama.model} with Ollama.`)
   if (plan.uses.openrouter) s.push(`The AI model ${AI.openrouter.modelName} runs in the cloud through OpenRouter, using your own key.`)
@@ -68,9 +68,9 @@ export function startPage(plan) {
     usesAi ? raw(`<p>Using AI? Set it up once in ${a('ai-settings', 'AI settings')} (it takes a minute). Every lab also works without it.</p>`) : '',
     skills.length ? h(h2(missions.length ? 'Skills: start here' : 'Your skills'), labCards(skills)) : '',
     missions.length ? h(h2(skills.length ? 'Missions: when you are ready' : 'Your missions'), labCards(missions)) : '',
-    plan.labs.length ? '' : p('This Workbench has no labs yet. Make another one with the Cyber Kit and pick some.'),
+    plan.labs.length ? '' : p('This site has no labs yet. Make another one with the Cyber Kit and pick some.'),
     skipped,
-    h2('Also in your Workbench'),
+    h2('Also in your site'),
     raw(`<ul>
   <li>${a('my-progress', 'My progress')}: your results in every lab, to download and keep.</li>
   <li>${a('my-notebook', 'My notebook')}: write your notes and findings here.</li>
@@ -84,7 +84,7 @@ export function aboutPage(plan) {
   const os = { macos: 'macOS', windows: 'Windows', linux: 'Linux', chromeos: 'ChromeOS' }[plan.answers.os]
   const machine = `${os}, ${plan.answers.memoryGb} GB of memory${plan.answers.os === 'macos' ? (plan.answers.appleSilicon ? ', Apple Silicon' : ', Intel') : ''}`
   return h(
-    p('This is your **Workbench**, a HAX site the Cyber Kit made for you. You can edit any page, add pages and write in it.'),
+    p('This is your **cyber lab site**, a HAX site the Cyber Kit made for you. You can edit any page, add pages and write in it.'),
     table(['Choice', 'Your answer'], [
       ['Computer', machine],
       ...aiPartsRows(plan).map(([part, ai]) => [part, ai]),
@@ -101,6 +101,6 @@ export function aboutPage(plan) {
       raw(`<li>${a(plan.kit.dockerZip, 'The lab files (zip)')}</li>`),
       raw('</ul>'),
     ) : '',
-    note('tip', 'Your Workbench stays yours', 'The Kit built this site in your browser. Nothing you typed into the Kit was sent anywhere. Save your Workbench from HAX (or keep the downloaded zip) so you do not lose your notes.'),
+    note('tip', 'Your site stays yours', 'The Kit built this site in your browser. Nothing you typed into the Kit was sent anywhere. Save your site from HAX (or keep the downloaded zip) so you do not lose your notes.'),
   )
 }

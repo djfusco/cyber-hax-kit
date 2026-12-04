@@ -1,4 +1,4 @@
-// The Workbench builder: answers in, files out.
+// The site builder: answers in, files out.
 //
 // A pure function with no DOM and no network, so the wizard and the Node tests
 // run the same code. The output is the HAXcms site folder that HAX's own
@@ -55,7 +55,7 @@ export function outline(planIn) {
     plan.parts.soc && page('help/splunk', 'Splunk', 'What a SIEM is, indexes and sourcetypes.', splunkPage(plan)),
     plan.parts.soc && page('help/mcp-server', 'The MCP server', 'The five read-only tools and the guardrails.', mcpPage(plan)),
     plan.docker && page('help/docker', 'Docker', 'Images, containers, ports, and why everything binds to 127.0.0.1.', dockerPage(plan)),
-    page('help/about-this-workbench', 'About this Workbench', 'What you chose, and what runs where.', aboutPage(plan), [], ['files/what-runs-where.png']),
+    page('help/about-this-site', 'About this site', 'What you chose, and what runs where.', aboutPage(plan), [], ['files/what-runs-where.png']),
     page('help/licences', 'Licences and credits', 'Where each tool comes from and its terms.', licensesPage(plan)),
   ].filter(Boolean)
   tree.push(page('help', 'Help', 'Fixes, background reading and credits.', helpIndex(plan), help))
@@ -63,7 +63,7 @@ export function outline(planIn) {
 }
 
 // Stable ids: the same site id and slug always give the same item id, so
-// rebuilding a Workbench does not reshuffle its pages.
+// rebuilding a site does not reshuffle its pages.
 function hex32(str, seed) {
   let h = 0x811c9dc5 ^ seed
   for (let i = 0; i < str.length; i++) {
@@ -88,11 +88,11 @@ function base64Bytes(b64) {
 /** A folder-safe site name (metadata.site.name must match the folder name). */
 export function siteName(title) {
   const s = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '')
-  return s || 'cyber-workbench'
+  return s || 'cyber-lab-site'
 }
 
 /**
- * Build a Workbench.
+ * Build a site.
  * @param {object} answers wizard answers (any shape; normalised first)
  * @param {{ siteId: string, now: number, kitUrl?: string }} options siteId (a UUID), now (Unix seconds),
  *   kitUrl (where this Kit is published; the labs are embedded from there)
@@ -122,7 +122,7 @@ export function buildSite(answers, options = {}) {
     id: siteId,
     title: plan.title,
     author: '',
-    description: `A Cyber Kit Workbench: ${plan.labs.length ? plan.labs.map((id) => LAB_INFO[id].title).join(', ') : 'no labs yet'}, ${plan.uses.ollama && plan.uses.openrouter ? 'local and cloud AI' : plan.uses.ollama ? 'local AI' : plan.uses.openrouter ? 'cloud AI' : 'no AI'}.`,
+    description: `A Cyber Kit lab site: ${plan.labs.length ? plan.labs.map((id) => LAB_INFO[id].title).join(', ') : 'no labs yet'}, ${plan.uses.ollama && plan.uses.openrouter ? 'local and cloud AI' : plan.uses.ollama ? 'local AI' : plan.uses.openrouter ? 'cloud AI' : 'no AI'}.`,
     license: 'by-sa',
     metadata: {
       author: {},

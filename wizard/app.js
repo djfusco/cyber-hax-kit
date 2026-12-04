@@ -160,7 +160,7 @@ function renderDocker() {
   $('#docker-opt').replaceChildren(el('div', { class: `lab${ok ? '' : ' unavailable'}` },
     el('input', { type: 'checkbox', id: 'docker', name: 'docker', checked: ok && a.docker, disabled: !ok, 'aria-describedby': ok ? 'docker-runs' : 'docker-runs docker-why' }),
     el('label', { for: 'docker' }, el('strong', { text: DOCKER_LAB.label })),
-    el('p', { class: 'runs', id: 'docker-runs', text: 'Runs: Splunk, the MCP server and Open WebUI in Docker on your laptop, with the same logs as the mission. Needs Docker Desktop and about 20 GB of disk. Every other lab runs in the Workbench.' }),
+    el('p', { class: 'runs', id: 'docker-runs', text: 'Runs: Splunk, the MCP server and Open WebUI in Docker on your laptop, with the same logs as the mission. Needs Docker Desktop and about 20 GB of disk. Every other lab runs in the site.' }),
     ok ? null : el('p', { class: 'why', id: 'docker-why', text: `Not available: ${reason}` })))
 }
 
@@ -172,10 +172,10 @@ function renderSummary() {
     ...(p.parts.terminal ? [['AI for the terminal', AI_CHOICES.find((c) => c.id === p.aiFor.terminal).label]] : []),
     ...(p.parts.soc ? [['AI for the SOC analyst', AI_CHOICES.find((c) => c.id === p.aiFor.soc).label]] : []),
     ...(p.docker ? [['AI for the real Splunk lab', AI_CHOICES.find((c) => c.id === p.aiFor.docker).label]] : []),
-    ['Labs', p.labs.length ? p.labs.map((id) => LAB_INFO[id].label).join('; ') : 'None (your Workbench will still have the guides and notebook)'],
-    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (every lab runs in the Workbench)'],
+    ['Labs', p.labs.length ? p.labs.map((id) => LAB_INFO[id].label).join('; ') : 'None (your site will still have the guides and notebook)'],
+    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (every lab runs in the site)'],
   ]
-  const table = el('table', { class: 'summary-table' }, el('caption', { class: 'help', text: 'Your Workbench will be built for these choices.' }),
+  const table = el('table', { class: 'summary-table' }, el('caption', { class: 'help', text: 'Your site will be built for these choices.' }),
     el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', text: k }), el('td', { text: v })))))
   const skipped = p.skipped.map((s) => el('div', { class: 'note' }, `${(LAB_INFO[s.id] || DOCKER_LAB).label} left out: ${s.reason}`))
   $('#summary').replaceChildren(table, ...skipped)
@@ -295,7 +295,7 @@ function prepareSite() {
         : `HAX's site checker found ${errors.length} problem(s), so Open in HAX is turned off. Use the download, and tell your instructor:` }),
       ...[...errors, ...warnings].map((p) => el('p', { class: p.severity === 'error' ? 'bad' : 'note', text: `${p.message} (${p.path || 'site.json'})` })))
   } else {
-    box.replaceChildren(el('p', { class: 'note', text: `Your Workbench has ${siteJson.items.length} pages. HAX's site checker could not be loaded from ${hax.target || 'HAX'} (are you offline?), so Open in HAX will check it on arrival instead.` }))
+    box.replaceChildren(el('p', { class: 'note', text: `Your site has ${siteJson.items.length} pages. HAX's site checker could not be loaded from ${hax.target || 'HAX'} (are you offline?), so Open in HAX will check it on arrival instead.` }))
   }
   built = { name: `${folder}.zip`, zip: new Blob([bytes], { type: 'application/zip' }), title: siteJson.title, ok, plan, answers }
   $('#open-hax').disabled = !ok
@@ -312,11 +312,11 @@ function download(blob, name) {
 
 const RESULTS = {
   declined: 'You chose not to open it in HAX. Nothing was sent. You can try again, or use the download.',
-  'too-large': 'HAX said the Workbench is too large to open. Use the download instead.',
-  'not-a-zip': 'HAX could not read the Workbench file. Use the download, and tell your instructor.',
-  'invalid-site': 'HAX refused the Workbench as an invalid site. Use the download, and tell your instructor.',
+  'too-large': 'HAX said the site is too large to open. Use the download instead.',
+  'not-a-zip': 'HAX could not read the site file. Use the download, and tell your instructor.',
+  'invalid-site': 'HAX refused the site as an invalid site. Use the download, and tell your instructor.',
   timeout: 'HAX did not answer in time. Check the HAX tab finished loading, then try again.',
-  'import-failed': 'HAX could not import the Workbench. Try again, or use the download.',
+  'import-failed': 'HAX could not import the site. Try again, or use the download.',
   'popup-blocked': 'Your browser blocked the new HAX tab. Allow pop-ups for this page and try again, or use the download.',
   closed: 'The HAX tab was closed before it finished. Try again when you are ready.',
 }
@@ -327,11 +327,11 @@ $('#open-hax').addEventListener('click', async () => {
     setResult(`Could not load HAX from ${hax.target}. Check your connection, or use the download.`, 'bad')
     return
   }
-  setResult('Opening HAX in a new tab. Allow the import there to open your Workbench.', '')
+  setResult('Opening HAX in a new tab. Allow the import there to open your site.', '')
   const site = built
   const res = await hax.openInHax({ getSite: async () => site.zip, title: site.title, generator: 'Cyber Kit Generator', target: hax.target })
   if (res && res.ok) {
-    setResult(`Your Workbench "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
+    setResult(`Your site "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
   } else {
     const code = (res && res.error) || 'import-failed'
     setResult(RESULTS[code] || `HAX reported: ${code}. Use the download instead.`, 'bad')
@@ -348,7 +348,7 @@ $('#download-config').addEventListener('click', () => {
   const cfg = buildConfig(normalizeAnswers(state.answers), { kitUrl: KIT_URL })
   if (!cfg) return
   download(new Blob([zipFiles(cfg.files)], { type: 'application/zip' }), 'cyberlab-config.zip')
-  setResult('Downloaded cyberlab-config.zip. It holds no secrets: follow "Set up your lab" in your Workbench to use it.', 'ok')
+  setResult('Downloaded cyberlab-config.zip. It holds no secrets: follow "Set up your lab" in your site to use it.', 'ok')
 })
 
 // ---------------------------------------------------------------- start

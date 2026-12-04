@@ -5,17 +5,17 @@ OpenRouter with the student's own key. Each part can use a different one.
 
 | Part | Where it runs | Settings |
 |---|---|---|
-| The terminal's AI hints and checks (terminal skills) | Embedded in the Workbench | Kit-wide store, part `terminal` |
-| The SOC analyst (missions) | Embedded in the Workbench | Kit-wide store, part `soc` |
+| The terminal's AI hints and checks (terminal skills) | Embedded in the site | Kit-wide store, part `terminal` |
+| The SOC analyst (missions) | Embedded in the site | Kit-wide store, part `soc` |
 | The real Splunk lab (Open WebUI) | Docker on the laptop | Its own `.env` (`AI_PROVIDER`, `OPENROUTER_API_KEY`) |
 
 ## Choosing them
 
 1. **The wizard.** Step 2 sets one AI for everything. "Use a different AI for
    different parts" gives each part its own choice. Each part's default goes into
-   the Workbench: in the address of each embedded lab (`?ai=ollama`), and on the
+   the site: in the address of each embedded lab (`?ai=ollama`), and on the
    **Your AI settings** page.
-2. **The Workbench.** The Workbench has an **AI settings** page,
+2. **The site.** The site has an **AI settings** page,
    which embeds `labs/settings/`. On it, the student:
    - chooses each part's provider and model;
    - pastes the OpenRouter key once;
@@ -36,9 +36,9 @@ The store is in `labs/shared/ai-settings.js`, and the terminal reads it through
   **Forget my key**. Leave it off on shared computers.
 
 The key is sent only to openrouter.ai. It is never put in a URL, in the
-Workbench, or in anything the Kit generates; the tests check this.
+site, or in anything the Kit generates; the tests check this.
 
-Inside a Workbench, every embedded lab shares the store, because they're the
+Inside a site, every embedded lab shares the store, because they're the
 same address in the same browser. A lab opened "in its own tab" is a different
 storage context, so the student enters the settings there too. The settings
 page says so.
@@ -56,4 +56,4 @@ page says so.
 - **`scripts/e2e.mjs`:**
   - in Chrome: a key entered once reaches the SOC console and the terminal, each
     with its own provider; remember carries it to a new tab; Forget clears it;
-  - with `--hax`: the same inside a Workbench in HAX.
+  - with `--hax`: the same inside a site in HAX.
