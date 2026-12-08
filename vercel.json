@@ -15,13 +15,6 @@
     {
       "source": "/labs/(.*)",
       "headers": [
-    {
-      "source": "/.well-known/hax-lab.json",
-      "headers": [
-        { "key": "Content-Type", "value": "application/json" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" }
-      ]
-    },
         { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
         { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
@@ -30,13 +23,6 @@
     {
       "source": "/(.*)",
       "headers": [
-    {
-      "source": "/.well-known/hax-lab.json",
-      "headers": [
-        { "key": "Content-Type", "value": "application/json" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" }
-      ]
-    },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]

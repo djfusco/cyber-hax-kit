@@ -84,6 +84,32 @@ test('vercel serves the manifest as JSON, readable from any origin', () => {
   assert.match(read('scripts/serve.mjs'), /\.well-known\/hax-lab\.json'\) headers\['Access-Control-Allow-Origin'\] = '\*'/)
 })
 
+test('vercel.json: every header is { key, value }, and the existing paths keep their headers', () => {
+  const v = JSON.parse(read('vercel.json'))
+  assert.ok(Array.isArray(v.headers))
+  for (const rule of v.headers) {
+    assert.deepEqual(Object.keys(rule).sort(), ['headers', 'source'])
+    assert.equal(typeof rule.source, 'string')
+    for (const h of rule.headers) {
+      assert.deepEqual(Object.keys(h).sort(), ['key', 'value'], `${rule.source}: ${JSON.stringify(h)}`)
+      assert.equal(typeof h.key, 'string')
+      assert.equal(typeof h.value, 'string')
+    }
+  }
+  const of = (source) => (v.headers.find((r) => r.source === source) || { headers: [] }).headers
+  // the same as on main before the manifest rule was added
+  assert.deepEqual(of('/labs/(.*)'), [
+    { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
+    { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+  ])
+  assert.deepEqual(of('/(.*)'), [
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+    { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  ])
+  assert.deepEqual(v.headers.map((r) => r.source), [MANIFEST_PATH, '/labs/(.*)', '/(.*)'])
+})
+
 test('the manifest origin is a setting, never hard-coded', () => {
   assert.equal(labOrigin({ flag: 'https://labs.example.edu/some/path', env: {} }), 'https://labs.example.edu')
   assert.equal(labOrigin({ env: { LAB_ORIGIN: 'https://a.example' } }), 'https://a.example')
