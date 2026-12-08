@@ -18,11 +18,11 @@ import { flush, makePair } from './_hax-lab-fakes.js'
 const fuzzConfig = (seed) => ({ seed: Number(process.env.FUZZ_SEED || seed), numRuns: Number(process.env.FUZZ_RUNS || 100) })
 const HOST = 'https://site.example.edu'
 const LAB = 'https://labs.example.edu'
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩]/
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/
 
 const FIELDS = {
-  lab: { ready: ['goals'], resize: ['height'], outcome: ['goal', 'result', 'evidence'], evidence: ['commands', 'queries', 'notes', 'cut'] },
-  host: { context: ['theme', 'locale', 'learner'], 'request-evidence': [] },
+  lab: { ready: ['goals'], resize: ['height'], outcome: ['goal', 'result', 'evidence'], evidence: ['request', 'commands', 'queries', 'notes', 'cut'] },
+  host: { context: ['theme', 'locale', 'learner'], 'request-evidence': ['request'] },
 }
 
 // hostile building blocks
@@ -31,13 +31,16 @@ const bigString = fc.oneof(
   fc.string({ maxLength: 50 }),
   fc.string({ unit: 'binary', maxLength: 50 }),
   fc.nat(200000).map((n) => 'A'.repeat(n)),
-  fc.constantFrom('\u0000\u0007\u001b[31m', '‮evil', '<img src=x onerror=alert(1)>', '\r\n\r\n', '\ud800', '😀'.repeat(5000)),
+  fc.constantFrom('\u0000\u0007\u001b[31m', '\u202eevil', '<img src=x onerror=alert(1)>', '\r\n\r\n', '\ud800', '😀'.repeat(5000),
+    '\u200e\u200f\u061c', '\u200b\u200c\u200d\u2060\ufeff', '\u2028\u2029', `${'a'.repeat(199)}😀`, `${'b'.repeat(1999)}😀`),
+  // hidden characters mixed into ordinary text
+  fc.array(fc.constantFrom('a', ' ', '😀', '\u200e', '\u200f', '\u061c', '\u200b', '\u200d', '\u2060', '\ufeff', '\u2028', '\u2029', '\u202e', '\u2066', '\u0000'), { maxLength: 300 }).map((a) => a.join('')),
 )
 const deep = fc.letrec((tie) => ({ node: fc.oneof({ depthSize: 'small' }, fc.anything(), fc.array(tie('node'), { maxLength: 3 }), fc.dictionary(fc.oneof(nasty, fc.string()), tie('node'), { maxKeys: 3 })) })).node
 const value = fc.oneof(bigString, fc.anything(), deep, fc.double(), fc.constantFrom(NaN, Infinity, -1, 1e12, null, undefined, true))
 const goalLike = fc.oneof(fc.record({ id: fc.oneof(fc.constantFrom('find_file', 'a', '__proto__', '../x', ''), bigString), label: value }, { requiredKeys: [] }), value)
 const typeName = fc.oneof(fc.constantFrom('ready', 'resize', 'outcome', 'evidence', 'context', 'request-evidence', 'request-ai', 'ai', '__proto__', 'constructor', 'READY'), fc.string())
-const fieldsFor = fc.dictionary(fc.oneof(nasty, fc.constantFrom('goals', 'height', 'goal', 'result', 'evidence', 'commands', 'queries', 'notes', 'theme', 'locale', 'learner', 'cut'), fc.string()), fc.oneof(
+const fieldsFor = fc.dictionary(fc.oneof(nasty, fc.constantFrom('goals', 'height', 'goal', 'result', 'evidence', 'commands', 'queries', 'notes', 'theme', 'locale', 'learner', 'cut', 'request'), fc.string()), fc.oneof(
   value,
   fc.array(goalLike, { maxLength: 60 }),
   fc.array(bigString, { maxLength: 300 }),
@@ -51,9 +54,9 @@ const message = fc.oneof(
   fc.oneof(
     fc.constant({ type: 'ready', goals: [{ id: 'find_file', label: 'Find it' }] }),
     fc.record({ type: fc.constant('outcome'), goal: fc.constantFrom('find_file', 'other'), result: fc.constantFrom(...RESULTS, 'passed'), evidence: bigString }, { requiredKeys: ['type', 'goal', 'result'] }),
-    fc.record({ type: fc.constant('evidence'), commands: fc.array(bigString, { maxLength: 250 }), queries: fc.array(bigString, { maxLength: 5 }), notes: bigString }, { requiredKeys: ['type'] }),
+    fc.record({ type: fc.constant('evidence'), request: fc.constantFrom('abcdefgh12345678', 'short', 5), commands: fc.array(bigString, { maxLength: 250 }), queries: fc.array(bigString, { maxLength: 5 }), notes: bigString }, { requiredKeys: ['type'] }),
     fc.record({ type: fc.constant('resize'), height: fc.oneof(fc.double(), fc.nat()) }),
-    fc.constant({ type: 'request-evidence' }),
+    fc.record({ type: fc.constant('request-evidence'), request: fc.constantFrom('abcdefgh12345678', 'x', '') }, { requiredKeys: ['type'] }),
     fc.record({ type: fc.constant('context'), theme: fc.constantFrom(...THEMES, 'x'), locale: fc.constantFrom('en', 'en-US', 'bad locale'), learner: bigString }, { requiredKeys: ['type'] }),
   ).chain((m) => fc.tuple(fc.constant(m), nasty, value).map(([msg, k, v]) => JSON.parse(JSON.stringify({ protocol: 'hax-lab', version: 1, ...msg, [k]: v }) ?? '{}'))),
   value,
@@ -78,6 +81,7 @@ function assertClean(msg, from) {
     txt(msg.goal, LIMITS.goalId)
     if ('evidence' in msg) txt(msg.evidence, LIMITS.outcomeEvidence)
   }
+  if (msg.type === 'evidence' || msg.type === 'request-evidence') assert.match(msg.request, /^[A-Za-z0-9_-]{8,64}$/)
   if (msg.type === 'evidence') {
     assert.ok(msg.commands.length <= LIMITS.items && msg.queries.length <= LIMITS.items)
     for (const c of [...msg.commands, ...msg.queries]) txt(c, LIMITS.item)
@@ -105,7 +109,7 @@ test('parseMessage never throws, never pollutes, and returns null or a clean mes
 test('cleanEvidence (lenient) always fits the caps, whatever the lab hands it', () => {
   fc.assert(fc.property(fc.oneof(fieldsFor, value), (raw) => {
     const e = cleanEvidence(raw, { strict: false })
-    assertClean({ protocol: 'hax-lab', version: 1, type: 'evidence', ...e }, 'lab')
+    assertClean({ protocol: 'hax-lab', version: 1, type: 'evidence', request: 'abcdefgh', ...e }, 'lab')
   }), fuzzConfig(20261209))
 })
 
@@ -137,7 +141,7 @@ test('a connected host, hit by hostile events, posts only to the lab and reports
     for (const [kind, v] of seen) {
       if (kind === 'outcome') { assert.ok(RESULTS.includes(v.result)); assert.equal(typeof v.goal, 'string') }
       if (kind === 'resize') assert.ok(Number.isInteger(v) && v >= 0 && v <= LIMITS.height)
-      if (kind === 'evidence') assertClean({ protocol: 'hax-lab', version: 1, type: 'evidence', ...v }, 'lab')
+      if (kind === 'evidence') assertClean({ protocol: 'hax-lab', version: 1, type: 'evidence', request: 'abcdefgh', ...v }, 'lab')
     }
     // only events from the real frame on the real origin can count
     const real = events.filter(([d, o, s]) => (o === 'real' || o === LAB) && s === 'real' && parseMessage(d, 'lab'))

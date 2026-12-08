@@ -52,7 +52,7 @@ test('posts go only to the one known origin', async () => {
 })
 
 test('request-evidence gets the lab\'s evidence back, cleaned', async () => {
-  const s = start({ evidence: () => ({ commands: ['ls -la\u0007', 'find / -perm -o+w'], queries: ['index=x'], notes: 'saw ‮it\r\nok' }) })
+  const s = start({ evidence: () => ({ commands: ['ls -la\u0007', 'find / -perm -o+w'], queries: ['index=x'], notes: 'saw \u202eit\r\nok' }) })
   await s.hostSide.ready
   const ev = await s.hostSide.requestEvidence()
   assert.deepEqual(ev, { commands: ['ls -la', 'find / -perm -o+w'], queries: ['index=x'], notes: 'saw it\nok', cut: 0 })
@@ -72,17 +72,44 @@ test('evidence that was not asked for, or comes before ready, is dropped', async
   const host = connectLab(p.iframe, { labOrigin: LAB, win: p.host, onOutcome: () => seen++ })
   // before ready: an outcome and evidence from the right frame are ignored
   p.hostRef.postMessage(env('outcome', { goal: 'a', result: 'met' }), HOST)
-  p.hostRef.postMessage(env('evidence', { notes: 'x' }), HOST)
+  p.hostRef.postMessage(env('evidence', { request: 'early-request-id', notes: 'x' }), HOST)
   await flush()
   assert.equal(seen, 0)
   assert.equal(host.goals(), null)
   p.hostRef.postMessage(env('ready'), HOST)
   await host.ready
-  p.hostRef.postMessage(env('evidence', { notes: 'unasked' }), HOST)
+  p.hostRef.postMessage(env('evidence', { request: 'unasked-request', notes: 'unasked' }), HOST)
   await flush()
+  const lastRequest = () => p.log.filter((m) => m.data.type === 'request-evidence').at(-1).data.request
+  // a late answer to a request that timed out can't resolve the next one
+  const first = host.requestEvidence()
+  await flush()
+  const oldId = lastRequest()
+  p.host.runTimers()
+  await assert.rejects(first, /in time/)
   const ask = host.requestEvidence()
-  p.hostRef.postMessage(env('evidence', { notes: 'asked' }), HOST)
+  await flush()
+  const id = lastRequest()
+  assert.notEqual(id, oldId)
+  assert.match(id, /^[A-Za-z0-9_-]{16}$/)
+  let settled = false
+  ask.then(() => { settled = true })
+  p.hostRef.postMessage(env('evidence', { request: oldId, notes: 'late' }), HOST)
+  p.hostRef.postMessage(env('evidence', { notes: 'no id' }), HOST)
+  await flush()
+  assert.equal(settled, false)
+  p.hostRef.postMessage(env('evidence', { request: id, notes: 'asked' }), HOST)
   assert.equal((await ask).notes, 'asked')
+})
+
+test('the lab echoes the request id', async () => {
+  const s = start({ evidence: () => ({ notes: 'n' }) })
+  await s.hostSide.ready
+  await s.hostSide.requestEvidence()
+  const req = s.log.find((m) => m.data.type === 'request-evidence').data
+  const ans = s.log.find((m) => m.data.type === 'evidence').data
+  assert.equal(ans.request, req.request)
+  assert.deepEqual(Object.keys(req).sort(), ['protocol', 'request', 'type', 'version'])
 })
 
 test('outcome: reported once per check, only known goals and results', async () => {
@@ -128,8 +155,8 @@ test('messages from the wrong origin or the wrong window are ignored, on both si
   s.host.dispatch({ data: env('outcome', { goal: 'find_file', result: 'met' }), origin: LAB, source: null })
   s.host.dispatch({ data: env('ready', { goals: [{ id: 'evil', label: 'x' }] }), origin: 'https://evil.example', source: s.labRef })
   // lab side: a request-evidence from anywhere but its host gets nothing
-  s.lab.dispatch({ data: env('request-evidence'), origin: 'https://evil.example', source: s.hostRef })
-  s.lab.dispatch({ data: env('request-evidence'), origin: HOST, source: {} })
+  s.lab.dispatch({ data: env('request-evidence', { request: 'forged-request-1' }), origin: 'https://evil.example', source: s.hostRef })
+  s.lab.dispatch({ data: env('request-evidence', { request: 'forged-request-2' }), origin: HOST, source: {} })
   s.lab.dispatch({ data: env('context', { theme: 'light' }), origin: 'https://evil.example', source: s.hostRef })
   await flush()
   assert.equal(s.got.outcomes.length, 0)
@@ -226,13 +253,18 @@ test('parseMessage: strict envelope and types', () => {
   assert.equal(parseMessage(env('ready'), 'other'), null)
   // unknown fields are left out
   assert.deepEqual(parseMessage({ ...env('resize', { height: 5 }), extra: 1, origin: 'https://evil.example' }, 'lab'), env('resize', { height: 5 }))
-  assert.deepEqual(parseMessage(JSON.parse('{"protocol":"hax-lab","version":1,"type":"request-evidence","__proto__":{"polluted":1}}'), 'host'), env('request-evidence'))
+  assert.deepEqual(parseMessage(JSON.parse('{"protocol":"hax-lab","version":1,"type":"request-evidence","request":"abcdefgh","__proto__":{"polluted":1}}'), 'host'), env('request-evidence', { request: 'abcdefgh' }))
+  // the request id is required, and plain
+  for (const r of [undefined, 5, 'short', 'has space in it', 'x'.repeat(65), '<script>alert</script>']) {
+    assert.equal(parseMessage(env('request-evidence', r === undefined ? {} : { request: r }), 'host'), null, String(r))
+    assert.equal(parseMessage(env('evidence', r === undefined ? {} : { request: r }), 'lab'), null, String(r))
+  }
   assert.equal({}.polluted, undefined)
   // wrong types drop the message
   for (const m of [
     env('ready', { goals: 'a' }), env('ready', { goals: [{ id: 5 }] }), env('ready', { goals: [{ id: 'ok', label: 5 }] }), env('ready', { goals: [{ id: '../x' }] }),
     env('outcome', { goal: 'a' }), env('outcome', { goal: 'a', result: 'Met' }), env('outcome', { goal: 'a', result: 'met', evidence: 5 }), env('outcome', { goal: '', result: 'met' }),
-    env('evidence', { commands: 'ls' }), env('evidence', { commands: [1] }), env('evidence', { queries: [{}] }), env('evidence', { notes: ['x'] }),
+    env('evidence', { request: 'abcdefgh', commands: 'ls' }), env('evidence', { request: 'abcdefgh', commands: [1] }), env('evidence', { request: 'abcdefgh', queries: [{}] }), env('evidence', { request: 'abcdefgh', notes: ['x'] }),
   ]) assert.equal(parseMessage(m, 'lab'), null, JSON.stringify(m))
   for (const m of [env('context', { theme: 'blue' }), env('context', { locale: 'en_US<' }), env('context', { learner: 'a b' }), env('context', { learner: 'x'.repeat(200) })]) {
     assert.equal(parseMessage(m, 'host'), null, JSON.stringify(m))
@@ -252,6 +284,15 @@ test('evidence caps: per item, per list, notes and total, and the cut is counted
   const total = many.notes.length + [...many.commands, ...many.queries].reduce((s, x) => s + x.length, 0)
   assert.ok(total <= LIMITS.evidence, `${total}`)
   assert.ok(many.cut > 0)
+  // bidi marks, zero-width characters and Unicode line separators are stripped too
+  const hidden = '\u200e\u200f\u061c\u200b\u200c\u200d\u2060\ufeff\u2028\u2029\u202e\u2066'
+  assert.equal(cleanEvidence({ notes: `a${hidden}b`, commands: [`r${hidden}m`] }).notes, 'ab')
+  assert.deepEqual(cleanEvidence({ commands: [`r${hidden}m`] }).commands, ['rm'])
+  assert.equal(parseMessage(env('ready', { goals: [{ id: 'g', label: `Fi${hidden}nd` }] }), 'lab').goals[0].label, 'Find')
+  // a cut label never ends in half a surrogate pair
+  const label = parseMessage(env('ready', { goals: [{ id: 'g', label: `${'a'.repeat(LIMITS.goalLabel - 1)}😀` }] }), 'lab').goals[0].label
+  assert.ok(!/[\ud800-\udbff]$/.test(label))
+  assert.ok(label.length <= LIMITS.goalLabel)
   // a surrogate pair is never split by a cut
   const emoji = cleanEvidence({ notes: `${'a'.repeat(LIMITS.notes - 1)}😀` })
   assert.ok(!/[\ud800-\udbff]$/.test(emoji.notes))

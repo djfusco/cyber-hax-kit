@@ -53,13 +53,27 @@ if (hostOrigin) {
   and 2 s until the page answers, in case the page was not listening yet.
 - **evidence.** Your `evidence()` function runs each time the page asks.
   Return plain strings. The helper strips control characters and applies the
-  caps below before anything is sent.
+  caps below before anything is sent. Each `request-evidence` carries a
+  random `request` id, and the helper echoes it in the `evidence` answer.
 - **outcome.** One per check, never a stream. `result` is `met`, `partly` or
   `not_yet`. The goal must be one you listed in `ready`.
 - **Keep the old path too.** Sites built before this protocol read
   `window.cyberKitEvidence()` same-origin through `labs/runner`. A Kit tool
   keeps that working beside the protocol, as the SOC console does
   (`labs/soc/app.js`).
+
+## What the protocol does not prove
+
+- **Outcomes and evidence are claims, not proof.** The lab reports them about
+  itself. Any page on the lab's origin can send them, and so can the learner,
+  from the browser's developer tools. Use them for practice and feedback,
+  never for grades.
+- **`hax-lab-host` is the lab agreeing to talk to a host. It does not prove
+  who the host is.** Any page that frames the lab can name its own origin, and
+  it then receives what the learner does inside that frame: their searches,
+  commands and chat. The lab never sends AI settings, keys or progress, and it
+  says plainly when a host is connected (the SOC console shows a notice), but
+  it can't tell a good host from a bad one.
 
 ## Size caps
 
@@ -82,6 +96,8 @@ say so. Keep your evidence well inside the caps: the newest work matters most.
 - It posts only to the one origin it was given, never `"*"`.
 - It ignores every message whose origin or source window is not the expected
   one.
+- It strips control characters, bidi marks and overrides, zero-width
+  characters and the Unicode line separators from all text.
 - It checks every incoming message strictly. Unknown types are dropped.
   Unknown fields are left out. A known field with the wrong type drops the
   whole message.
@@ -100,8 +116,10 @@ untrusted text and show it with `textContent`, never `innerHTML`.
 - Goals are fixed by the first `ready`. A later `ready` (the lab page reloaded
   in the frame) is a re-handshake: the page sends context again and keeps the
   first goals. Outcomes for goals not in that list are dropped.
-- Evidence is accepted only as the answer to a request. One request runs at a
-  time, and it times out after 5 seconds by default.
+- Evidence is accepted only as the answer to a request, with the request's
+  id. One request runs at a time, and it times out after 5 seconds by
+  default. A late answer to a request that timed out has the old id, so it is
+  dropped and can't answer the next one.
 
 ## The manifest (Tier 1)
 

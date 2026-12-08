@@ -46,19 +46,23 @@ const FROM_LAB = Object.freeze({
   ready: ['goals'],
   resize: ['height'],
   outcome: ['goal', 'result', 'evidence'],
-  evidence: ['commands', 'queries', 'notes'],
+  evidence: ['request', 'commands', 'queries', 'notes'],
 })
 const FROM_HOST = Object.freeze({
   context: ['theme', 'locale', 'learner'],
-  'request-evidence': [],
+  'request-evidence': ['request'],
 })
 
 const GOAL_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/
 const LEARNER = /^[A-Za-z0-9_.:-]+$/
 const LOCALE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4}$/
-// C0 controls except tab and newline, DEL, C1 controls, and the bidi
-// overrides and isolates that can make text read differently than it is.
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩]/g
+// The id that ties an evidence answer to its request: short, random, plain.
+const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/
+// C0 controls except tab and newline, DEL, C1 controls; the bidi marks,
+// overrides and isolates (ALM, LRM, RLM, LRE to RLO, LRI to PDI) that can
+// make text read differently than it is; the zero-width characters (ZWSP,
+// ZWNJ, ZWJ, word joiner, BOM); and the Unicode line and paragraph separators.
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k)
@@ -81,7 +85,7 @@ function cut(s, n) {
 export function plainText(s, max) {
   return cut(String(s).replace(/\r\n?/g, '\n').replace(CONTROL, ''), max)
 }
-const oneLine = (s, max) => plainText(s, max * 4).replace(/[\n\t]+/g, ' ').trim().slice(0, max)
+const oneLine = (s, max) => cut(plainText(s, max * 4).replace(/[\n\t]+/g, ' ').trim(), max)
 
 /**
  * True for a serialized origin we may post to: https, or http on a loopback
@@ -205,8 +209,10 @@ export function parseMessage(data, from) {
       return msg
     }
     case 'evidence': {
+      if (typeof data.request !== 'string' || !REQUEST_ID.test(data.request)) return null
+      msg.request = data.request
       const picked = {}
-      for (const k of FROM_LAB.evidence) if (has(k)) picked[k] = data[k]
+      for (const k of ['commands', 'queries', 'notes']) if (has(k)) picked[k] = data[k]
       const ev = cleanEvidence(picked, { strict: true })
       if (!ev) return null
       // `cut` is ours, not the lab's: how much the caps left out on arrival
@@ -232,6 +238,8 @@ export function parseMessage(data, from) {
       return msg
     }
     case 'request-evidence':
+      if (typeof data.request !== 'string' || !REQUEST_ID.test(data.request)) return null
+      msg.request = data.request
       return msg
   }
   return null
@@ -301,7 +309,7 @@ export function createLab({ hostOrigin, goals, evidence, onContext, win = global
         raw = {}
       }
       const { commands, queries, notes } = cleanEvidence(raw, { strict: false })
-      post(envelope('evidence', { commands, queries, notes }))
+      post(envelope('evidence', { request: msg.request, commands, queries, notes }))
     }
   }
   win.addEventListener('message', onMessage)
@@ -337,6 +345,17 @@ export function createLab({ hostOrigin, goals, evidence, onContext, win = global
 
 // ----------------------------------------------------------------- host side
 
+/** A new request id: 16 random characters from the platform's crypto. */
+function requestId(win) {
+  const c = (win && win.crypto) || globalThis.crypto
+  const bytes = new Uint8Array(16)
+  c.getRandomValues(bytes)
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+  let out = ''
+  for (const b of bytes) out += abc[b & 63]
+  return out
+}
+
 /**
  * Start the host side for one lab iframe. Call it before the iframe loads.
  *
@@ -354,6 +373,9 @@ export function createLab({ hostOrigin, goals, evidence, onContext, win = global
  * again but keep the first goals.
  *
  * Returns { ready, goals(), requestEvidence(), sendContext(ctx), close() }.
+ * Each request-evidence carries a random `request` id, and the lab's evidence
+ * must echo it. Evidence with any other id (say, a late answer to a request
+ * that timed out) is dropped.
  * Evidence and outcome text is untrusted: show it with textContent only.
  */
 export function connectLab(iframe, { labOrigin, context, onReady, onOutcome, onResize, timeoutMs = 5000, win = globalThis } = {}) {
@@ -375,7 +397,11 @@ export function connectLab(iframe, { labOrigin, context, onReady, onOutcome, onR
 
   function onMessage(event) {
     if (closed || event.origin !== labOrigin || !event.source || event.source !== frameWin()) return
-    const msg = parseMessage(event.data, 'lab')
+    // Evidence only ever answers our pending request, by its id. Check that
+    // before the full cleaning, so unasked evidence costs little.
+    const d = event.data
+    if (isPlain(d) && d.type === 'evidence' && (!pending || d.request !== pending.id)) return
+    const msg = parseMessage(d, 'lab')
     if (!msg) return
     if (msg.type === 'ready') {
       const first = goals === null
@@ -385,7 +411,7 @@ export function connectLab(iframe, { labOrigin, context, onReady, onOutcome, onR
         resolveReady({ goals: goals.map((g) => ({ ...g })) })
         if (typeof onReady === 'function') onReady({ goals: goals.map((g) => ({ ...g })) })
       }
-      if (pending) post(envelope('request-evidence'))
+      if (pending) post(envelope('request-evidence', { request: pending.id }))
       return
     }
     if (goals === null) return // nothing counts before ready
@@ -396,8 +422,7 @@ export function connectLab(iframe, { labOrigin, context, onReady, onOutcome, onR
       if (goals.length && !goals.some((g) => g.id === msg.goal)) return
       if (typeof onOutcome === 'function') onOutcome({ goal: msg.goal, result: msg.result, ...(msg.evidence !== undefined ? { evidence: msg.evidence } : {}) })
     } else if (msg.type === 'evidence') {
-      // evidence only ever answers our request; anything else is dropped
-      if (!pending) return
+      if (!pending || msg.request !== pending.id) return
       const p = pending
       pending = null
       win.clearTimeout(p.timer)
@@ -419,8 +444,8 @@ export function connectLab(iframe, { labOrigin, context, onReady, onOutcome, onR
         if (pending && pending.promise === promise) pending = null
         reject(new Error('hax-lab: the lab did not send evidence in time'))
       }, timeoutMs)
-      pending = { promise, resolve, reject, timer }
-      if (goals !== null) post(envelope('request-evidence'))
+      pending = { id: requestId(win), promise, resolve, reject, timer }
+      if (goals !== null) post(envelope('request-evidence', { request: pending.id }))
       return promise
     },
     /** Send new context (for example after a theme change). */

@@ -144,7 +144,7 @@ test('the SOC evidence over the protocol is a valid, plain-text evidence message
   assert.match(ev.notes, /user: Was there a brute force\?/)
   assert.match(ev.notes, /query_validated search_splunk search index=cyberlab action=failure/)
   assert.match(ev.notes, /tool_error search_splunk WRITE_COMMAND/)
-  const msg = parseMessage({ protocol: 'hax-lab', version: 1, type: 'evidence', ...ev }, 'lab')
+  const msg = parseMessage({ protocol: 'hax-lab', version: 1, type: 'evidence', request: 'abcdefgh12345678', ...ev }, 'lab')
   assert.ok(msg)
   assert.deepEqual({ commands: msg.commands, queries: msg.queries, notes: msg.notes }, ev)
   assert.equal(cleanEvidence(ev).cut, 0)
