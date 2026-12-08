@@ -1,5 +1,5 @@
 {
-  "note": "A correct terminal session (answer goals are proved in pass.private.json).",
+  "note": "A correct terminal session (answer goals are proved in pass.private.json). The command that names the format is base64 (command_base64), so this file does not give the answer away.",
   "evidence": {
     "commands": [
       {
@@ -11,7 +11,7 @@
         "timestamp": "2026-12-02T10:00:00Z"
       },
       {
-        "command": "xz -dc dispatch.bin > dispatch.tsv",
+        "command_base64": "eHogLWRjIGRpc3BhdGNoLmJpbiA+IGRpc3BhdGNoLnRzdg==",
         "timestamp": "2026-12-02T10:00:00Z"
       },
       {

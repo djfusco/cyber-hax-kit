@@ -10,10 +10,15 @@
   },
   "gizmo": {
     "title": "Cyber lab goal",
-    "description": "One goal of a Cyber lab: checked against accepted answers (stored as hashes), or judged by the learner's own AI.",
+    "description": "One goal of a Cyber lab: checked against accepted answers (stored as hashes), against the commands the learner ran, or judged by the learner's own AI.",
     "icon": "icons:flag",
     "color": "blue",
-    "tags": ["Instructional", "Lab", "cyber", "goal"],
+    "tags": [
+      "Instructional",
+      "Lab",
+      "cyber",
+      "goal"
+    ],
     "handles": [],
     "requiresParent": "cyber-lab",
     "meta": {
@@ -33,10 +38,11 @@
       {
         "property": "kind",
         "title": "How it is checked",
-        "description": "Accepted answers: the learner types an answer, and it is compared with the answers you add. Judged by AI: the learner's own AI judges it from what they did in the tool.",
+        "description": "Accepted answers: the learner types an answer, and it is compared with the answers you add. A command: met when the learner runs a command that matches a pattern, in the tool. Judged by AI: the learner's own AI judges it from what they did in the tool.",
         "inputMethod": "select",
         "options": {
           "": "Accepted answers",
+          "command": "A command the learner runs",
           "judgement": "Judged by the learner's AI"
         }
       },
@@ -51,6 +57,24 @@
         "title": "Answer box label",
         "description": "What the learner is asked to type, such as \"Which file can anyone write to?\". Leave empty for \"Your answer\".",
         "inputMethod": "textfield"
+      },
+      {
+        "property": "need",
+        "title": "How many are needed",
+        "description": "For \"name any 2 of these\": add every answer that counts, one at a time, and say here how many different ones the learner must name. The learner types them in one box, separated by commas. Leave empty for one.",
+        "inputMethod": "number"
+      },
+      {
+        "property": "pattern",
+        "title": "Command pattern",
+        "description": "For a command goal: a regular expression the learner's command must match, such as \\bchmod\\s+600\\b. It is tested against the commands the tool reports, never against anything the learner types here. Capitals do not matter. Learners can read it in the page source: that is fine, because it says how, not an answer. Kept simple on purpose: up to 300 characters, no nested repeats such as (a+)+, no back-references or look-arounds.",
+        "inputMethod": "textfield"
+      },
+      {
+        "property": "rubric",
+        "title": "Rubric for the AI (hidden)",
+        "description": "For a goal the AI judges: what counts as met, sent to the learner's AI with the goal. It is not shown on the page, but it is in the page source, so it is not secret: never put an answer here. The AI must still quote the learner's own work to mark it met.",
+        "inputMethod": "textarea"
       }
     ],
     "advanced": [],
@@ -65,7 +89,9 @@
   },
   "saveOptions": {
     "wipeSlot": false,
-    "unsetAttributes": ["answer"]
+    "unsetAttributes": [
+      "answer"
+    ]
   },
   "demoSchema": [
     {

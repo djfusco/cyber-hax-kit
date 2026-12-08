@@ -1,0 +1,13 @@
+<cyber-lab lab-id="dispatch-bin" tool="https://cyber-hax-kit.vercel.app/labs/linux/">
+  <h3 slot="title">Linux file investigation</h3>
+  <cyber-lab-goal goal-id="format_identified" kind="command" pattern="(\bfile\b[^\n]*dispatch\.bin|\b(xxd|hexdump|od)\b[^\n]*dispatch\.bin)">Identify the compression format</cyber-lab-goal>
+  <cyber-lab-goal goal-id="format_named" match="sha256:94cf753d6c3704b8c2bf1168a740c104a7f8229fa4d97a458d438012f7754d6b" match-lab="dispatch-bin" prompt="Which compression format is dispatch.bin? (one word)">Name the format</cyber-lab-goal>
+  <cyber-lab-goal goal-id="extracted" kind="command" pattern="(\bun\w+|\b\w{2}cat|\s-[a-zA-Z]*d[a-zA-Z]*)\b[^\n]*dispatch\.bin[^\n]*&gt;[ \t]*\S*dispatch\.tsv|\s-[a-zA-Z]*d[a-zA-Z]*\b[^\n]*dispatch\.tsv\.\w+">Extract it as dispatch.tsv</cyber-lab-goal>
+  <cyber-lab-goal goal-id="first_records" kind="command" pattern="\bhead\b[^\n]*dispatch\.tsv">Show the first five records</cyber-lab-goal>
+  <cyber-lab-goal goal-id="rows_counted" match="sha256:780942c8311b41e2e93d9868ce87bc22efe484acf8bf2ef46e060739d67f4adb" match-lab="dispatch-bin" prompt="How many data rows does dispatch.tsv have (not counting the header)?">Count the data rows</cyber-lab-goal>
+  <cyber-lab-goal goal-id="tabs_verified" kind="command" pattern="(\b(hexdump|xxd|od)\b[^\n]*dispatch\.tsv|dispatch\.tsv[^\n]*\|\s*(hexdump|xxd|od)\b|cat\s+-[a-zA-Z]*[AT][^\n]*dispatch\.tsv|\b(awk|cut)\b[^\n]*(\\t|-F)[^\n]*dispatch\.tsv)">Check that it is tab-separated</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: Identify the compression format</summary><p>One Linux command&#39;s whole job is to read a file&#39;s first bytes and name its type.</p></details>
+  <details slot="hint"><summary>Hint: Extract it as dispatch.tsv</summary><p>The format&#39;s own tool can decompress to the screen (look for its -d and -c options); redirect that with &gt; to make a file.</p></details>
+  <details slot="hint"><summary>Hint: Count the data rows</summary><p>wc -l counts lines, and the first line is the header.</p></details>
+  <details slot="hint"><summary>Hint: Check that it is tab-separated</summary><p>In hexdump -C output, a tab is the byte 09.</p></details>
+</cyber-lab>

@@ -1,0 +1,11 @@
+<cyber-lab lab-id="linux-file-permissions" tool="https://cyber-hax-kit.vercel.app/labs/linux/">
+  <h3 slot="title">Secure a file with Linux permissions</h3>
+  <cyber-lab-goal goal-id="directory_created" kind="command" pattern="\bmkdir\b[^\n]*secure-data">Create the secure-data directory</cyber-lab-goal>
+  <cyber-lab-goal goal-id="file_created" kind="command" pattern="(\btouch\b|&gt;\s*\S*|\b(vi|nano|cat\s*&gt;)\b)[^\n]*secrets\.txt">Create secrets.txt inside it</cyber-lab-goal>
+  <cyber-lab-goal goal-id="permissions_correct" kind="command" pattern="(^|\n)[ \t]*chmod[ \t]+(0?[46]00|u=rw?,go=|u=rw?,g=,o=)[ \t]+\S*secrets\.txt[ \t]*(\n|$)">Make it readable and writable by the owner only</cyber-lab-goal>
+  <cyber-lab-goal goal-id="permissions_verified" kind="command" pattern="\b(ls[ \t]+-[a-zA-Z]*l[a-zA-Z]*|stat)\b[^\n]*secrets\.txt">Check the permissions</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: Create the secure-data directory</summary><p>The command that makes a directory is short for &quot;make directory&quot;.</p></details>
+  <details slot="hint"><summary>Hint: Create secrets.txt inside it</summary><p>touch creates an empty file if it does not exist yet.</p></details>
+  <details slot="hint"><summary>Hint: Make it readable and writable by the owner only</summary><p>chmod changes the mode. In number form, 6 means read and write, and 0 means nothing.</p></details>
+  <details slot="hint"><summary>Hint: Check the permissions</summary><p>The long-format listing of the file, ls -l secrets.txt, shows its permission string at the start of the line.</p></details>
+</cyber-lab>

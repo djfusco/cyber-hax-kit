@@ -1,0 +1,11 @@
+<cyber-lab lab-id="log-reading">
+  <h3 slot="title">Reading logs by eye</h3>
+  <cyber-lab-goal goal-id="attacker_ip" match="sha256:706061e647be3ba3551f24bf3ae1804bc2d09242c07d3105fb4d5ab980ec188f" match-lab="log-reading" prompt="Which external IP address is behind the attack?">The external IP behind the attack</cyber-lab-goal>
+  <cyber-lab-goal goal-id="first_host" match="sha256:f28997aac3f62fc6088dc1dbfe12f79ed12c5c715fd0baf6ef7228d5f1037f05" match-lab="log-reading" prompt="Which host did the attacker sign in to first?">The first server the attacker got into</cyber-lab-goal>
+  <cyber-lab-goal goal-id="new_account" match="sha256:58b5429f8dc9355ed061c7de8939043f34a41bb6fbf05c64a5cd11dc9e106d0d" match-lab="log-reading" prompt="What account did the attacker create?">The account made for persistence</cyber-lab-goal>
+  <cyber-lab-goal goal-id="exfil_destination" match="sha256:9237745fbe3dedb36fa2d4eb0a56fdaeb88ef00332e0c9cea4a1b47fec16f877" match-lab="log-reading" prompt="To which IP address did the large outbound transfer go?">Where the data went</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: The external IP behind the attack</summary><p>Addresses that start with 10. are inside the company. Look for one that is not.</p></details>
+  <details slot="hint"><summary>Hint: The first server the attacker got into</summary><p>Find the first &quot;Accepted password&quot; line from the outside address.</p></details>
+  <details slot="hint"><summary>Hint: The account made for persistence</summary><p>Look for the useradd line.</p></details>
+  <details slot="hint"><summary>Hint: Where the data went</summary><p>Look at the firewall line with the biggest bytes_out.</p></details>
+</cyber-lab>

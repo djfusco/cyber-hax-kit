@@ -9,7 +9,8 @@ import { I18NMixin } from "@haxtheweb/i18n-manager/lib/I18NMixin.js";
 import "@haxtheweb/simple-icon/lib/simple-icon-lite.js";
 import "@haxtheweb/simple-icon/lib/simple-icons.js";
 import { AnswerKeyWriter } from "./answer-key.js";
-import { parseMatch, LIMITS } from "./model.js";
+import { parseMatch, parseNeed, LIMITS } from "./model.js";
+import { compilePattern } from "./pattern.js";
 import { GOAL_STRINGS, fill } from "./strings.js";
 
 const STATUS = {
@@ -51,6 +52,9 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
     this.match = "";
     this.kind = "";
     this.prompt = "";
+    this.need = "";
+    this.pattern = "";
+    this.rubric = "";
     this.result = null;
     this.draft = "";
     this.editing = false;
@@ -77,6 +81,12 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
       match: { type: String },
       kind: { type: String },
       prompt: { type: String },
+      // "any N of these": how many different accepted answers are needed
+      need: { type: String },
+      // kind="command": a pattern for the tool's commands (lib/pattern.js)
+      pattern: { type: String },
+      // kind="judgement": sent to the AI, never shown (but in page source)
+      rubric: { type: String },
       // write-only: see answer-key.js. Never reflected, never saved.
       answer: { type: String, noAccessor: true },
       result: { type: Object, state: true },
@@ -193,6 +203,7 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
           outline-offset: var(--ddd-spacing-1);
         }
         .note,
+        .help,
         .author {
           margin: var(--ddd-spacing-2) 0 0;
           font-size: var(--ddd-font-size-4xs);
@@ -244,9 +255,18 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
 
   get goalKind() {
     if (this.hashes.length) return "answer";
-    return String(this.kind || "").toLowerCase() === "judgement"
-      ? "judgement"
-      : "none";
+    const kind = String(this.kind || "").toLowerCase();
+    if (kind === "command") return compilePattern(this.pattern).ok ? "command" : "none";
+    return kind === "judgement" ? "judgement" : "none";
+  }
+
+  get needCount() {
+    return parseNeed(this.need);
+  }
+
+  // "any N of these": the learner types a list
+  get named() {
+    return String(this.need == null ? "" : this.need).trim() !== "";
   }
 
   render() {
@@ -257,7 +277,7 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
     const st = r ? STATUS[r.status] : null;
     const note = r
       ? r.noteKey
-        ? this.t[r.noteKey]
+        ? fill(this.t[r.noteKey] || "", r.noteValues || {})
         : r.note
       : kind === "stale" && !this.editing
         ? this.t.goalStale
@@ -279,12 +299,17 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
       ${kind === "answer" && !this.editing
         ? html`<label for="answer"
               >${this.prompt || this.t.yourAnswer}</label
-            ><input
+            >${this.named
+              ? html`<p class="help" id="answer-help">
+                  ${fill(this.t.namedHelp, { need: this.needCount })}
+                </p>`
+              : nothing}<input
               id="answer"
               type="text"
               autocomplete="off"
               spellcheck="false"
               maxlength="${LIMITS.answer}"
+              aria-describedby="${this.named ? "answer-help" : nothing}"
               .value="${this.draft || ""}"
               @input="${this._input}"
               @keydown="${this._keydown}"
@@ -301,11 +326,21 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
       : kind === "stale"
         ? this.t.editStale
         : kind === "answer"
-          ? fill(this.t.editAnswer, { count: this.hashes.length })
-          : kind === "judgement"
-            ? this.t.editJudgement
-            : this.t.editNone;
+          ? this.named
+            ? fill(this.t.editNamed, {
+                need: this.needCount,
+                count: this.hashes.length,
+              })
+            : fill(this.t.editAnswer, { count: this.hashes.length })
+          : kind === "command"
+            ? fill(this.t.editCommand, { pattern: this.pattern })
+            : kind === "judgement"
+              ? this.t.editJudgement
+              : this.t.editNone;
     return html`<p class="author">${what}</p>
+      ${kind === "judgement" && String(this.rubric || "").trim()
+        ? html`<p class="author">${this.t.editRubric}</p>`
+        : nothing}
       ${this._authorNote
         ? html`<p class="author" role="status">
             ${this.t[this._authorNote]}

@@ -42,9 +42,28 @@ results are feedback for the learner, not proof for anyone else.
        before it is added.
        Capitals, spaces at the ends, quotes and a final full stop don't
        matter. **Answer box label** says what to type.
+     - **Name any N of these**: an accepted-answers goal with **How many
+       are needed** set. Add every answer that counts, one at a time. The
+       learner types several in one box, separated by commas, and the goal
+       is met when N different ones are accepted ("Partly" with fewer).
+       Each item counts as itself or as a word in it, so "from
+       203.0.113.77 at night" names the address.
+     - **A command the learner runs**: a **Command pattern** (a regular
+       expression, such as `\bchmod\s+600\b`) tested against the
+       commands the tool reports. Never against anything the learner types
+       in the page. Capitals don't matter, and each command is tested on its
+       own. The pattern is in the page source, and that's fine: it says
+       how, not an answer. Patterns are kept simple so they can't hang a
+       learner's browser: up to 300 characters, no nested repeats such as
+       `(a+)+`, no back-references or look-arounds. The lab lists a pattern
+       it refuses, and why, while you edit.
      - **Judged by the learner's AI**: for goals with no single answer
        ("explain why it is a risk"). The learner's own AI judges it from what
        they did in the tool. It is used only if the learner turns AI on.
+       **Rubric for the AI** says what counts as met. It is sent to the AI
+       with the goal and not shown on the page, but it **is in the page
+       source, so it isn't secret**: never put an answer in it. The AI must
+       still quote the learner's own work to mark it met.
 4. Add hints as details blocks (a summary line, then the hint) in the
    lab's **Hints** slot.
 
@@ -67,8 +86,12 @@ trying each one. That is fine for practice. Don't use these labs for grades.
   to judge the other goals. Each goal then shows Met, Partly or Not yet, in
   words and with an icon.
 - **Your AI** (OpenRouter with your own key, or Ollama on your computer) is
-  set up in the lab's AI settings. Your key is kept in the page's memory
-  only: closing or reloading the page means typing it again. **Remember my
+  set up once for the whole site: every lab's **AI settings** button opens
+  the same settings, and a site can also put them on a page with the
+  **Cyber lab AI settings** block (`<cyber-lab-settings>`). Your key is kept
+  in the page's memory only. Moving between the site's pages keeps it (a
+  HAX site doesn't reload between pages); closing or reloading the page, or
+  a new tab, means typing it again. **Remember my
   key** keeps it in this browser, where anything else on the site's web
   address can read it; leave it off on a shared computer. **Forget my key**
   clears it everywhere. It is never sent to the tool.
@@ -114,6 +137,8 @@ tool, never counted.
 | `lib/outcome.js` | The xAPI statement, and putting saved results back. |
 | `lib/answer-key.js` | The write-only "Add an accepted answer" setting. |
 | `lib/ai-store.js` | The learner's AI settings; the key in memory unless remembered. |
+| `lib/cyber-lab-settings.js` | The site's AI settings (`<cyber-lab-settings>`), and the one dialog every lab opens. |
+| `lib/pattern.js` | Command patterns: a linear-time matcher, never `RegExp` on the pattern. |
 | `lib/local.js` | Results and typed answers in this browser, as `cl--<lab id>`. |
 | `lib/ai-complete.js` | The learner's AI call, on the site's origin. |
 | `lib/strings.js` | English chrome for `this.t`. |
@@ -135,6 +160,33 @@ open: QUESTIONS 11 and 12 in hax-cyber-platform.
   HAX writes the field on every pause in typing. `match-lab` records the
   lab id the hashes were made with; when it differs from `lab-id` the goal
   is stale and never checked.
+- **Command patterns can't hang the page.** A pattern from the page and
+  commands from another origin are both untrusted, and a backtracking
+  `RegExp` can take forever on a pattern such as `(a+)+$`. So patterns
+  never reach `RegExp`: `lib/pattern.js` compiles a known subset into a
+  small automaton and runs it in time linear in the input (a Pike VM). It
+  caps the pattern at 300 characters and 2000 states, and refuses nested
+  quantifiers, back-references, look-arounds, named groups and `\p{}`.
+  Only the tool's `commands` are tested, never typed text, notes or
+  queries.
+- **The rubric is hidden, not secret.** It goes to the AI with its goal and
+  is never rendered, but it is in the page source. Grounding is unchanged:
+  quoting the rubric back is not evidence. A learner who reads the source
+  could still echo its phrases into the tool, so the AI would find them in
+  real evidence: a judged goal's outcome is a claim, not proof.
+- **Any N can't be won by guessing.** Each comma-separated item is matched
+  only as a whole (normalized), never word by word, so it counts for one
+  accepted answer at most, and repeating items adds nothing. More than `max(need × 3, need + 2)` items is
+  guessing: none are checked, and the learner is asked for their best N
+  (`namedCap` in `lib/check.js`). A `need` that isn't a whole number from 1
+  to 20 is reported to the author.
+- **A pattern never names an answer.** `test/no-answers-in-pages.test.js`
+  splits every pattern, hint, rubric and goal text into its words (regex
+  escapes dropped), and fails if one hashes to an answer of the same lab.
+- **One place for AI settings.** The provider and key fields are only in
+  `lib/cyber-lab-settings.js`. Each lab opens them in one shared dialog on
+  `document.body`, outside the page content, so HAX never saves it. The
+  key is still never in sessionStorage.
 - **AI settings and keys stay on the site's origin.** The AI call is made by
   `<cyber-lab>`, with `labs/shared/ai-settings.js` (part `check`). The tool
   gets only `theme` and `locale`. The OpenRouter key is kept in memory by
@@ -205,6 +257,12 @@ edit mode.
   evidence, AI replies and learner records.
 - `test/cyber-lab-save.test.js`: no answer text reaches the saved HTML,
   including a property test over random answers.
+- `test/cyber-lab-goal-kinds.test.js`: "any N of these", command goals, the
+  hidden rubric, and the AI settings in one place.
+- `test/cyber-lab-pattern.test.js`: the pattern matcher against `RegExp`
+  (a property test), hostile patterns refused, and the worst accepted
+  patterns on the largest evidence a tool may send.
+- `test/catalog-exercises.test.js`: the catalog's converted labs.
 
 `test/xapi/` vendors HAX's xAPI conformance check from haxtheweb/webcomponents.
 
@@ -232,5 +290,3 @@ throwaway and not in this repo. The screenshots are in
 
 - Translations: English only. Strings go through `this.t`, ready for
   `locales/`.
-- An indicator-style goal ("name 2 of these 3 facts") and command patterns,
-  which the catalog's `lab.yaml` uses. Phase 4 decides how they convert.

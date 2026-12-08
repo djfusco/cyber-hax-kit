@@ -89,11 +89,11 @@ export function restoreResults(lab, { record = null, local = null } = {}) {
   const put = (id, r) => {
     if (!known.has(id) || !r || !Object.hasOwn(RANK, r.status)) return
     const old = Object.hasOwn(results, id) ? results[id] : null
-    if (!old || RANK[r.status] > RANK[old.status]) results[id] = { status: r.status, how: r.how === 'answer' ? 'answer' : 'ai', note: typeof r.note === 'string' ? r.note.slice(0, 300) : '' }
+    if (!old || RANK[r.status] > RANK[old.status]) results[id] = { status: r.status, how: r.how === 'answer' || r.how === 'match' ? r.how : 'ai', note: typeof r.note === 'string' ? r.note.slice(0, 300) : '' }
   }
   if (local && local.goals && typeof local.goals === 'object') for (const id of Object.keys(local.goals)) put(id, local.goals[id])
   const rec = record && typeof record === 'object' ? record : null
-  if (rec) for (const id of metFromResponse(rec.response, lab)) put(id, { status: 'met', how: lab.goals.find((g) => g.id === id).kind === 'answer' ? 'answer' : 'ai' })
+  if (rec) for (const id of metFromResponse(rec.response, lab)) put(id, { status: 'met', how: { answer: 'answer', command: 'match' }[lab.goals.find((g) => g.id === id).kind] || 'ai' })
   const allMet = lab.goals.length > 0 && lab.goals.every((g) => Object.hasOwn(results, g.id) && results[g.id].status === 'met')
   return { results, done: allMet || !!(rec && rec.done === true) }
 }

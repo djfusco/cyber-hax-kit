@@ -36,11 +36,12 @@ goals:
   - id: extracted
     title: Extract it as dispatch.tsv
     demonstration: >
-      The learner ran a decompression command (xz -d, unxz or xz -dc with a
-      redirect) that produced /root/lab/dispatch.tsv.
+      The learner ran a decompression command (the format's own decompressor,
+      or its decompress option with a redirect) that produced
+      /root/lab/dispatch.tsv.
     weight: 20
     evidence: terminal
-    match: '\b(unxz|xzcat)\b|\bxz\s+-[a-zA-Z]*d'
+    match: '(\bun\w+|\b\w{2}cat|\s-[a-zA-Z]*d[a-zA-Z]*)\b[^\n]*dispatch\.bin[^\n]*>[ \t]*\S*dispatch\.tsv|\s-[a-zA-Z]*d[a-zA-Z]*\b[^\n]*dispatch\.tsv\.\w+'
   - id: first_records
     title: Show the first five records
     demonstration: >

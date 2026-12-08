@@ -30,6 +30,7 @@ import { buildSite } from '../src/build-site.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
 import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
+import { decodeFixture } from '../labs/shared/fixture.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -75,9 +76,18 @@ const structured = (t) => /[.:/@\-\s]/.test(t)
 const GIVEN = { 'suspicious-account': new Set(['m.okafor']) }
 const given = (labId, t) => Boolean(GIVEN[labId] && GIVEN[labId].has(t))
 
-/** Tokens the runner would try, plus every 1- to 5-word phrase. */
+/**
+ * The words inside regex-like text: escapes such as \b \s \d \w dropped, then
+ * split on anything not a letter or digit. "\bxz\s+-[a-zA-Z]*d" -> xz, a, za, z, d.
+ * A command pattern is in the page source, so a word in it counts as shown.
+ */
+export function regexRuns(text) {
+  return String(text || '').replace(/\\[bBsSdDwWntr]/g, ' ').split(/[^A-Za-z0-9]+/).map((w) => normalizeAnswer(w)).filter(Boolean)
+}
+
+/** Tokens the runner would try, every 1- to 5-word phrase, and the words inside regex-like text. */
 function candidates(text) {
-  const out = new Set(tokens(text))
+  const out = new Set([...tokens(text), ...regexRuns(text)])
   const words = text.split(/\s+/).filter(Boolean)
   for (let n = 1; n <= 5; n++) {
     for (let i = 0; i + n <= words.length; i++) {
@@ -89,6 +99,50 @@ function candidates(text) {
 }
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
+
+const wantedHashes = () => CATALOG.map((lab) => ({
+  id: lab.id,
+  hashes: new Map((lab.goals || lab.milestones || []).flatMap((g) => [
+    ...(g.answer_sha256 || []).map((h) => [h, g.id]),
+    ...((g.indicators && g.indicators.sha256) || []).map((h) => [h, g.id]),
+  ])),
+})).filter((l) => l.hashes.size)
+
+// The catalog's own <cyber-lab> HTML (catalog/**/exercise.html), which is
+// what authors now edit in HAX and what the wizard copies into sites.
+function exercises() {
+  const out = new Map()
+  for (const lab of CATALOG) {
+    const file = path.join('catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
+    out.set(file, { file, lab: lab.id, text: visible(fs.readFileSync(path.join(root, file), 'utf8')) })
+  }
+  return out
+}
+
+function leaksIn(pages, wanted) {
+  const leaks = []
+  const seen = new Map()
+  for (const { file, lab: owner, text } of pages.values()) {
+    for (const t of candidates(text)) {
+      for (const lab of wanted) {
+        const k = `${lab.id}:${t}`
+        let h = seen.get(k)
+        if (!h) { h = sha(k); seen.set(k, h) }
+        const goal = lab.hashes.get(h)
+        if (!goal || given(lab.id, t)) continue
+        if (owner === lab.id || structured(t)) leaks.push(`${file} (${owner || 'not a lab page'}): a token matches ${lab.id} goal ${goal}`)
+      }
+    }
+  }
+  return [...new Set(leaks)]
+}
+
+test('no catalog exercise (<cyber-lab> HTML) holds a token that hashes to its answers, in text or attributes', () => {
+  const pages = exercises()
+  assert.equal(pages.size, CATALOG.length)
+  for (const { text } of pages.values()) assert.ok(/sha256|kind|judgement|command/.test(text), 'attribute values are scanned too')
+  assert.deepEqual(leaksIn(pages, wantedHashes()), [], 'an exercise keeps only hashes, never an answer')
+})
 
 test('no generated page holds a token that hashes to a lab answer or indicator', () => {
   const pages = generated()
@@ -118,6 +172,92 @@ test('no generated page holds a token that hashes to a lab answer or indicator',
   assert.deepEqual([...new Set(leaks)], [], 'lab answers must be checked by the runner only, never shown in the site')
 })
 
+// Every piece of text a lab carries, per lab, against that lab's own hashes:
+// command patterns, hints, rubrics, prompts and goal text in exercise.html,
+// and every text field of lab.yaml (the old runner ships it, regexes too).
+// A pattern says how, never an answer: one that names an answer gives it away.
+function labTexts(lab) {
+  const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
+  const html = fs.readFileSync(file, 'utf8')
+  const parts = []
+  for (const m of html.matchAll(/\s(pattern|rubric|prompt)="([^"]*)"/g)) parts.push({ where: `exercise ${m[1]}`, text: decode(m[2]) })
+  for (const m of html.matchAll(/<cyber-lab-goal\b[^>]*>([\s\S]*?)<\/cyber-lab-goal>/g)) parts.push({ where: 'exercise goal text', text: decode(m[1].replace(/<[^>]+>/g, ' ')) })
+  for (const m of html.matchAll(/<details slot="hint">([\s\S]*?)<\/details>/g)) parts.push({ where: 'exercise hint', text: decode(m[1].replace(/<[^>]+>/g, ' ')) })
+  const walk = (v, where) => {
+    if (typeof v === 'string') parts.push({ where, text: v })
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, where))
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!/sha256$/.test(k)) walk(x, `lab.yaml ${k}`)
+  }
+  walk(lab, 'lab.yaml')
+  return parts
+}
+const exerciseHashes = (lab) => {
+  const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
+  return new Set([...fs.readFileSync(file, 'utf8').matchAll(/sha256:([0-9a-f]{64})/g)].map((m) => m[1]))
+}
+function labLeaks(lab, parts = labTexts(lab)) {
+  const own = new Set([...exerciseHashes(lab), ...((wantedHashes().find((l) => l.id === lab.id) || { hashes: new Map() }).hashes.keys())])
+  const leaks = []
+  for (const { where, text } of parts) {
+    for (const t of candidates(text)) if (own.has(sha(`${lab.id}:${t}`)) && !given(lab.id, t)) leaks.push(`${lab.id}: ${where} names an answer`)
+  }
+  return [...new Set(leaks)]
+}
+
+test('no pattern, hint, rubric or goal text names one of its own lab\'s answers (exercise.html and lab.yaml)', () => {
+  assert.deepEqual(regexRuns(String.raw`\b(unxz|xzcat)\b|\bxz\s+-[a-zA-Z]*d`), ['unxz', 'xzcat', 'xz', 'a', 'za', 'z', 'd'])
+  const leaks = CATALOG.flatMap((lab) => labLeaks(lab))
+  assert.deepEqual(leaks, [])
+})
+
+test('the per-lab check catches an answer hidden in a pattern', () => {
+  // the dispatch-bin format answer, planted as a word inside a regex: taken
+  // from the old pattern's own shape, so the answer is not written here
+  const lab = CATALOG.find((l) => l.id === 'dispatch-bin')
+  const planted = String.raw`\b(un` + 'x' + String.raw`z)\b|\b` + 'x' + String.raw`z\s+-[a-zA-Z]*d`
+  assert.ok(labLeaks(lab, [{ where: 'planted pattern', text: planted }]).length > 0)
+})
+
+// The committed fixtures (fixtures/*.json, not *.private.json) are public
+// too: a correct session in the clear is a walkthrough. A command that would
+// name an answer is stored as command_base64 and decoded at test time
+// (labs/shared/fixture.js), so every value of the raw file, as stored, is
+// scanned here. Keys are left out: they are the fixture format ("evidence"
+// is a key, and also an answer of the crypto lab).
+function committedFixtures() {
+  const out = []
+  for (const lab of CATALOG) {
+    const dir = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'fixtures')
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json') && !n.endsWith('.private.json')) : []) {
+      const values = []
+      const walk = (v) => {
+        if (typeof v === 'string') values.push(v)
+        else if (Array.isArray(v)) v.forEach(walk)
+        else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+      }
+      walk(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
+      out.push({ lab, file: `${lab.id}/fixtures/${f}`, parts: values.map((text) => ({ where: `${lab.id}/fixtures/${f}`, text })) })
+    }
+  }
+  return out
+}
+
+test('no committed fixture (fixtures/*.json) names one of its lab\'s answers in the clear', () => {
+  const all = committedFixtures()
+  assert.ok(all.length >= 6, `${all.length} fixtures read`)
+  const leaks = all.flatMap(({ lab, parts }) => labLeaks(lab, parts))
+  assert.deepEqual(leaks, [])
+})
+
+test('the fixture scan catches a plain command that names an answer', () => {
+  const lab = CATALOG.find((l) => l.id === 'dispatch-bin')
+  const fx = JSON.parse(fs.readFileSync(path.join(root, 'catalog/skills/dispatch-bin/fixtures/pass.json'), 'utf8'))
+  const enc = fx.evidence.commands.find((c) => c.command_base64)
+  assert.ok(enc, 'the answer-naming command is stored encoded')
+  const plain = JSON.stringify({ evidence: { commands: [{ command: decodeFixture(fx).evidence.commands.find((c) => c.command.endsWith('dispatch.tsv') && c.command.includes('>')).command }] } })
+  assert.ok(labLeaks(lab, [{ where: 'planted fixture', text: plain }]).length > 0)
+})
+
 const fixtures = []
 for (const kind of ['skills', 'missions']) {
   const dir = path.join(root, 'catalog', kind)
@@ -127,8 +267,8 @@ for (const kind of ['skills', 'missions']) {
   }
 }
 
-test('no real answer from the private fixtures appears in a generated page', { skip: fixtures.length ? false : 'no catalog/**/fixtures/*.private.json here (they are git-ignored; this runs on a machine that has them)' }, () => {
-  const pages = generated()
+test('no real answer from the private fixtures appears in a generated page or a catalog exercise', { skip: fixtures.length ? false : 'no catalog/**/fixtures/*.private.json here (they are git-ignored; this runs on a machine that has them)' }, () => {
+  const pages = new Map([...generated(), ...exercises()])
   const values = []
   for (const { id, data } of fixtures) {
     for (const v of Object.values((data.evidence && data.evidence.answers) || {})) values.push({ id, v: normalizeAnswer(v) })
@@ -148,4 +288,15 @@ test('no real answer from the private fixtures appears in a generated page', { s
     }
   }
   assert.deepEqual([...new Set(leaks)], [])
+})
+
+test('the scan does catch an answer planted in an exercise attribute', () => {
+  // the crypto lab's first challenge is Base64; decoding its prompt gives
+  // the answer, so this test plants it without writing it here
+  const lab = CATALOG.find((l) => l.id === 'crypto-basics')
+  const prompt = lab.goals.find((g) => g.id === 'base64').prompt
+  const planted = Buffer.from(prompt.split(': ')[1].split(' ')[0], 'base64').toString('utf8')
+  const html = `<cyber-lab lab-id="crypto-basics"><cyber-lab-goal goal-id="base64" prompt="Type ${planted}">x</cyber-lab-goal></cyber-lab>`
+  const pages = new Map([['planted', { file: 'planted.html', lab: 'crypto-basics', text: visible(html) }]])
+  assert.ok(leaksIn(pages, wantedHashes()).length > 0)
 })

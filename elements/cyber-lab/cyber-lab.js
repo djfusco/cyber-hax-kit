@@ -15,6 +15,7 @@ import * as aiSettings from "../../labs/shared/ai-settings.js";
 import * as aiStore from "./lib/ai-store.js";
 import * as local from "./lib/local.js";
 import "./lib/cyber-lab-goal.js";
+import { CHANGED as AI_CHANGED, openAiSettings } from "./lib/cyber-lab-settings.js";
 import { AiError, PART, aiReady, complete } from "./lib/ai-complete.js";
 import { checkLab, needsAi } from "./lib/check.js";
 import "../lab-embed/lab-embed.js";
@@ -84,7 +85,6 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._directions = false;
     this._toolState = { phase: "none" };
     this._ai = aiStore.load(globalThis);
-    this._aiMessage = "";
     this._record = null;
     this._recordMessage = "";
     this._done = false;
@@ -115,7 +115,6 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
       _directions: { type: Boolean, state: true },
       _toolState: { type: Object, state: true },
       _ai: { type: Object, state: true },
-      _aiMessage: { type: String, state: true },
       _record: { type: Object, state: true },
       _recordMessage: { type: String, state: true },
     };
@@ -128,6 +127,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this.addEventListener("cyber-lab-goal-submit", this._onGoalSubmit);
     this.addEventListener("cyber-lab-goal-ready", this._onGoalReady);
     globalThis.addEventListener("storage", this._onStorage);
+    globalThis.addEventListener(AI_CHANGED, this._onStorage);
     this._observer = new MutationObserver(() => this._readLab());
     this._observer.observe(this, {
       childList: true,
@@ -143,6 +143,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this.removeEventListener("cyber-lab-goal-submit", this._onGoalSubmit);
     this.removeEventListener("cyber-lab-goal-ready", this._onGoalReady);
     globalThis.removeEventListener("storage", this._onStorage);
+    globalThis.removeEventListener(AI_CHANGED, this._onStorage);
     if (this._observer) this._observer.disconnect();
     super.disconnectedCallback();
   }
@@ -418,19 +419,13 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
         : "";
   }
 
-  // ------------------------------------------------------------ AI panel
+  // ------------------------------------------------------------ AI settings
+  //
+  // The settings are the site's, not this lab's: every lab opens the same
+  // dialog (lib/cyber-lab-settings.js), and the key stays in page memory.
 
-  _aiChange(field, value) {
-    let all = aiStore.load(globalThis);
-    if (field === "remember") all = { ...all, remember: !!value };
-    else all = aiSettings.updatePart(all, PART, { [field]: value });
-    this._ai = aiStore.save(all, globalThis);
-    this._aiMessage = this.t.aiSaved;
-  }
-
-  _aiForget() {
-    this._ai = aiStore.forget(globalThis);
-    this._aiMessage = this.t.aiForgotten;
+  _openAi(e) {
+    openAiSettings(e && e.currentTarget ? e.currentTarget : null);
   }
 
   _clearMine() {
@@ -738,7 +733,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
         ${lab.problems.map(
           (p) =>
             html`<li>
-              ${fill(this.t[`problem-${p.code}`] || p.code, {
+              ${fill(this.t[`problem-${p.code}${p.reason ? `-${p.reason}` : ''}`] || this.t[`problem-${p.code}`] || p.code, {
                 goal: p.goal || "",
                 was: p.was || "",
               })}
@@ -769,92 +764,19 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
       ollama: this.t.aiOllama,
       openrouter: this.t.aiOpenrouter,
     };
-    return html`<p class="help" id="ai-notice">
+    return html`<div class="ai">
+      <p class="help" id="ai-notice">
         ${ready
           ? fill(this.t.aiWillSend, { where })
           : fill(this.t.aiNotSet, { count })}
       </p>
-      <details class="ai">
-        <summary>${fill(this.t.aiSummary, { provider: names[p.provider] })}</summary>
-        <div class="field">
-          <label for="ai-provider">${this.t.aiProvider}</label>
-          <select
-            id="ai-provider"
-            @change="${(e) => this._aiChange("provider", e.target.value)}"
-          >
-            ${aiSettings.PROVIDERS.map(
-              (v) =>
-                html`<option value="${v}" ?selected="${p.provider === v}">
-                  ${names[v]}
-                </option>`,
-            )}
-          </select>
-        </div>
-        ${p.provider === "ollama"
-          ? html`<div class="field">
-                <label for="ai-ollama-url">${this.t.aiOllamaUrl}</label>
-                <input
-                  id="ai-ollama-url"
-                  type="url"
-                  spellcheck="false"
-                  .value="${all.ollamaUrl}"
-                  @change="${(e) => this._aiChange("ollamaUrl", e.target.value)}"
-                />
-              </div>
-              <div class="field">
-                <label for="ai-ollama-model">${this.t.aiModel}</label>
-                <input
-                  id="ai-ollama-model"
-                  type="text"
-                  spellcheck="false"
-                  .value="${p.ollamaModel}"
-                  @change="${(e) =>
-                    this._aiChange("ollamaModel", e.target.value)}"
-                />
-              </div>`
-          : nothing}
-        ${p.provider === "openrouter"
-          ? html`<div class="field">
-                <label for="ai-key">${this.t.aiKey}</label>
-                <input
-                  id="ai-key"
-                  type="password"
-                  autocomplete="off"
-                  spellcheck="false"
-                  .value="${all.openrouterKey}"
-                  @change="${(e) =>
-                    this._aiChange("openrouterKey", e.target.value)}"
-                />
-                <p class="help">${this.t.aiKeyHelp}</p>
-                <button @click="${() => this._aiForget()}">
-                  ${this.t.aiForget}
-                </button>
-              </div>
-              <div class="field">
-                <label for="ai-or-model">${this.t.aiModel}</label>
-                <input
-                  id="ai-or-model"
-                  type="text"
-                  spellcheck="false"
-                  .value="${p.openrouterModel}"
-                  @change="${(e) =>
-                    this._aiChange("openrouterModel", e.target.value)}"
-                />
-              </div>
-              <p class="help">${this.t.aiCloudWarning}</p>`
-          : nothing}
-        <div class="field">
-          <label class="check"
-            ><input
-              type="checkbox"
-              .checked="${all.remember}"
-              @change="${(e) => this._aiChange("remember", e.target.checked)}"
-            /><span>${this.t.aiRemember}</span></label
-          >
-          <p class="help">${this.t.aiRememberHelp}</p>
-        </div>
-        <p class="help" role="status">${this._aiMessage}</p>
-      </details>`;
+      <p class="help">
+        ${fill(this.t.aiSummary, { provider: names[p.provider] })}
+      </p>
+      <button type="button" id="ai-open" @click="${this._openAi}">
+        ${this.t.aiButton}
+      </button>
+    </div>`;
   }
 
   renderRecord() {

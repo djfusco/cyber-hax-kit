@@ -3,6 +3,14 @@
 //
 // 1. Answer goals: the learner's typed answer is normalized and hashed with
 //    the lab id, and the hash is compared with the goal's match list. No AI.
+//    A goal with need="N" reads the answer as a list (commas,
+//    semicolons or new lines), matches each item only as a whole, and is met
+//    when N different items are in the match list; fewer than N but at
+//    least one is "partly" (namedCount).
+//    More than namedCap(N) items is guessing, so none are checked.
+// 1b. Command goals: met when one of the commands the tool sent matches the
+//    goal's pattern (lib/pattern.js, linear time). The learner's typed text
+//    is never tested. No tool evidence: not yet.
 // 2. Judgement goals: the learner's own AI judges them (labs/shared/assess.js),
 //    only when `complete` is given. The AI is sent only what the tool sent
 //    (commands, queries, notes), never the learner's typed answers.
@@ -17,7 +25,41 @@
 // "met" point at real text. Outcomes are claims, not proof.
 
 import { checkProgress, redactPersonal, STATUSES } from '../../../labs/shared/assess.js'
+import { normalizeAnswer, sha256hex } from '../../../labs/shared/hash.js'
 import { LIMITS, toAssessLab } from './model.js'
+import { anyCommandMatches } from './pattern.js'
+
+/** The most items read from one any-N answer. */
+export const NAMED_LIMITS = Object.freeze({ items: 40 })
+
+/**
+ * The most answers a learner may give at once for a goal that needs `need`.
+ * More than this is guessing: nothing is checked, and the learner is asked
+ * for their best `need`.
+ */
+export const namedCap = (need) => Math.max(need * 3, need + 2)
+
+/**
+ * How many different accepted answers a typed list names: the answer is
+ * split on commas, semicolons and new lines, and each item is matched only
+ * as a whole (normalized), never word by word. So an item is one answer at
+ * most, a pile of guesses in one item matches nothing, and repeating a list
+ * adds nothing (the same item twice is one answer).
+ * More items than namedCap(need): { found: 0, tooMany: true }, none checked.
+ * Never sent anywhere.
+ */
+export async function namedCount(labId, typed, hashes, need = 1) {
+  const wanted = new Set(hashes)
+  const found = new Set()
+  const items = String(typed == null ? '' : typed).slice(0, LIMITS.answer).split(/[,;\n]+/).filter((x) => x.trim())
+  if (items.length > namedCap(need)) return { found: 0, tooMany: true }
+  for (const item of new Set(items.slice(0, NAMED_LIMITS.items).map(normalizeAnswer))) {
+    if (!item) continue
+    const h = await sha256hex(`${labId}:${item}`)
+    if (wanted.has(h)) found.add(h)
+  }
+  return { found: found.size, tooMany: false }
+}
 
 const text = (v) => (typeof v === 'string' ? v : '')
 const texts = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
@@ -74,8 +116,10 @@ export async function checkLab(lab, { tool = null, answers = {}, complete = null
   const assessLab = toAssessLab(lab)
   const answerGoals = assessLab.goals.filter((g) => g.evidence === 'answer')
   const judged = assessLab.goals.filter((g) => g.evidence !== 'answer')
-  const typedEv = answerEvidence(answers, answerGoals.map((g) => g.id))
+  const typedIds = lab.goals.filter((g) => g.kind === 'answer').map((g) => g.id)
+  const typedEv = answerEvidence(answers, typedIds)
   const typed = (id) => get(typedEv.answers, id) || ''
+  const commands = toolEvidence(tool).commands
   // two checks, so the AI never sees a typed answer
   const a = await checkProgress({ ...assessLab, goals: answerGoals }, typedEv, null)
   const j = judged.length
@@ -85,6 +129,24 @@ export async function checkLab(lab, { tool = null, answers = {}, complete = null
   for (const g of lab.goals) {
     if (g.kind === 'none' || g.kind === 'stale') {
       results[g.id] = { status: 'not_yet', how: 'answer', note: '', noteKey: g.kind === 'stale' ? 'goalStale' : 'goalUnchecked' }
+      continue
+    }
+    if (g.kind === 'command') {
+      const seen = anyCommandMatches(g.pattern, commands)
+      results[g.id] = { status: seen ? 'met' : 'not_yet', how: 'match', note: '', noteKey: seen ? 'commandSeen' : tool ? 'commandNotYet' : 'commandNoTool' }
+      continue
+    }
+    if (g.kind === 'answer' && g.named) {
+      const text = typed(g.id)
+      const { found, tooMany } = text.trim() ? await namedCount(lab.id, text, g.hashes, g.need) : { found: 0, tooMany: false }
+      const status = found >= g.need ? 'met' : found > 0 ? 'partly' : 'not_yet'
+      results[g.id] = {
+        status,
+        how: 'answer',
+        note: '',
+        noteKey: tooMany ? 'namedTooMany' : status === 'met' ? 'namedAll' : status === 'partly' ? 'namedSome' : text.trim() ? 'namedNone' : 'answerMissing',
+        noteValues: { found, need: g.need },
+      }
       continue
     }
     const got = get(g.kind === 'answer' ? a.results : j.results, g.id) || { status: 'not_yet', how: g.kind === 'answer' ? 'answer' : 'ai', note: '' }

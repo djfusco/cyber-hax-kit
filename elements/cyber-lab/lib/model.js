@@ -7,7 +7,9 @@
 //   <cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-version="1.2.0">
 //     <h3 slot="title">Find the world-writable file</h3>
 //     <cyber-lab-goal goal-id="find-file" match="sha256:..." match-lab="linux-file-permissions">Find the file anyone can write to.</cyber-lab-goal>
-//     <cyber-lab-goal goal-id="explain" kind="judgement">Explain why it is a risk.</cyber-lab-goal>
+//     <cyber-lab-goal goal-id="name-two" match="sha256:... sha256:... sha256:..." need="2">Name two of the three hosts.</cyber-lab-goal>
+//     <cyber-lab-goal goal-id="list" kind="command" pattern="\bls\s+-[a-z]*l">List the folder with permissions.</cyber-lab-goal>
+//     <cyber-lab-goal goal-id="explain" kind="judgement" rubric="Names the file and says who can change it.">Explain why it is a risk.</cyber-lab-goal>
 //     <details slot="hint"><summary>Hint</summary><p>Look at find -perm.</p></details>
 //   </cyber-lab>
 //
@@ -16,9 +18,23 @@
 // match-lab says which lab id the hashes were made with. When the lab id
 // changes, those hashes can never match again: the goal is "stale" until the
 // author types its answers again.
+//
+// Four ways a goal is checked (`kind` in what readGoal returns):
+//   answer     the learner types an answer; its hash must be in `match`.
+//              With need="N" the learner names things in a list, and N
+//              different ones must be in `match` ("any N of these"). Each
+//              item counts as itself or as a token in it (an address in a
+//              sentence). Without need, the whole answer must match.
+//   command    kind="command": a command the tool reports matches `pattern`
+//              (lib/pattern.js, linear time). Never the learner's typed text.
+//   judgement  kind="judgement": the learner's own AI judges it, from what
+//              the tool sent. `rubric` is sent to the AI with the goal and
+//              never shown; it is in the page source, so it is not secret.
+//   none       nothing to check against (listed for the author).
 
 import { answerHash, normalizeAnswer } from '../../../labs/shared/hash.js'
 import { plainText } from '../../../labs/shared/hax-lab.js'
+import { compilePattern } from './pattern.js'
 
 // 60, not 64: this browser keeps a lab's progress as "cl--<lab id>" (local.js)
 export const LAB_ID = /^[a-z0-9][a-z0-9-]{0,59}$/
@@ -37,9 +53,23 @@ export const LIMITS = Object.freeze({
   prompt: 200, // the label of a goal's answer box
   hashes: 20, // accepted answers per goal
   answer: 500, // characters of a learner's typed answer (labs/shared/work.js)
+  rubric: 2000, // characters of a judgement goal's hidden rubric
 })
 
-export const KINDS = Object.freeze(['answer', 'judgement', 'none', 'stale'])
+export const KINDS = Object.freeze(['answer', 'command', 'judgement', 'none', 'stale'])
+
+/** A need attribute: a whole number from 1 to LIMITS.hashes, else 1. */
+/** Whether a need attribute is a whole number from 1 to LIMITS.hashes (empty is fine: not a list). */
+export function needIsValid(value) {
+  const v = String(value == null ? '' : value).trim()
+  return v === '' || (/^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= LIMITS.hashes)
+}
+
+export function parseNeed(value) {
+  const v = String(value == null ? '' : value).trim()
+  if (!/^\d{1,3}$/.test(v)) return 1
+  return Math.min(Math.max(Number(v), 1), LIMITS.hashes)
+}
 
 const attr = (el, name) => {
   try {
@@ -109,15 +139,29 @@ export function readGoal(el) {
   const id = attr(el, 'goal-id').trim()
   const hashes = parseMatch(attr(el, 'match'))
   const asked = attr(el, 'kind').trim().toLowerCase()
-  const kind = hashes.length ? 'answer' : asked === 'judgement' ? 'judgement' : 'none'
+  const pattern = attr(el, 'pattern').trim()
+  let kind = 'none'
+  let patternError = ''
+  if (hashes.length) kind = 'answer'
+  else if (asked === 'command') {
+    const p = compilePattern(pattern)
+    if (p.ok) kind = 'command'
+    else patternError = p.error
+  } else if (asked === 'judgement') kind = 'judgement'
   return {
     id,
     kind,
     hashes,
+    need: parseNeed(attr(el, 'need')),
+    named: attr(el, 'need').trim() !== '',
+    needRaw: needIsValid(attr(el, 'need')) ? '' : oneLine(attr(el, 'need'), 40) || '?',
+    pattern: kind === 'command' ? pattern : '',
+    patternError,
+    rubric: plainText(attr(el, 'rubric').slice(0, LIMITS.rubric * 4), LIMITS.rubric).trim(),
     matchLab: attr(el, 'match-lab').trim(),
     text: oneLine(textOf(el), LIMITS.goalText),
     prompt: oneLine(attr(el, 'prompt'), LIMITS.prompt),
-    both: hashes.length > 0 && asked === 'judgement',
+    both: hashes.length > 0 && (asked === 'judgement' || asked === 'command'),
   }
 }
 
@@ -158,9 +202,22 @@ export function readLab(el) {
       kind = 'stale'
       problems.push({ code: 'goal-stale', goal: g.id, was: oneLine(g.matchLab, 64) })
     }
-    if (kind === 'none') problems.push({ code: 'goal-unchecked', goal: g.id })
+    if (g.patternError) problems.push({ code: 'goal-pattern', goal: g.id, was: g.patternError })
+    else if (kind === 'none') problems.push({ code: 'goal-unchecked', goal: g.id })
     if (g.both && kind === 'answer') problems.push({ code: 'goal-both', goal: g.id })
-    goals.push({ id: g.id, kind, hashes: kind === 'stale' ? [] : g.hashes, text: g.text, prompt: g.prompt })
+    if (g.needRaw) problems.push({ code: 'goal-need', goal: g.id, was: g.needRaw, reason: 'number' })
+    else if (kind === 'answer' && g.need > g.hashes.length) problems.push({ code: 'goal-need', goal: g.id, was: String(g.need) })
+    goals.push({
+      id: g.id,
+      kind,
+      hashes: kind === 'stale' ? [] : g.hashes,
+      need: kind === 'answer' ? g.need : 1,
+      named: kind === 'answer' && g.named,
+      pattern: g.pattern,
+      rubric: kind === 'judgement' ? g.rubric : '',
+      text: g.text,
+      prompt: g.prompt,
+    })
   }
   return {
     id,
@@ -173,10 +230,12 @@ export function readLab(el) {
 }
 
 /**
- * The lab in the shape labs/shared/assess.js checks. Answer goals compare a
- * hash; judgement goals go to the learner's AI with the goal text as what
- * counts. Goals with nothing to check against, or stale hashes, are left out
- * (checkLab marks them itself), so they are never sent to an AI.
+ * The lab in the shape labs/shared/assess.js checks. Answer goals without
+ * need compare a hash; judgement goals go to the learner's AI with
+ * the rubric (or, without one, the goal text) as what counts. "Any N"
+ * goals, command goals, goals with nothing to check against
+ * and stale hashes are left out: checkLab decides them itself, so they are
+ * never sent to an AI.
  */
 export function toAssessLab(lab) {
   return {
@@ -185,9 +244,9 @@ export function toAssessLab(lab) {
     title: lab.title || lab.id,
     pass_score: 100,
     goals: lab.goals
-      .filter((g) => g.kind === 'answer' || g.kind === 'judgement')
+      .filter((g) => (g.kind === 'answer' && !g.named) || g.kind === 'judgement')
       .map((g) => (g.kind === 'answer'
         ? { id: g.id, title: g.text, evidence: 'answer', answer_sha256: g.hashes }
-        : { id: g.id, title: g.text, demonstration: g.text })),
+        : { id: g.id, title: g.text, demonstration: g.rubric || g.text })),
   }
 }
