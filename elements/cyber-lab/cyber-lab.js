@@ -733,7 +733,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
         ${lab.problems.map(
           (p) =>
             html`<li>
-              ${fill(this.t[`problem-${p.code}`] || p.code, {
+              ${fill(this.t[`problem-${p.code}${p.reason ? `-${p.reason}` : ''}`] || this.t[`problem-${p.code}`] || p.code, {
                 goal: p.goal || "",
                 was: p.was || "",
               })}

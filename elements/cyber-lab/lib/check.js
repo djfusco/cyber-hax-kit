@@ -6,6 +6,7 @@
 //    A goal with need="N" reads the answer as a list (commas,
 //    semicolons or new lines) and is met when N different items are in the
 //    match list; fewer than N but at least one is "partly" (namedCount).
+//    More than namedCap(N) items is guessing, so none are checked.
 // 1b. Command goals: met when one of the commands the tool sent matches the
 //    goal's pattern (lib/pattern.js, linear time). The learner's typed text
 //    is never tested. No tool evidence: not yet.
@@ -31,27 +32,40 @@ import { anyCommandMatches } from './pattern.js'
 export const NAMED_LIMITS = Object.freeze({ items: 40, candidates: 200 })
 
 /**
+ * The most answers a learner may give at once for a goal that needs `need`.
+ * More than this is guessing: nothing is checked, and the learner is asked
+ * for their best `need`.
+ */
+export const namedCap = (need) => Math.max(need * 3, need + 2)
+
+/**
  * How many different accepted answers a typed list names: the answer is
  * split on commas, semicolons and new lines, and each item counts as itself
  * (normalized) or as any token in it (an address, a name in a sentence), the
- * way the old mission indicators were read. Returns the number of different
- * hashes found. Never sent anywhere.
+ * way the old mission indicators were read. Each item counts for one accepted
+ * answer at most, so a pile of guesses in one item is still one answer.
+ * More items than namedCap(need): { found: 0, tooMany: true }, none checked.
+ * Never sent anywhere.
  */
-export async function namedCount(labId, typed, hashes) {
+export async function namedCount(labId, typed, hashes, need = 1) {
   const wanted = new Set(hashes)
   const found = new Set()
   const seen = new Set()
-  const items = String(typed == null ? '' : typed).slice(0, LIMITS.answer).split(/[,;\n]+/).slice(0, NAMED_LIMITS.items)
-  for (const item of items) {
+  const items = String(typed == null ? '' : typed).slice(0, LIMITS.answer).split(/[,;\n]+/).filter((x) => x.trim())
+  if (items.length > namedCap(need)) return { found: 0, tooMany: true }
+  for (const item of items.slice(0, NAMED_LIMITS.items)) {
     for (const c of [normalizeAnswer(item), ...tokens(item)]) {
       if (!c || seen.has(c)) continue
-      if (seen.size >= NAMED_LIMITS.candidates) return found.size
+      if (seen.size >= NAMED_LIMITS.candidates) return { found: found.size, tooMany: false }
       seen.add(c)
       const h = await sha256hex(`${labId}:${c}`)
-      if (wanted.has(h)) found.add(h)
+      if (wanted.has(h) && !found.has(h)) {
+        found.add(h)
+        break // one accepted answer per item
+      }
     }
   }
-  return found.size
+  return { found: found.size, tooMany: false }
 }
 
 const text = (v) => (typeof v === 'string' ? v : '')
@@ -131,13 +145,13 @@ export async function checkLab(lab, { tool = null, answers = {}, complete = null
     }
     if (g.kind === 'answer' && g.named) {
       const text = typed(g.id)
-      const found = text.trim() ? await namedCount(lab.id, text, g.hashes) : 0
+      const { found, tooMany } = text.trim() ? await namedCount(lab.id, text, g.hashes, g.need) : { found: 0, tooMany: false }
       const status = found >= g.need ? 'met' : found > 0 ? 'partly' : 'not_yet'
       results[g.id] = {
         status,
         how: 'answer',
         note: '',
-        noteKey: status === 'met' ? 'namedAll' : status === 'partly' ? 'namedSome' : text.trim() ? 'namedNone' : 'answerMissing',
+        noteKey: tooMany ? 'namedTooMany' : status === 'met' ? 'namedAll' : status === 'partly' ? 'namedSome' : text.trim() ? 'namedNone' : 'answerMissing',
         noteValues: { found, need: g.need },
       }
       continue
