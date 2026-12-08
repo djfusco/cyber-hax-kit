@@ -224,6 +224,10 @@ globalThis.cyberKitEvidence = evidenceNow
 const hostOrigin = hostOriginFromPage(globalThis)
 if (hostOrigin) {
   const lab = createLab({ hostOrigin, goals: socGoals(CATALOG), evidence: () => protocolEvidence(evidenceNow()) })
+  // Say so plainly: the page around this console sees the learner's work here.
+  const notice = $('#host-notice')
+  notice.textContent = `The page this console is in (${hostOrigin}) can see your searches and chat here. Your AI settings and key are never shared with it.`
+  notice.hidden = false
   // the body's own height, not the viewport's, so the frame can shrink too
   let last = -1
   const sendHeight = () => {

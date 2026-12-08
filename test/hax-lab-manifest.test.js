@@ -156,6 +156,12 @@ test('the console starts the lab side only with a host origin, and goals match t
   const app = read('labs/soc/app.js')
   assert.match(app, /const hostOrigin = hostOriginFromPage\(globalThis\)\nif \(hostOrigin\) \{/)
   assert.match(app, /createLab\(\{ hostOrigin, goals: socGoals\(CATALOG\), evidence: \(\) => protocolEvidence\(evidenceNow\(\)\) \}\)/)
+  // when connected, a plain text notice says the page can see the learner's work
+  assert.match(read('labs/soc/index.html'), /<p id="host-notice" class="note warn" hidden><\/p>/)
+  const body = app.slice(app.indexOf('if (hostOrigin) {'))
+  assert.match(body, /notice\.textContent = `The page this console is in \(\$\{hostOrigin\}\) can see your searches and chat here\./)
+  assert.match(body, /notice\.hidden = false/)
+  assert.doesNotMatch(app, /innerHTML/)
   assert.deepEqual(socGoals(CATALOG), socManifest({ origin: 'https://x.example', version: '1.0.0' }).goals)
 })
 
