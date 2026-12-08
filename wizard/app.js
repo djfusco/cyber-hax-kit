@@ -3,15 +3,16 @@
 // The site itself is built by the same pure functions the Node tests use
 // (src/build-site.js, src/build-config.js). Nothing the visitor chooses or
 // types is sent anywhere: the only network requests this page makes are
-// loading HAX's own scripts (open-in-hax.js, hax-site-check.js, DDD styles),
-// and the finished zip goes to the HAX tab only after the person allows it
-// there.
+// loading HAX's own scripts (hax-site-check.js, DDD styles), and the
+// finished zip goes to the HAX tab only after the person allows it there
+// (src/handoff.js: Open in HAX, with the Kit and its lineage).
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
 import { AI_CHOICES, AI_PARTS, DEFAULT_ANSWERS, DOCKER_LAB, DOCKER_MISSION, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
 import { buildSite, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
+import { openInHax } from '../src/handoff.js'
 
 const $ = (sel) => document.querySelector(sel)
 // Where this Kit is published: the labs are embedded from here (see src/kit-links.js).
@@ -230,6 +231,12 @@ $('#wizard').addEventListener('change', (e) => {
     if (!t.checked) a.aiParts = {}
   } else if (t.name === 'aiPart') a.aiParts = { ...a.aiParts, [t.dataset.part]: t.value }
   else if (t.name === 'docker') a.docker = t.checked
+  else if (t.name === 'embedsOnly') {
+    a.embedsOnly = t.checked
+    state.answers = normalizeAnswers(a)
+    if (state.step === TOTAL) prepareSite()
+    return
+  }
   else if (t.name === 'labs') {
     state.labsTouched = true
     state.preset = ''
@@ -255,7 +262,7 @@ for (const b of document.querySelectorAll('#stepper button')) b.addEventListener
 
 // ---------------------------------------------------------------- build, check, hand off
 let built = null // { name, zip: Blob, title, ok }
-let hax = { target: '', openInHax: null, check: null }
+let hax = { target: '', check: null }
 
 function setResult(text, kind) {
   const r = $('#result')
@@ -265,13 +272,9 @@ function setResult(text, kind) {
 
 async function loadHax() {
   const target = $('#target').value
-  hax = { target, openInHax: null, check: null }
-  const [open, check] = await Promise.allSettled([
-    import(new URL('open-in-hax.js', target).href),
-    import(new URL('hax-site-check.js', target).href),
-  ])
+  hax = { target, check: null }
+  const [check] = await Promise.allSettled([import(new URL('hax-site-check.js', target).href)])
   if (hax.target !== target) return
-  hax.openInHax = open.status === 'fulfilled' ? open.value.openInHax : null
   hax.check = check.status === 'fulfilled' && globalThis.HAXSiteCheck ? globalThis.HAXSiteCheck : null
   if (state.step === TOTAL) prepareSite()
 }
@@ -323,13 +326,9 @@ const RESULTS = {
 
 $('#open-hax').addEventListener('click', async () => {
   if (!built || !built.ok) return
-  if (!hax.openInHax) {
-    setResult(`Could not load HAX from ${hax.target}. Check your connection, or use the download.`, 'bad')
-    return
-  }
   setResult('Opening HAX in a new tab. Allow the import there to open your site.', '')
   const site = built
-  const res = await hax.openInHax({ getSite: async () => site.zip, title: site.title, generator: 'Cyber Kit Generator', target: hax.target })
+  const res = await openInHax({ zip: site.zip, title: site.title, target: hax.target || $('#target').value, kitBase: KIT_URL, generator: { name: 'Cyber Kit Generator', url: KIT_URL } })
   if (res && res.ok) {
     setResult(`Your site "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
   } else {

@@ -3,15 +3,21 @@ import assert from 'node:assert/strict'
 import { LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
 import { kitBase, kitLinks } from '../src/kit-links.js'
 import { buildConfig } from '../src/build-config.js'
-import { buildSite, outline } from '../src/build-site.js'
-import { HAX_ELEMENTS, HTML_ELEMENTS, MACHINES, buildAndCheck, tagsIn } from './_helpers.js'
+import { CUSTOM_CODE_PATH, buildSite, carriesCode, outline } from '../src/build-site.js'
+import { HAX_ELEMENTS, HTML_ELEMENTS, KIT_ELEMENTS, MACHINES, buildAndCheck, tagsIn } from './_helpers.js'
 
 for (const preset of PRESETS) {
   for (const [machineName, machine] of Object.entries(MACHINES)) {
     test(`preset ${preset.id} on ${machineName} passes hax-site-check with no problems`, () => {
       const { result, siteJson, files, plan: p } = buildAndCheck({ ...machine, labs: preset.labs, goal: preset.goal })
       assert.equal(result.ok, true, JSON.stringify(result.problems))
-      assert.deepEqual(result.problems, [], 'no errors and no warnings (no custom JavaScript)')
+      // the one warning: the site carries the lab elements as its own code, and says so
+      const expected = carriesCode(p) ? [{ code: 'CUSTOM_CODE', path: CUSTOM_CODE_PATH }] : []
+      assert.deepEqual(result.problems.map((x) => ({ code: x.code, path: x.path })), expected, 'no errors, and no warning but CUSTOM_CODE')
+      assert.equal(carriesCode(p), p.exercises.length > 0)
+      const embeds = buildAndCheck({ ...machine, labs: preset.labs, goal: preset.goal, embedsOnly: true })
+      assert.deepEqual(embeds.result.problems, [], 'embeds only: no warnings at all (no custom JavaScript)')
+      assert.ok(!(CUSTOM_CODE_PATH in embeds.files))
       assert.ok(siteJson.items.length >= 8)
       for (const item of siteJson.items) assert.ok(files[item.location], `page file for ${item.slug}`)
       for (const id of p.labs) assert.ok(siteJson.items.some((i) => i.slug === labSlug(id)), `lab page ${id}`)
@@ -57,9 +63,10 @@ test('ids are stable: same site id and answers give the same files', () => {
 
 test('pages use only real HAX elements and plain HTML (no invented tags)', () => {
   const { files } = buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32 }, { siteId: 's', now: 1 })
+  assert.ok(CUSTOM_CODE_PATH in files, 'the Kit elements come with the site')
   for (const [p, html] of Object.entries(files)) {
     if (!p.endsWith('.html')) continue
-    for (const tag of tagsIn(html)) assert.ok(HAX_ELEMENTS.has(tag) || HTML_ELEMENTS.has(tag), `${p}: <${tag}> is not an allowed element`)
+    for (const tag of tagsIn(html)) assert.ok(HAX_ELEMENTS.has(tag) || HTML_ELEMENTS.has(tag) || KIT_ELEMENTS.has(tag), `${p}: <${tag}> is not an allowed element`)
     assert.ok(!/<script|<style|\son[a-z]+=|style="/i.test(html), `${p}: no scripts, inline styles or handlers`)
   }
 })
@@ -81,7 +88,9 @@ test('every question element has feedback and every background page ends with a 
 })
 
 test('the site is simple: few menu items, one page per lab, the lab at the top', () => {
-  const tree = outline(plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true }))
+  const p0 = plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true })
+  assert.deepEqual(p0.exercises, ['log-reading', 'crypto-basics', 'suspicious-account'], 'terminal labs keep the runner until phase 5')
+  const tree = outline(p0)
   assert.deepEqual(tree.map((n) => n.slug), ['start-here', 'skills', 'missions', 'my-progress', 'my-notebook', 'ai-settings', 'real-splunk-lab', 'help'])
   const start = tree[0].html
   for (const id of LAB_IDS) {
@@ -89,8 +98,8 @@ test('the site is simple: few menu items, one page per lab, the lab at the top',
     const lab = section.children.find((n) => n.slug === labSlug(id))
     assert.ok(lab, `${id} has a page`)
     assert.equal(lab.children.length, 0, `${id}: one page, no sub-pages`)
-    const runner = lab.html.indexOf('labs/runner/?lab=')
-    assert.ok(runner > 0 && runner < lab.html.indexOf('<h2>'), `${id}: the lab is at the top, before any heading`)
+    const at = lab.html.indexOf(p0.exercises.includes(id) ? `<cyber-lab lab-id="${id}"` : 'labs/runner/?lab=')
+    assert.ok(at > 0 && at < lab.html.indexOf('<h2>'), `${id}: the lab is at the top, before any heading`)
     if (labById(id).pages.startsWith('builtin:')) assert.match(lab.html, /<h2>Check your understanding<\/h2>/)
     assert.ok(start.includes(`<simple-cta link="${labSlug(id)}"`), `Start here has a button for ${id}`)
     assert.ok(section.html.includes(`<simple-cta link="${labSlug(id)}"`), `its section has a button for ${id}`)
@@ -117,7 +126,12 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
   const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
   assert.deepEqual([...new Set(sources.map((u) => u.split('?')[0]))].sort(), [`${kitUrl}labs/progress/`, `${kitUrl}labs/runner/`, `${kitUrl}labs/settings/`])
-  for (const id of LAB_IDS) assert.ok(sources.some((u) => u.startsWith(`${kitUrl}labs/runner/?lab=${id}`)), `runner for ${id}`)
+  const ex = plan({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128 }).exercises
+  for (const id of LAB_IDS) if (!ex.includes(id)) assert.ok(sources.some((u) => u.startsWith(`${kitUrl}labs/runner/?lab=${id}`)), `runner for ${id}`)
+  // an exercise's tool: a manifest at the Kit's origin root, a lab page under the Kit's base
+  const tools = [...html.matchAll(/<cyber-lab lab-id="([^"]+)"(?: tool="([^"]*)")?/g)].map((m) => [m[1], m[2] || ''])
+  assert.deepEqual(tools.map(([id]) => id).sort(), [...ex].sort())
+  assert.deepEqual(Object.fromEntries(tools), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'suspicious-account': 'https://example.github.io/.well-known/hax-lab.json' })
   for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
   assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
   assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(html), 'no outside copies of the labs')
@@ -132,8 +146,13 @@ test('each part can use a different AI, and the labs start with that choice', ()
   const { files } = buildSite(a, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
   const html = Object.entries(files).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
   assert.ok(html.includes('source="https://k.test/labs/runner/?lab=linux-file-permissions&amp;ai=ollama"'))
-  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=suspicious-account&amp;ai=openrouter"'))
-  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=crypto-basics"'), 'labs without AI get no ai setting')
+  assert.ok(html.includes('<cyber-lab lab-id="suspicious-account" tool="https://k.test/.well-known/hax-lab.json">'), 'the mission is its exercise, its tool on the Kit')
+  assert.ok(html.includes('<cyber-lab-settings></cyber-lab-settings>'), 'one AI settings place for the exercises')
+  const old = buildSite({ ...a, embedsOnly: true }, { siteId: 's', now: 1, kitUrl: 'https://k.test/' }).files
+  const oldHtml = Object.entries(old).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
+  assert.ok(oldHtml.includes('source="https://k.test/labs/runner/?lab=suspicious-account&amp;ai=openrouter"'), 'embeds only: the runner, with the AI choice')
+  assert.ok(oldHtml.includes('source="https://k.test/labs/runner/?lab=crypto-basics"'), 'labs without AI get no ai setting')
+  assert.ok(!/<cyber-lab/.test(oldHtml), 'embeds only: no Kit elements')
   assert.ok(/labs\/settings\/\?terminal=ollama&amp;soc=openrouter&amp;parts=terminal%2Csoc/.test(html))
   assert.match(html, /terminal&#39;s AI hints and checks<\/td><td>Local AI with Ollama/)
   // the Docker lab's pages and config follow the Docker part's choice
@@ -195,7 +214,8 @@ test('facts in pages come from the data file', async () => {
   const { AI, costEstimate } = await import('../src/data/facts.js')
   assert.equal(costEstimate().usd, 1.42, 'the instructor estimate for 4 weeks')
   const { files } = buildSite({ labs: ['suspicious-account'], ai: 'openrouter', memoryGb: 16 }, { siteId: 's', now: 1 })
-  const all = Object.values(files).join('\n')
+  // pages and site.json (the bundled elements are code, not page text)
+  const all = Object.entries(files).filter(([f]) => !f.startsWith('custom/')).map(([, c]) => c).join('\n')
   assert.ok(all.includes(AI.openrouter.model))
   assert.ok(all.includes('$1.42'))
   for (const m of all.matchAll(/openrouter\/auto/g)) assert.match(all.slice(Math.max(0, m.index - 60), m.index), /never|not/i, 'openrouter/auto only appears in a warning')

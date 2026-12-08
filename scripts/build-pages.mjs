@@ -15,6 +15,7 @@
 //   labs/cyberchef/                       CyberChef (pinned release, checksum checked)
 //   labs/soc-docker/local-ai-cyberlab.zip the real Docker lab, to download
 //   .well-known/hax-lab.json              the SOC console's lab manifest (Tier 1)
+//   .well-known/kit-supplier.json         the Kit supplier definition (kit-schema), and kit-icon.svg
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,6 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { unzipSync, zipSync } from '../vendor/fflate.js'
 import { SCENARIOS } from '../src/data/facts.js'
 import { labOrigin, socManifest } from './hax-lab-manifest.mjs'
+import { ICON_PATH, KIT_ICON_SVG, SUPPLIER_PATH, kitSupplier } from '../src/kit-supplier.js'
 import { MANIFEST_PATH, validateManifest } from '../labs/shared/hax-lab-manifest.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -130,6 +132,11 @@ copy('labs/linux/SOURCES.md', 'labs/linux/SOURCES.md')
   fs.mkdirSync(path.join(dist, '.well-known'), { recursive: true })
   fs.writeFileSync(path.join(dist, '.well-known/hax-lab.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(dist, 'LICENSE.txt'))
+  // the supplier definition Open in HAX names (kit.supplier); like the
+  // manifest it lives at the origin's root. ACAO * is set in vercel.json.
+  const kitBase = `${origin}${base}/`
+  fs.writeFileSync(path.join(dist, SUPPLIER_PATH.slice(1)), `${JSON.stringify(kitSupplier(kitBase), null, 2)}\n`)
+  fs.writeFileSync(path.join(dist, ICON_PATH), KIT_ICON_SVG)
   log(`lab manifest for ${origin}${base ? ` (serve it at ${origin}${MANIFEST_PATH})` : ''}`)
 }
 log(`done: dist/ (base path '${base || '/'}')`)

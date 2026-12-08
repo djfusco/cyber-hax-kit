@@ -3,6 +3,7 @@
 
 import { LAB, TERMINAL } from '../data/facts.js'
 import { LAB_INFO } from '../kit.js'
+import { EXERCISES } from '../data/exercises.js'
 import { esc, ext, h, h2, h3, note, p, raw, table } from '../html.js'
 
 const write = (prompt) => h(h3(prompt), p('Write here.'))
@@ -68,9 +69,17 @@ export function licensesPage(plan) {
   }
   if (plan.uses.ollama) rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
   if (plan.uses.openrouter) rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
+  // each exercise's lineage (catalog/**/lineage.json): where it came from and its license
+  const credits = (plan.exercises || []).map((id) => {
+    const lineage = EXERCISES[id].lineage
+    // newest first: this exercise, then what it was built on
+    const one = (e) => `${ext(e.source, e.title).value}, by ${esc(e.author.name)}, ${ext(e.license.url, e.license.id).value}`
+    return [LAB_INFO[id].title, raw([...lineage].reverse().map(one).join('; built on '))]
+  })
   return h(
     p('What each tool is and where it comes from. The labs are part of this Kit; the services they talk to (your AI provider, and Splunk and Docker for the optional real lab) are not.'),
     table(['Tool', 'Licence or terms', 'How you get it'], rows, 'Licences'),
+    credits.length ? h(h2('The labs on these pages'), p('Each lab below is an exercise you can edit in HAX. Where it came from, and its licence:'), table(['Lab', 'Source and licence'], credits, 'Lab credits')) : '',
     plan.docker ? raw(`<p>Read the ${ext('https://www.splunk.com/en_us/legal/splunk-general-terms.html', 'Splunk General Terms')} before you accept them in setup.</p>`) : '',
   )
 }

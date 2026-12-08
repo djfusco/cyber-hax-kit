@@ -39,23 +39,41 @@ test('building a site makes no network calls', () => {
   }
 })
 
-const sources = () => ['wizard/app.js', ...fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`)]
+// src/data/custom-build.js is not the wizard's code: it is the lab elements
+// (elements/), bundled for the site to carry, and runs only in the site. Their
+// own tests cover what they send (test/lab-embed*.test.js, cyber-lab*.test.js).
+const sources = () => ['wizard/app.js', ...fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter((f) => f.endsWith('.js') && f !== 'data/custom-build.js').map((f) => `src/${f}`)]
+
+test('the wizard never runs the bundled lab elements', () => {
+  for (const f of ['wizard/app.js', ...sources()]) {
+    if (f === 'src/build-site.js') continue // writes it into the zip, as text
+    assert.ok(!fs.readFileSync(path.join(root, f), 'utf8').includes('custom-build.js'), `${f} imports the bundle`)
+  }
+})
 
 test('no network APIs in the wizard or builder source', () => {
   for (const f of sources()) {
     const code = fs.readFileSync(path.join(root, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')
     for (const api of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'navigator.share', 'postMessage', 'localStorage', 'sessionStorage', 'document.cookie']) {
+      // Open in HAX is the one postMessage: the zip, tab to tab, after consent
+      if (api === 'postMessage' && f === 'src/handoff.js') continue
       assert.ok(!code.includes(api), `${f} uses ${api}`)
     }
   }
 })
 
+test('Open in HAX posts only to the Workbench origin, never "*"', () => {
+  const code = fs.readFileSync(path.join(root, 'src/handoff.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
+  const posts = [...code.matchAll(/postMessage\(([^)]*)\)/g)].map((m) => m[1])
+  assert.deepEqual(posts, ['data, url.origin'])
+  assert.ok(!/['"]\*['"]/.test(code))
+})
+
 test('the wizard only loads scripts from HAX, and never with what was typed', () => {
   const code = fs.readFileSync(path.join(root, 'wizard/app.js'), 'utf8')
-  assert.equal(code.split('import(').length - 1, 3, 'exactly three dynamic imports')
+  assert.equal(code.split('import(').length - 1, 2, 'exactly two dynamic imports (Open in HAX is the Kit\'s own, src/handoff.js)')
   for (const expected of [
     "import('https://cdn.hax.cloud/cdn/build/es6/node_modules/@haxtheweb/d-d-d/lib/DDDStyles.js')",
-    "import(new URL('open-in-hax.js', target).href)",
     "import(new URL('hax-site-check.js', target).href)",
   ]) assert.ok(code.includes(expected), expected)
   // target comes from a fixed <select>, never from typed text

@@ -30,6 +30,9 @@ export const HAX_ELEMENTS = new Set([
   'a11y-collapse', 'code-sample', 'iframe-loader', 'ddd-steps-list', 'ddd-steps-list-item', 'lrndesign-sidenote', 'mark-the-words',
   'media-image', 'multiple-choice', 'self-check', 'short-answer-question', 'simple-cta', 'sorting-question', 'stop-note',
 ])
-export const HTML_ELEMENTS = new Set(['a', 'br', 'caption', 'code', 'div', 'em', 'h2', 'h3', 'input', 'li', 'ol', 'p', 'strong', 'table', 'tbody', 'td', 'template', 'th', 'thead', 'tr', 'ul'])
+// The Kit's own elements, carried by a site as custom/build/custom.es6.js
+// (docs/packaging-elements.md), and what an exercise's hints use.
+export const KIT_ELEMENTS = new Set(['cyber-lab', 'cyber-lab-goal', 'cyber-lab-settings', 'lab-embed'])
+export const HTML_ELEMENTS = new Set(['details', 'summary', 'a', 'br', 'caption', 'code', 'div', 'em', 'h2', 'h3', 'input', 'li', 'ol', 'p', 'strong', 'table', 'tbody', 'td', 'template', 'th', 'thead', 'tr', 'ul'])
 
 export const tagsIn = (html) => [...html.matchAll(/<([a-z][a-z0-9-]*)[\s>/]/g)].map((m) => m[1])

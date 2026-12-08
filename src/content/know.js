@@ -3,6 +3,7 @@
 // (hax-feedback-design, outcome / elaborative level) and attempts are unlimited.
 
 import { AI, COST_MODEL, LAB, MCP_LIMITS, MCP_TOOLS, SERVICES, SOURCETYPES, costEstimate } from '../data/facts.js'
+import { LAB_INFO, judgedExercises } from '../kit.js'
 import { a, choice, code, collapse, embed, esc, ext, h, h2, h3, note, p, practiceNote, raw, selfCheck, sorting, table, ul } from '../html.js'
 
 export function helpIndex(plan) {
@@ -221,10 +222,23 @@ export function aiSettingsPage(plan) {
     q.set('soc', plan.aiFor.soc)
   }
   q.set('parts', parts.join(','))
+  const judged = judgedExercises(plan)
+  const tools = parts.length > 0
   return h(
-    p('Choose which AI each lab uses, and paste your OpenRouter key once if you use it. Every lab in your site uses these settings. No AI is fine too: every lab works without it.'),
-    embed(`${plan.kit.settings}?${q.toString()}`, 'AI settings', '900px'),
-    note('info', 'How long your key is kept', 'For this browser tab only, unless you tick "Remember my AI settings and key on this computer". Never tick it on a shared computer.'),
+    p('Choose which AI each lab uses, and paste your OpenRouter key if you use it. No AI is fine too: every lab works without it.'),
+    // <cyber-lab> pages: one settings place for the whole site (the same panel every lab's AI settings button opens)
+    judged.length ? h(
+      tools ? h2('AI that checks your work on these pages') : '',
+      p(`Some goals in ${judged.map((id) => LAB_INFO[id].title).join(' and ')} are judged by your own AI from what you wrote. Choose it here once, for every lab on this site.`),
+      raw('<cyber-lab-settings></cyber-lab-settings>'),
+      note('info', 'How long your key is kept', 'Only while this site stays open in this tab: moving between its pages keeps it, and reloading or closing the tab forgets it. Tick Remember to keep it on this computer. Never tick it on a shared computer.'),
+    ) : '',
+    tools ? h(
+      judged.length ? h2('AI inside the tools') : '',
+      judged.length ? p('The terminal and the SOC console are their own pages, so they keep their own settings. Set them here too if you use their AI.') : '',
+      embed(`${plan.kit.settings}?${q.toString()}`, 'AI settings', '900px'),
+      note('info', 'How long your key is kept', 'For this browser tab only, unless you tick "Remember my AI settings and key on this computer". Never tick it on a shared computer.'),
+    ) : '',
     plan.docker ? p('The real Splunk lab has its own settings, in its `.env` file: see Real Splunk lab.') : '',
     raw(`<p>Not sure which to choose? Read ${a('help/ai-choices', 'AI choices')}.</p>`),
   )

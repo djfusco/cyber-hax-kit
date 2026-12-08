@@ -4,6 +4,8 @@
 //   node scripts/e2e.mjs                 labs opened directly
 //   node scripts/e2e.mjs --ollama        also ask the SOC analyst through local Ollama (slow: loads the model)
 //   node scripts/e2e.mjs --hax           also hand a site to HAX and use the embedded labs
+//                                        (labs as embedded pages only; scripts/e2e-elements.mjs
+//                                        checks the <cyber-lab> exercise pages)
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ ...
 //
 // No paid model calls: OpenRouter is never used here.
@@ -236,6 +238,8 @@ if (args.includes('--hax')) {
     await wiz.click('#stepper button[data-goto="2"]')
     await wiz.click('input[name=ai][value=ollama]')
     await wiz.select('#memory', '128')
+    // this flow checks the runner pages; scripts/e2e-elements.mjs checks the exercise pages
+    await wiz.$eval('#embeds-only', (e) => { if (!e.checked) e.click() })
     await wiz.click('#stepper button[data-goto="4"]')
     await wiz.waitForFunction(() => /ready to open/.test(document.querySelector('#check').textContent), { timeout: 30000 })
     check('Wizard builds and checks the site', true, await wiz.$eval('#check', (e) => e.textContent.slice(0, 70)))

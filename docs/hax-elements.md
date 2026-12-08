@@ -34,7 +34,10 @@ feedback level from `hax-feedback-design`.
 
 ## Theme
 
-`polaris-flex-theme`, which HAX ships, so the zip carries no JavaScript of its
-own. `hax-site-check` reports no `CUSTOM_CODE` warning, and the theme meets the
+`polaris-flex-theme`, which HAX ships. The theme is not custom code. Since
+phase 4 a site with `<cyber-lab>` exercise pages does carry the lab elements as
+its own code (`custom/build/custom.es6.js`, docs/packaging-elements.md), so
+`hax-site-check` reports one `CUSTOM_CODE` warning for it; a site built with
+"Labs as embedded pages only" carries none. The theme meets the
 "edit mode on a phone" rule. That was checked at 360px in browser.hax.cloud: a
 308px content column with no sideways scroll.

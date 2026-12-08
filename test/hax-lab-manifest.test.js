@@ -81,7 +81,7 @@ test('vercel serves the manifest as JSON, readable from any origin', () => {
   assert.equal(h['Content-Type'], 'application/json')
   assert.equal(h['Access-Control-Allow-Origin'], '*')
   // and the local server does the same
-  assert.match(read('scripts/serve.mjs'), /\.well-known\/hax-lab\.json'\) headers\['Access-Control-Allow-Origin'\] = '\*'/)
+  assert.match(read('scripts/serve.mjs'), /rel === '\.well-known\/hax-lab\.json' \|\| rel === '\.well-known\/kit-supplier\.json'\) headers\['Access-Control-Allow-Origin'\] = '\*'/)
 })
 
 test('vercel.json: every header is { key, value }, and the existing paths keep their headers', () => {
@@ -107,7 +107,9 @@ test('vercel.json: every header is { key, value }, and the existing paths keep t
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   ])
-  assert.deepEqual(v.headers.map((r) => r.source), [MANIFEST_PATH, '/labs/(.*)', '/(.*)'])
+  assert.deepEqual(v.headers.map((r) => r.source), [MANIFEST_PATH, '/.well-known/kit-supplier.json', '/labs/(.*)', '/(.*)'])
+  // the supplier definition: JSON, readable from any Workbench (kit-schema SPEC.md)
+  assert.deepEqual(of('/.well-known/kit-supplier.json'), [{ key: 'Content-Type', value: 'application/json' }, { key: 'Access-Control-Allow-Origin', value: '*' }])
 })
 
 test('the manifest origin is a setting, never hard-coded', () => {

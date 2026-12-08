@@ -18,6 +18,11 @@ something an Apache-2.0 project can ship:
 | puppeteer-core (dev only, e2e tests) | Apache-2.0 |
 | fast-check (dev only, tests) | MIT |
 | axe-core (used in testing; not in the repo or shipped) | MPL-2.0. Approved for test use only |
+| `catalog/**/exercise.html` (the labs) | Apache-2.0, stated in each `lineage.json` beside it. The SOC mission builds on local-ai-cyberlab's scenario and dispatch-bin on ai-polylab's lab (both Apache-2.0) |
+| `custom/build/custom.es6.js` in a site (the lab elements) | Apache-2.0, built from `elements/` |
+| `vendor/kit-schema/` (tests only) | Apache-2.0, © Penn State |
+| esbuild (dev only, builds the elements) | MIT |
+| ajv (dev only, tests) | MIT |
 | Generated site content | The site's `license` is `by-sa`, HAX's default. Students own what they write |
 
 The site quotes 14 log lines from `local-ai-cyberlab`'s generated

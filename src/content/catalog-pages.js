@@ -1,12 +1,17 @@
 // The site's lab pages. Every lab is ONE page, the same shape for all:
-//   a line saying what it is -> the lab itself (the runner: goals, the tool,
-//   Check my progress) -> hints -> About this lab and Step by step, folded ->
+//   a line saying what it is -> the lab itself (goals, the tool, Check my
+//   progress) -> hints -> About this lab and Step by step, folded ->
 //   practice questions (Kit-written labs) -> a link to the notebook.
+// The lab itself is its <cyber-lab> exercise (catalog/**/exercise.html), which
+// HAX can edit, when plan.exercises has it; otherwise the lab runner, embedded
+// from the Kit (the terminal labs until phase 5, and embeds-only sites).
 // A lab with `pages: builtin:<id>` fills those parts from src/content/labs.js;
 // `pages: generated` fills them from its lab.yaml.
 
 import { LAB_INFO, labById, labSlug } from '../kit.js'
 import { LABS } from './labs.js'
+import { EXERCISES } from '../data/exercises.js'
+import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
 import { a, collapse, cta, embed, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
 
 /** The provider this lab's AI part starts with. */
@@ -28,6 +33,29 @@ export function runnerEmbed(plan, id) {
   const q = new URLSearchParams({ lab: id })
   if (lab.ai_part) q.set('ai', aiForLab(plan, id))
   return embed(`${plan.kit.runner}?${q.toString()}`, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px')
+}
+
+/**
+ * A lab's exercise HTML for this site, with its tool moved from the default
+ * lab origin to the Kit the site was built from. A manifest
+ * (/.well-known/...) lives at the Kit's origin root; a lab page (labs/...)
+ * lives under the Kit's base, which may be a sub-path. Only the tool
+ * attribute of <cyber-lab> changes; the rest is as authored.
+ */
+export function exerciseHtml(plan, id) {
+  const x = EXERCISES[id]
+  if (!x) return ''
+  return x.html.replace(/(<cyber-lab\b[^>]*?\stool=")([^"]*)(")/, (all, a1, value, a3) => {
+    let u
+    try {
+      u = new URL(value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
+    } catch {
+      return all
+    }
+    if (u.origin !== DEFAULT_LAB_ORIGIN) return all
+    const moved = u.pathname.startsWith('/.well-known/') ? new URL(u.pathname + u.search, plan.kit.origin) : new URL(u.pathname.slice(1) + u.search, plan.kit.base)
+    return `${a1}${moved.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}${a3}`
+  }).trim()
 }
 
 /** A button per lab: what it is, and Open. Used on Start here, Skills and Missions. */
@@ -97,11 +125,15 @@ export function labPage(plan, id, page) {
   const info = LAB_INFO[id]
   const labPlan = { ...plan, ai: aiForLab(plan, id), labId: id }
   const b = lab.pages.startsWith('builtin:') ? LABS[lab.pages.slice(8)] : null
-  const hints = b ? b.hints(labPlan) : genericHints(labPlan, id)
+  const exercise = (plan.exercises || []).includes(id)
+  // an exercise carries its own hints, under each goal
+  const hints = exercise ? '' : b ? b.hints(labPlan) : genericHints(labPlan, id)
   const html = h(
     p(`${info.summary} ${facts(id)}`),
-    b && b.before ? b.before(labPlan) : p('Work through the goals in the lab below, then press **Check my progress**.'),
-    runnerEmbed(labPlan, id),
+    exercise
+      ? p(lab.tool === 'none' ? 'Answer under each goal in the lab below, then press **Check my progress**.' : 'Work in the tool inside the lab below, answer under each goal, then press **Check my progress**.')
+      : b && b.before ? b.before(labPlan) : p('Work through the goals in the lab below, then press **Check my progress**.'),
+    exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id),
     b && b.material ? b.material(labPlan) : '',
     String(hints) ? h(h2('Hints'), p('Open one only when you are stuck. Each gives away a little more.'), hints) : '',
     h2('More about this lab'),
@@ -114,9 +146,19 @@ export function labPage(plan, id, page) {
 }
 
 export function myProgressPage(plan) {
+  // an exercise keeps its results on this site's address; the list below
+  // lives on the Kit's, so it shows only the labs that open from the Kit
+  const ex = plan.exercises || []
+  const runner = plan.labs.filter((id) => !ex.includes(id))
   return h(
-    p('Every lab you check, in every site you make in this browser, shows here. It stays in this browser unless you download it.'),
-    embed(plan.kit.progress, 'My progress', '900px'),
+    ex.length ? h(
+      p('Each lab on these pages keeps its own results, in this browser. Open it to see where you are:'),
+      ul(ex.map((id) => raw(a(labSlug(id), LAB_INFO[id].title)))),
+    ) : '',
+    !ex.length || runner.length ? h(
+      ex.length ? p(`${runner.map((id) => LAB_INFO[id].title).join(' and ')} open${runner.length === 1 ? 's' : ''} from the Kit. Their results, from every site you make in this browser, show here. They stay in this browser unless you download them.`) : p('Every lab you check, in every site you make in this browser, shows here. It stays in this browser unless you download it.'),
+      embed(plan.kit.progress, 'My progress', '900px'),
+    ) : '',
     note('info', 'Keep a copy', 'Browsers can clear saved data. Download your progress now and then, and keep the file wherever you like. Load it again here, or on another computer, to carry on.'),
   )
 }

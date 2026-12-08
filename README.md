@@ -18,8 +18,11 @@ they like.
 | The suspicious account | Mission | A SOC console: the logs, read-only search, the five MCP tools and their guardrails, an audit log, and an AI analyst |
 | The real Splunk lab (optional) | Add-on | Setup pages; the Docker lab itself downloads from the Kit |
 
-Each lab is one page, with the **lab runner** at the top: the tool, its goals, and
-**Check my progress**. Goals are checked in the browser where possible: commands
+Each lab is one page, with the lab at the top: the tool, its goals, and
+**Check my progress**. Most labs are `<cyber-lab>` exercises, which can be edited
+in HAX: the site carries the elements as its own code (`docs/packaging-elements.md`).
+The terminal labs embed the **lab runner** until the terminal sends evidence
+(phase 5). Sites made before this keep working on the runner. Goals are checked in the browser where possible: commands
 the learner actually ran, answers checked against hashes (no answer is ever in
 the Kit), and facts named in a mission's notes. Judgement goals are assessed by
 the learner's own AI, which must quote their evidence.
@@ -69,14 +72,16 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 |---|---|
 | `index.html`, `wizard/` | The wizard |
 | `src/` | The pure builders (answers in, site and config out), the content, the facts |
-| `catalog/` | The skills and missions (`lab.yaml`, fixtures), compiled by `npm run build:catalog` |
+| `catalog/` | The skills and missions (`exercise.html`, `lineage.json`, fixtures; `lab.yaml` is retired), compiled by `npm run build:catalog` |
+| `elements/` | `<cyber-lab>` and `<lab-embed>`, and `site-build/`, which `npm run build:elements` bundles into the site's own code |
+| `vendor/kit-schema/` | The Kit spec's schemas, pinned (`PINNED.json`), for the tests |
 | `labs/runner/`, `labs/progress/`, `labs/shared/` | The lab runner, My progress, and the shared modules (hashing, assessment, progress, AI settings, the catalog validator) |
 | `labs/soc/` | The in-browser SOC console: `engine.js` (SPL subset), `guardrails.js` (port of `security.py`), `tools.js` (the five MCP tools), `ai.js` (tool loop), the UI, and `data/` |
 | `labs/linux/` | The terminal, copied from ai-polylab, plus the Kit's patch and the GPL source offer (`SOURCES.md`) |
 | `labs/soc-docker/` | The real Docker lab, copied from local-ai-cyberlab |
 | `scripts/` | `sync-labs.mjs`, `build-pages.mjs`, `serve.mjs`, `e2e.mjs`, and others |
 | `test/` | Builder, presets, fuzz, safety, privacy, the guardrails port, the SOC tools, the learning model |
-| `docs/` | Plan, the learning model, syncing, hosting, adding a lab, HAX elements, v2 wishes, audit, licensing, Mac testing |
+| `docs/` | Plan, the learning model, syncing, hosting, adding a lab, packaging the elements, HAX elements, v2 wishes, audit, licensing, Mac testing |
 
 ## Hosting
 

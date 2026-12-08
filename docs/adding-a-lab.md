@@ -61,6 +61,13 @@ Two things to keep in mind:
 View the block's source in HAX and paste the `<cyber-lab>` element into
 `catalog/<kind>/<id>/exercise.html`. The lab id must be the folder name.
 
+Beside it, add `lineage.json`: where the exercise came from and its license,
+in the kit-schema lineage format (oldest first; the last entry is this
+exercise). Copy one from another lab. A lab built on someone else's material
+starts with their entry. `npm run build:catalog` compiles both into
+`src/data/exercises.js`. The wizard uses the exercise as the lab's page
+(docs/packaging-elements.md), and the site's Licences page credits its lineage.
+
 ## 3. Check it
 
 ```bash
@@ -70,7 +77,8 @@ npm run precheck
 `test/catalog-exercises.test.js` reads every exercise the way the element
 does and fails on any problem it would show an author (a missing goal id, a
 pattern it refuses, too few accepted answers for "how many are needed").
-`test/no-answers-in-pages.test.js` hashes every word and attribute of every
+`test/kit-spec.test.js` validates every `lineage.json` against the pinned
+kit-schema. `test/no-answers-in-pages.test.js` hashes every word and attribute of every
 exercise and fails if one is an accepted answer.
 
 Fixtures (`fixtures/pass.json`, `fail.json`) are sample tool evidence. The

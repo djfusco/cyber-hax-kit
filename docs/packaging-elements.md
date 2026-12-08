@@ -1,0 +1,204 @@
+# Packaging the lab elements in a site
+
+How a site the Kit builds carries `<cyber-lab>`, `<cyber-lab-goal>`,
+`<cyber-lab-settings>` and `<lab-embed>`, so each lab can be edited in HAX.
+The findings come from the code at these commits:
+
+| Repo | Commit |
+|---|---|
+| haxtheweb/haxcms-nodejs | 47f7e66a |
+| haxtheweb/haxcms-php | bcb00e19 |
+| haxtheweb/haxcms-browser (Make) | 21fa6f9 |
+| haxtheweb/webcomponents (HAX editor) | 44e43a4 |
+| haxtheweb/kit-schema | 146f002 |
+
+**Outcome: (a).** There is one supported way, and it works in Make and in a
+published static copy. The Kit uses it. Tested in real Chrome on 2026-12-08;
+see "Checked in a browser" below.
+
+## The supported way: `custom/build/custom.es6.js`
+
+A HAXcms site has one file for its own code, `custom/build/custom.es6.js`.
+
+- **Loading.** Every page loads it: `build-haxcms.js` adds it as a module script
+  unless `globalThis.__appCustomEnv` is set (haxcms-nodejs
+  `src/boilerplate/site/build-haxcms.js`, line 1, minified).
+- **Imports.** The site's import map maps `@haxtheweb/` only for the
+  `./custom/build/` scope, pointing at the same HAX build the site runs:
+  - `src/boilerplate/site/index.html:49`
+  - `src/boilerplate/site/ghpages.html:67-75`, written once the site knows
+    whether build/ is local or on cdn.hax.cloud
+  - `src/lib/staticPages.js:1016-1032`, for static builds
+  So the file may import `@haxtheweb/*` and nothing else.
+- **Zip import.** The zip importer takes this one file and no other code
+  (haxcms-nodejs `src/lib/siteZip.js:21-28` and `:151-166`; createSite writes
+  it, `src/systemRoutes/v1/routes/createSite.js:56-66` and `:1090-1160`). A file that is only the boilerplate is skipped.
+- **The gate.** Importing a site zip is off by default, because the file runs
+  for everyone who opens the site. The operator turns it on with
+  `security.siteZipImport = true` or `HAXCMS_SITE_ZIP_IMPORT=true`
+  (`siteZip.js:21-40`; the same in haxcms-php `system/backend/php/lib/SiteZip.php`).
+  Make turns it on, because there HAXcms runs in the person's own tab
+  (haxcms-browser `src/runtime/worker.cjs:381`).
+- **Make.** Its service worker serves `/custom/build/` from the site, and
+  publishing includes every site file, with `ghpages.html` becoming
+  `index.html` (haxcms-browser `src/runtime/publish.cjs`, collectSiteFiles).
+- **The site checker.** `hax-site-check.js` warns CUSTOM_CODE for such a site:
+  "imports where the server allows site zip imports (browser.hax.cloud does)"
+  (`vendor/hax-site-check.js:447-456`).
+- **Open in HAX.** Make names a Kit as "Carries its own code" when the Kit's
+  `includes.customCode` is true (haxcms-browser `src/site/handoff.js:190`,
+  `:244-257`). The Kit says so in its supplier definition.
+
+### Editable in HAX
+
+Defining the elements isn't enough. HAX registers an element's schema
+automatically only for tags in its app-store autoloader, and that list comes
+from the HAXcms config, not the site (webcomponents
+haxcms-nodejs `src/systemRoutes/v1/routes/generateAppStore.js:318-341`;
+webcomponents `elements/hax-body/lib/hax-store.js:2220-2290`). Other elements register
+themselves:
+
+- **Editor already up:** call
+  `HaxStore.requestAvailability().setHaxProperties(props, tag)` once
+  `HaxStore.instance.ready` is true (`hax-body-behaviors/lib/HAXWiring.js:954-990`).
+- **Editor starts later:** answer `hax-store-ready` with a
+  `hax-register-properties` event (`hax-store.js:4385` and
+  `_haxStoreRegisterProperties`, `:6884`). HAX fires `hax-store-ready`
+  (`:2633`) *before* it sets `ready = true` (`:2669`), so calling
+  setHaxProperties from that handler silently does nothing. The browser check
+  below found this.
+
+`elements/site-build/custom.js` does both. It also swaps each element's
+`haxProperties` getter, which returns a URL to a JSON file beside the element,
+for the bundled copy, because the site doesn't have those files.
+
+### One lit (PRAW Z61LdOQ98DTTLRwen7tL9T)
+
+A site's own code must not bundle a second lit. The elements import `lit`, as
+HAX core elements do, so they can move into core unchanged.
+
+`scripts/build-elements.mjs` bundles them with esbuild:
+- `@haxtheweb/*` stays external.
+- `lit` resolves to `elements/site-build/lit-shim.js`, which hands back the
+  site's own lit:
+  - `html`, `css`, `svg` and `unsafeCSS` come from `HAXCMSLitElementTheme.js`;
+  - `LitElement` is the class under `DDD`, the one with lit's own
+    `_$litElement$` flag;
+  - `nothing` and `noChange` are lit's global symbols.
+- Any other bare import fails the build.
+
+The output is `src/data/custom-build.js`, about 119 KB, with its sha256.
+`npm run precheck` fails if it's out of date. esbuild is a dev dependency
+only, pinned exactly. No runtime dependency is added: the bundle runs on the
+site's own HAX.
+
+## What a site gets
+
+- **Lab pages.**
+  - The SOC mission uses its `<cyber-lab>` exercise
+    (`catalog/**/exercise.html`), because the SOC console sends evidence over
+    the hax-lab protocol.
+  - The labs without tool-checked goals use their exercises too: log reading
+    (no tool), and crypto basics with CyberChef as a plain embed.
+  - The exercise's tool address moves to the Kit the site was built from:
+    `.well-known/` manifests at the Kit's origin, `labs/` pages under its base.
+- **Terminal labs keep the lab runner.** The terminal doesn't send evidence
+  until phase 5, so its command goals can't be checked through `<cyber-lab>`.
+- **The site's own code.** `custom/build/custom.es6.js` is added only when a
+  page uses an exercise.
+- **AI settings.** The page holds `<cyber-lab-settings>` for the exercises.
+  It keeps the old settings embed for the terminal and the SOC console's own
+  analyst, which keep their own settings.
+- **Licences.** The licences page credits each exercise from its
+  `lineage.json`.
+
+### Labs as embedded pages only
+
+Some HAXcms servers refuse site zips that carry their own code. For those,
+the wizard has an opt-out under Advanced: "Labs as embedded pages only".
+Every lab then embeds the runner, as before phase 4, and the zip has no
+custom code and no CUSTOM_CODE warning. `build-zips` builds one of these
+per preset.
+
+## Open in HAX, the Kit, and lineage
+
+- **Our own sender.** Make's `open-in-hax.js` forwards `kit` but not
+  `lineage`, so the wizard uses its own hax-handoff v1 sender,
+  `src/handoff.js`. It follows the spec's sender rules, and
+  `test/kit-spec.test.js` checks them with a fake window and validates each
+  message against the pinned kit-schema (`vendor/kit-schema`, `PINNED.json`).
+- **`kit`** is
+  `{ supplier: <Kit origin>/.well-known/kit-supplier.json, id: "cyber-lab-site" }`.
+  `scripts/build-pages.mjs` writes that definition from
+  `src/kit-supplier.js`, with `customCode`, `buildsInBrowser` and `choices`
+  available. `vercel.json` serves it as JSON with
+  `Access-Control-Allow-Origin: *`.
+- **`lineage`** has one entry: the new site, by the Kit, Apache-2.0,
+  `modified: false`, its source the Kit's address.
+- **Each exercise's own lineage** is in `catalog/**/lineage.json`.
+  - The SOC mission is built on local-ai-cyberlab's scenario.
+  - dispatch-bin is built on ai-polylab's lab.
+  - The others are the Kit's own.
+  - All are Apache-2.0.
+
+## Old sites
+
+Sites built before phase 4 keep working, with nothing to do. Their lab pages
+are `<iframe-loader>` embeds of the Kit's `labs/runner/`, `labs/settings/` and
+`labs/progress/`, and the Kit keeps serving those pages unchanged. A new site
+can mix both. Both keep progress in the same format (`labs/shared/progress.js`),
+but on different addresses: an exercise on the site's, the runner on the
+Kit's. So "My progress" lists the runner labs, and each exercise shows its own
+results on its page (a progress element is phase 5 work). To move an old site to exercises, build a new one with the wizard, or
+paste a lab's `exercise.html` into a page with HAX's source view. That works
+only in a site that already carries the elements.
+
+## Checked in a browser
+
+`scripts/e2e-elements.mjs` runs in real Chrome against `npm start`. It passed
+24 of 24 on 2026-12-08; screenshots are in `screenshots/wizard-elements/`.
+
+**Make (browser.hax.cloud)**
+- The wizard builds the "everything" preset, and Open in HAX hands it over.
+- On each exercise page (log reading, crypto basics, the SOC mission):
+  - all four elements are defined and the exercise renders;
+  - all four are in HAX's `elementList` and in Blocks: "Cyber lab",
+    "Cyber lab goal", "Cyber lab AI settings", "Lab embed".
+- Two save round trips keep all 6 goals of the mission, and every attribute
+  (`match`, `need`, `prompt`, `kind`, `rubric`):
+  - HAX's own import and save (`importContent`, then `haxToContent`);
+  - real edit mode, entered by clicking Edit.
+- The first probe, before the fix above, found the elements defined but not
+  registered.
+
+**A published static copy**
+- The haxcms-nodejs boilerplate `ghpages.html` as `index.html`, build/ from
+  cdn.hax.cloud.
+- Each exercise renders with its goals in light and dark, at 360px and
+  1280px, with one lit and no sideways scroll at 360px.
+- axe-core 4.10.2 (WCAG 2.0 and 2.1 A/AA) finds no violations inside
+  `<cyber-lab>`.
+- Check my progress runs, and there are no page errors.
+
+**Not yet seen**
+- Make's dialog doesn't show the Kit's supplier details yet. Locally the
+  supplier definition is on `http://127.0.0.1:5173`, and the live Make showed
+  only "It says it comes from Cyber Kit Generator". This needs a check once
+  the Kit with `/.well-known/kit-supplier.json` is deployed on
+  https://cyber-hax-kit.vercel.app.
+
+## Limits and open items
+
+- **A self-run HAXcms refuses these sites by default** (the gate above). Use
+  the opt-out, or have the operator turn on site zip import.
+- **The coming Workbench receiving gate** (haxtheweb/issues#3463) may strip
+  custom code from Kits whose supplier isn't certified. The opt-out still
+  works then. The Kit isn't on any trust list yet.
+- **The AI choice made in the wizard** (provider per part) isn't passed to
+  exercises: the learner picks it once in AI settings. The runner pages
+  still start with it.
+- **"My progress" doesn't list exercise results** (see Old sites). The page
+  links to each exercise instead.
+- **The site's license is `by-sa`** (HAX's default) in site.json. Its offered
+  lineage says Apache-2.0, the license of what the Kit wrote. Raised as a
+  question for Bryan.
