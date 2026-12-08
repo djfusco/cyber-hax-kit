@@ -2,6 +2,12 @@
 
 How a site the Kit builds carries `<cyber-lab>`, `<cyber-lab-goal>`,
 `<cyber-lab-settings>` and `<lab-embed>`, so each lab can be edited in HAX.
+
+**The default is embedded pages** (Dave, 2026-12-08): every lab is an
+`<iframe-loader>` page from the Kit, and the site carries no code. Editable
+exercises are an Advanced choice, off by default: "Labs as editable
+exercises (the site carries its own code; Make asks before opening it)".
+The default is one setting, `DEFAULT_LAB_OUTPUT` in `src/kit.js`.
 The findings come from the code at these commits:
 
 | Repo | Commit |
@@ -119,7 +125,7 @@ The output is `src/data/custom-build.js`, about 119 KB, with its sha256.
 only, pinned exactly. No runtime dependency is added: the bundle runs on the
 site's own HAX.
 
-## What a site gets
+## What a site with exercises gets
 
 - **Lab pages.**
   - The SOC mission uses its `<cyber-lab>` exercise
@@ -139,13 +145,32 @@ site's own HAX.
 - **Licences.** The licences page credits each exercise from its
   `lineage.json`.
 
-### Labs as embedded pages only
+### Embedded pages (the default) and exercises (Advanced)
 
-Some HAXcms servers refuse site zips that carry their own code. For those,
-the wizard has an opt-out under Advanced: "Labs as embedded pages only".
-Every lab then embeds the runner, as before phase 4, and the zip has no
-custom code and no CUSTOM_CODE warning. `build-zips` builds one of these
-per preset.
+By default every lab embeds the runner, as before phase 4, and the zip has
+no custom code and no CUSTOM_CODE warning. Ticking "Labs as editable
+exercises" under Advanced gives the exercises above, with the bundle.
+`build-zips` builds each preset both ways: `-openrouter` and `-ollama` are
+the default, `-exercises` the Advanced choice.
+
+### What the site's copy of the elements doesn't do
+
+`scripts/build-elements.mjs` swaps `elements/cyber-lab/lib/build-flags.js`
+for `elements/site-build/build-flags.js`:
+- **No Remember for the AI key.** In Make every imported site shares one
+  origin, and so do all of a person's GitHub Pages sites. The key stays in
+  page memory only. A HAX site routes between its pages without a reload,
+  so it lasts across pages; a reload forgets it. Forget stays.
+- **No locales fetch.** The site has no `locales/` folder, so the elements
+  skip `registerLocalization` and use their English strings.
+
+Each element is defined only if its tag is free, and the entry gives its
+schemas to the HAX editor only for tags that are its own classes. A second
+load, or a future copy in HAX core, wins without breaking the bundle.
+
+The bundle's first line names the Apache License 2.0 with its URL, and the
+site's Licences page lists the lab elements with that licence when it
+carries them.
 
 ## Open in HAX, the Kit, and lineage
 
@@ -155,10 +180,17 @@ per preset.
   `test/kit-spec.test.js` checks them with a fake window and validates each
   message against the pinned kit-schema (`vendor/kit-schema`, `PINNED.json`).
 - **`kit`** is
-  `{ supplier: <Kit origin>/.well-known/kit-supplier.json, id: "cyber-lab-site" }`.
-  `scripts/build-pages.mjs` writes that definition from
+  `{ supplier: <Kit origin>/.well-known/kit-supplier.json, id }`. The
+  definition lists two Kits, so the id says what the zip holds:
+  `cyber-lab-site-embeds` (`customCode: false`) for a site with no code,
+  and `cyber-lab-site` (`customCode: true`) for one that carries the
+  elements. The id follows the zip (`carriesCode`), not only the box: with
+  exercises chosen but only terminal labs, there is no code, so it is the
+  embeds Kit. `scripts/build-pages.mjs` writes that definition from
   `src/kit-supplier.js`, with `customCode`, `buildsInBrowser` and `choices`
-  available. `vercel.json` serves it as JSON with
+  available.
+- **The sender ignores** a `result` before its offer, and any `consent`
+  after the zip is sent (`test/kit-spec.test.js`). `vercel.json` serves it as JSON with
   `Access-Control-Allow-Origin: *`.
 - **`lineage`** has one entry: the new site, by the Kit, Apache-2.0,
   `modified: false`, its source the Kit's address.
@@ -170,23 +202,36 @@ per preset.
 
 ## Old sites
 
-Sites built before phase 4 keep working, with nothing to do. Their lab pages
+Sites built before phase 4 keep working, with nothing to do. New sites are
+built the same way by default (embedded pages). Their lab pages
 are `<iframe-loader>` embeds of the Kit's `labs/runner/`, `labs/settings/` and
 `labs/progress/`, and the Kit keeps serving those pages unchanged. A new site
 can mix both. Both keep progress in the same format (`labs/shared/progress.js`),
 but on different addresses: an exercise on the site's, the runner on the
 Kit's. So "My progress" lists the runner labs, and each exercise shows its own
-results on its page (a progress element is phase 5 work). To move an old site to exercises, build a new one with the wizard, or
+results on its page (a progress element is phase 5 work). To move an old site to exercises, build a new one with the wizard and
+tick "Labs as editable exercises" under Advanced, or
 paste a lab's `exercise.html` into a page with HAX's source view. That works
 only in a site that already carries the elements.
 
 ## Checked in a browser
 
-`scripts/e2e-elements.mjs` runs in real Chrome against `npm start`. It passed
-24 of 24 on 2026-12-08 (with the flag below); screenshots are in `screenshots/wizard-elements/`.
+`scripts/e2e-elements.mjs` runs in real Chrome against `npm start`, with
+"Labs as editable exercises" ticked. It passed 30 of 30 on 2026-12-08 (with
+the flag below); screenshots are in `screenshots/wizard-elements/`. The
+default, embedded pages, is checked by `scripts/e2e.mjs --hax`: 29 of 29 the
+same day, and Make's dialog showed the embeds Kit with no "Carries its own
+code" badge.
 
 **Make (browser.hax.cloud)**
-- The wizard builds the "everything" preset, and Open in HAX hands it over.
+- The wizard starts with "Labs as editable exercises" off. The test ticks
+  it, builds the "everything" preset, and Open in HAX hands it over. Make's
+  dialog names "Cyber lab site, editable exercises" and "Carries its own
+  code".
+- No `locales/` request fails.
+- The AI settings page has no Remember. A key typed there lasts across
+  HAX's own page changes (to the mission and back, no reload), is in
+  neither localStorage nor sessionStorage, and is gone after a reload.
 - On each exercise page (log reading, crypto basics, the SOC mission):
   - all four elements are defined and the exercise renders;
   - all four are in HAX's `elementList` and in Blocks: "Cyber lab",
@@ -221,11 +266,12 @@ only in a site that already carries the elements.
 
 ## Limits and open items
 
-- **A self-run HAXcms refuses these sites by default** (the gate above). Use
-  the opt-out, or have the operator turn on site zip import.
+- **A self-run HAXcms refuses sites with exercises by default** (the gate
+  above). The default embedded pages carry no code, or the operator can turn
+  on site zip import.
 - **The coming Workbench receiving gate** (haxtheweb/issues#3463) may strip
-  custom code from Kits whose supplier isn't certified. The opt-out still
-  works then. The Kit isn't on any trust list yet.
+  custom code from Kits whose supplier isn't certified. The default
+  embedded pages still work then. The Kit isn't on any trust list yet.
 - **The AI choice made in the wizard** (provider per part) isn't passed to
   exercises: the learner picks it once in AI settings. The runner pages
   still start with it.

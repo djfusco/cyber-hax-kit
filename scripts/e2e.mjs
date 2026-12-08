@@ -241,7 +241,7 @@ if (args.includes('--hax')) {
     await wiz.click('input[name=ai][value=ollama]')
     await wiz.select('#memory', '128')
     // this flow checks the runner pages; scripts/e2e-elements.mjs checks the exercise pages
-    await wiz.$eval('#embeds-only', (e) => { if (!e.checked) e.click() })
+    check('Wizard: embedded pages by default', !(await wiz.$eval('#as-exercises', (e) => e.checked)))
     await wiz.click('#stepper button[data-goto="4"]')
     await wiz.waitForFunction(() => /ready to open/.test(document.querySelector('#check').textContent), { timeout: 30000 })
     check('Wizard builds and checks the site', true, await wiz.$eval('#check', (e) => e.textContent.slice(0, 70)))
@@ -260,6 +260,8 @@ if (args.includes('--hax')) {
     globalThis.__consoleErrors = consoleErrors
     const allow = await hax.waitForSelector('xpath/.//button[contains(., "Allow and open it")]', { timeout: 90000, visible: true })
     await new Promise((r) => setTimeout(r, 800)) // the dialog animates in
+    const dialog = (await hax.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ')
+    check('Make shows the embeds Kit (cyber-lab-site-embeds): no code of its own', /Cyber lab site/.test(dialog) && !/editable exercises/i.test(dialog) && !/Carries its own code/i.test(dialog), dialog.slice(Math.max(0, dialog.indexOf('Kit') - 40), dialog.indexOf('Kit') + 120))
     await allow.evaluate((b) => b.click())
     // The import itself is proven below by the site opening in HAX. The wizard's
     // own result message is reported for information (in headless Chrome the

@@ -69,6 +69,9 @@ await step('Make', async () => {
   await wiz.evaluate(() => [...document.querySelectorAll('#presets button')][2].click()) // everything
   await wiz.click('#stepper button[data-goto="2"]')
   await wiz.click('input[name=ai][value=none]')
+  // the default is embedded pages; exercises are the Advanced choice
+  check('Wizard: "Labs as editable exercises" is off by default', !(await wiz.$eval('#as-exercises', (e) => e.checked)))
+  await wiz.$eval('#as-exercises', (e) => e.click())
   await wiz.click('#stepper button[data-goto="4"]')
   await wiz.waitForFunction(() => /ready to open/.test(document.querySelector('#check').textContent), { timeout: 30000 })
   const note = await wiz.$eval('#check', (e) => e.textContent)
@@ -77,10 +80,13 @@ await step('Make', async () => {
   const opened = new Promise((resolve) => browser.once('targetcreated', resolve))
   await wiz.click('#open-hax')
   const hax = await (await opened).page()
+  const missing = []
+  hax.on('response', (r) => { if (r.status() === 404) missing.push(r.url()) })
   const allow = await hax.waitForSelector('xpath/.//button[contains(., "Allow and open it")]', { timeout: 120000, visible: true })
   await wait(1500)
   const dialog = (await hax.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ')
   console.log(`INFO  Make asks: ${dialog.slice(dialog.indexOf('wants to send'), dialog.indexOf('wants to send') + 300)}`)
+  check('Make shows the code-carrying Kit (cyber-lab-site)', /editable exercises/i.test(dialog) && /Carries its own code/i.test(dialog), dialog.slice(dialog.indexOf('Kit') - 40, dialog.indexOf('Kit') + 80))
   await hax.screenshot({ path: path.join(SHOTS, 'make-consent.png') })
   await allow.evaluate((b) => b.click())
   const siteFrame = async () => {
@@ -103,6 +109,65 @@ await step('Make', async () => {
     check(`Make ${id}: defined and rendered`, info.defined.length === 4 && info.rendered && info.goals > 0, JSON.stringify({ goals: info.goals, defined: info.defined.length }))
     check(`Make ${id}: registered with the HAX editor`, TAGS.every((t) => info.registered.includes(t)) && info.gizmos.length === 4, info.gizmos.join(', '))
     await hax.screenshot({ path: path.join(SHOTS, `make-${id}.png`) })
+  }
+  check('Make: no locales requests fail (the site build has none)', !missing.some((u) => /\/locales\//.test(u)), missing.filter((u) => /locales/.test(u)).slice(0, 3).join(' '))
+  // the AI key: no Remember in a site, kept in page memory across HAX's own
+  // page changes (no reload), never in storage
+  {
+    let f = await siteFrame()
+    const base = f.url().replace(/(\/_sites\/[^/]+\/).*/, '$1')
+    await f.goto(base + 'ai-settings', { waitUntil: 'domcontentloaded' })
+    await wait(6000)
+    f = await siteFrame()
+    const key = 'sk-or-v1-e2e-memory-only-not-a-real-key'
+    const set = await f.evaluate(async (k) => {
+      const deep = (r, out = []) => { r.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+      const el = deep(document).find((e) => e.tagName === 'CYBER-LAB-SETTINGS')
+      if (!el) return { why: 'no <cyber-lab-settings>' }
+      const sel = el.shadowRoot.querySelector('#ai-provider')
+      sel.value = 'openrouter'
+      sel.dispatchEvent(new Event('change'))
+      await new Promise((r) => setTimeout(r, 500))
+      const input = el.shadowRoot.querySelector('#ai-key')
+      input.value = k
+      input.dispatchEvent(new Event('change'))
+      await new Promise((r) => setTimeout(r, 300))
+      globalThis.__e2eNoReload = true
+      return { why: '', remember: !!el.shadowRoot.querySelector('input[type=checkbox]'), memoryNote: /never stores your key/.test(el.shadowRoot.textContent) }
+    }, key)
+    check('Make: the site\'s AI settings offer no Remember', !set.why && !set.remember && set.memoryNote, JSON.stringify(set))
+    // HAX's own page change (its router; no reload), there and back
+    const go = async (slug) => {
+      await f.evaluate((u) => { globalThis.history.pushState({}, '', u); globalThis.dispatchEvent(new PopStateEvent('popstate', { state: {} })) }, base + slug)
+      await wait(4000)
+      f = await siteFrame()
+    }
+    await go('missions/suspicious-account')
+    const there = await f.evaluate(() => {
+      const deep = (r, out = []) => { r.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+      const lab = deep(document).find((e) => e.tagName === 'CYBER-LAB')
+      return { same: globalThis.__e2eNoReload === true, lab: lab ? lab.getAttribute('lab-id') : null }
+    })
+    await go('ai-settings')
+    const back = await f.evaluate((k) => {
+      const deep = (r, out = []) => { r.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+      const el = deep(document).find((e) => e.tagName === 'CYBER-LAB-SETTINGS')
+      const input = el && el.shadowRoot.querySelector('#ai-key')
+      const stored = [globalThis.localStorage, globalThis.sessionStorage].some((st) => { for (let i = 0; i < st.length; i++) if (String(st.getItem(st.key(i))).includes(k)) return true; return false })
+      return { same: globalThis.__e2eNoReload === true, key: input ? input.value === k : false, stored }
+    }, key)
+    check('Make: the key lasts across HAX page changes (no reload) and is never stored', there.same && there.lab === 'suspicious-account' && back.same && back.key && !back.stored, JSON.stringify({ there, back }))
+    // a reload forgets it
+    await f.goto(base + 'ai-settings', { waitUntil: 'domcontentloaded' })
+    await wait(6000)
+    f = await siteFrame()
+    const after = await f.evaluate(() => {
+      const deep = (r, out = []) => { r.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+      const el = deep(document).find((e) => e.tagName === 'CYBER-LAB-SETTINGS')
+      const input = el && el.shadowRoot.querySelector('#ai-key')
+      return input ? input.value : ''
+    })
+    check('Make: a reload forgets the key', after === '', after ? 'still there' : '')
   }
   // the editor's save path: HAX imports the page into hax-body (importContent,
   // as when editing starts) and serializes it back (haxToContent, what Save sends)
@@ -163,7 +228,7 @@ else {
     const out = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'kit-static-'))
     try {
       fs.cpSync(BOILERPLATE, out, { recursive: true, filter: (s) => !/\/(pages|files|custom|docker|node_modules)(\/|$)/.test(s.slice(BOILERPLATE.length)) })
-      const { files, siteJson } = buildSite({ labs: Object.values(EXERCISES), ai: 'openrouter', memoryGb: 16, title: 'Static copy' }, { siteId: 'static-1', now: 1796000000, kitUrl: KIT })
+      const { files, siteJson } = buildSite({ labs: Object.values(EXERCISES), ai: 'openrouter', memoryGb: 16, title: 'Static copy', embedsOnly: false }, { siteId: 'static-1', now: 1796000000, kitUrl: KIT })
       for (const [p, v] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(out, p)), { recursive: true })
         fs.writeFileSync(path.join(out, p), v)
