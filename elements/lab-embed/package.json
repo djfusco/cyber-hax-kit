@@ -1,0 +1,18 @@
+{
+  "name": "@djfusco/lab-embed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A browser lab from another origin in a sandboxed iframe for HAX: reads its hax-lab manifest, shows what it needs, and speaks the hax-lab protocol.",
+  "license": "Apache-2.0",
+  "author": { "name": "djfusco" },
+  "type": "module",
+  "main": "lab-embed.js",
+  "module": "lab-embed.js",
+  "keywords": ["webcomponents", "lit", "haxtheweb", "lab", "iframe"],
+  "peerDependencies": {
+    "lit": "3.3.3",
+    "@haxtheweb/d-d-d": "^26.11.0",
+    "@haxtheweb/i18n-manager": "^26.11.0"
+  },
+  "hax": { "cli": true }
+}

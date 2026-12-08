@@ -17,7 +17,8 @@ import * as local from "./lib/local.js";
 import "./lib/cyber-lab-goal.js";
 import { AiError, PART, aiReady, complete } from "./lib/ai-complete.js";
 import { checkLab, needsAi } from "./lib/check.js";
-import { mountLabFrame, resolveTool } from "./lib/lab-frame.js";
+import "../lab-embed/lab-embed.js";
+import { isManifestUrl } from "../lab-embed/lib/resolve.js";
 import { readLab } from "./lib/model.js";
 import {
   XAPI_VOCABULARY,
@@ -26,8 +27,6 @@ import {
   restoreResults,
 } from "./lib/outcome.js";
 import { LAB_STRINGS, fill } from "./lib/strings.js";
-
-const LOCALE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4}$/;
 
 function haxEditing() {
   try {
@@ -90,7 +89,6 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._recordMessage = "";
     this._done = false;
     this._doneSent = false;
-    this._conn = null;
     this.t = { ...(this.t || {}), ...LAB_STRINGS };
     this.registerLocalization({
       context: this,
@@ -146,7 +144,6 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this.removeEventListener("cyber-lab-goal-ready", this._onGoalReady);
     globalThis.removeEventListener("storage", this._onStorage);
     if (this._observer) this._observer.disconnect();
-    this._unmountTool();
     super.disconnectedCallback();
   }
 
@@ -155,15 +152,10 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._enterLearnerView();
   }
 
-  updated(changed) {
-    if (super.updated) super.updated(changed);
-    if (
-      this.hasUpdated &&
-      (changed.has("tool") || changed.has("toolVersion")) &&
-      changed.get("tool") !== undefined &&
-      !this._editing
-    ) {
-      this._mountTool();
+  willUpdate(changed) {
+    if (super.willUpdate) super.willUpdate(changed);
+    if (changed.has("tool") || changed.has("toolVersion")) {
+      this._toolState = { phase: this.tool ? "waiting" : "none" };
     }
   }
 
@@ -209,11 +201,11 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     if (this._editing) return;
     this._readLab();
     this._restore();
-    this._mountTool();
+    this._toolState = { phase: this.tool ? "waiting" : "none" };
   }
 
   _leaveLearnerView() {
-    this._unmountTool();
+    this._toolState = { phase: this.tool ? "waiting" : "none" };
     this._results = {};
     this._answers = {};
     this._status = "";
@@ -261,59 +253,25 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
   }
 
   // ----------------------------------------------------------------- tool
+  //
+  // The tool is a <lab-embed> that this element renders in its own shadow
+  // DOM, from its `tool` and `tool-version` attributes. It is runtime, not
+  // content: nothing about it is saved, and HAX never sees it as a block.
+  // A manifest address is Tier 1 (it speaks the hax-lab protocol); any other
+  // address is Tier 0, a plain embed that can't send evidence.
 
-  async _mountTool() {
-    this._unmountTool();
-    const box = this.shadowRoot && this.shadowRoot.querySelector("#tool");
-    if (!box || this._editing) return;
-    if (!this.tool) {
-      this._toolState = { phase: "none" };
-      return;
-    }
-    const token = (this._mountToken = {});
-    this._toolState = { phase: "loading" };
-    const resolved = await resolveTool(this.tool, this.toolVersion, {
-      pageOrigin: globalThis.location.origin,
-    });
-    if (token !== this._mountToken || this._editing) return;
-    if (!resolved.ok) {
-      this._toolState = { phase: "error", error: resolved.error };
-      return;
-    }
-    const lang = (globalThis.document.documentElement.lang || "").trim();
-    const context = {
-      theme:
-        globalThis.matchMedia &&
-        globalThis.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light",
-      ...(LOCALE.test(lang) ? { locale: lang } : {}),
-    };
-    const { connection } = mountLabFrame(box, resolved, {
-      title: fill(this.t.toolHeading) + (resolved.name ? `: ${resolved.name}` : ""),
-      context,
-      onReady: () => {
-        if (token === this._mountToken) {
-          this._toolState = { ...this._toolState, phase: "connected" };
-        }
-      },
-    });
-    this._conn = connection;
-    this._toolState = {
-      phase: "loaded",
-      name: resolved.name || resolved.labOrigin,
-      open: resolved.labUrl,
-      note: resolved.note,
-      version: this.toolVersion,
-    };
+  _embed() {
+    return this.shadowRoot && this.shadowRoot.querySelector("lab-embed");
   }
 
-  _unmountTool() {
-    this._mountToken = null;
-    if (this._conn) this._conn.close();
-    this._conn = null;
-    const box = this.shadowRoot && this.shadowRoot.querySelector("#tool");
-    if (box) box.replaceChildren();
+  _onToolReady(e) {
+    const d = e.detail || {};
+    this._toolState = { phase: "connected", name: d.name || "" };
+  }
+
+  _onToolError(e) {
+    const d = e.detail || {};
+    if (!d.fallback) this._toolState = { phase: "error", error: d.error || "" };
   }
 
   // ---------------------------------------------------------------- check
@@ -328,9 +286,10 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     const lines = [];
     try {
       let tool = null;
-      if (this._conn && this._toolState.phase === "connected") {
+      const embed = this._embed();
+      if (embed && embed.connected) {
         try {
-          tool = await this._conn.requestEvidence();
+          tool = await embed.requestEvidence();
         } catch {
           tool = null;
         }
@@ -517,28 +476,6 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
           margin: 0 0 var(--ddd-spacing-2);
           font-size: var(--ddd-font-size-xs);
         }
-        #tool iframe {
-          display: block;
-          box-sizing: border-box;
-          width: 100%;
-          height: var(--cyber-lab-tool-height, 600px);
-          border: var(--ddd-border-sm);
-          border-color: light-dark(
-            var(--ddd-theme-default-limestoneLight),
-            var(--ddd-theme-default-slateGray)
-          );
-          border-radius: var(--ddd-radius-sm);
-          background-color: light-dark(
-            var(--ddd-theme-default-white),
-            var(--ddd-theme-default-coalyGray)
-          );
-        }
-        @media (max-width: 600px) {
-          #tool iframe {
-            height: var(--cyber-lab-tool-height-phone, 70vh);
-            min-height: 0 !important;
-          }
-        }
         .tool-status,
         .help {
           margin: var(--ddd-spacing-2) 0 0;
@@ -690,8 +627,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
           }
           .practice,
           .problems,
-          details,
-          #tool iframe {
+          details {
             border-color: CanvasText;
           }
         }
@@ -741,7 +677,17 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
                   : this.t.toolEditingNone}
               </p>`
             : nothing}
-          <div id="tool" ?hidden="${this._editing}"></div>
+          <div id="tool" ?hidden="${this._editing}">
+            ${this._editing || !this.tool
+              ? nothing
+              : html`<lab-embed
+                  .manifest="${isManifestUrl(this.tool) ? this.tool : ""}"
+                  .src="${isManifestUrl(this.tool) ? "" : this.tool}"
+                  .version="${this.toolVersion || ""}"
+                  @lab-embed-ready="${this._onToolReady}"
+                  @lab-embed-error="${this._onToolError}"
+                ></lab-embed>`}
+          </div>
           ${this._editing ? nothing : this.renderToolStatus()}
         </section>
         <section aria-labelledby="goals-h">
@@ -788,27 +734,11 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
 
   renderToolStatus() {
     const st = this._toolState;
-    let text = "";
-    if (st.phase === "none") text = this.tool ? "" : this.t.toolNone;
-    else if (st.phase === "loading") text = this.t.toolLoading;
-    else if (st.phase === "error")
-      text = this.t[`tool-error-${st.error}`] || this.t["tool-error-bad-url"];
-    else if (st.phase === "connected")
-      text = fill(this.t.toolConnected, { name: st.name });
-    else text = this.t.toolNotConnected;
-    return html`<p class="tool-status">${text}</p>
-      ${st.note === "version-unavailable"
-        ? html`<p class="tool-status">
-            ${fill(this.t.toolVersionNote, { version: st.version })}
-          </p>`
-        : nothing}
-      ${st.open
-        ? html`<p class="tool-status">
-            <a href="${st.open}" target="_blank" rel="noopener noreferrer"
-              >${this.t.toolOpen}</a
-            >
-          </p>`
-        : nothing}`;
+    if (st.phase === "none")
+      return html`<p class="tool-status">${this.t.toolNone}</p>`;
+    if (st.phase === "connected")
+      return html`<p class="tool-status">${this.t.toolConnected}</p>`;
+    return nothing;
   }
 
   renderAi() {

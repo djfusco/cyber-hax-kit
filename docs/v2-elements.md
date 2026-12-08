@@ -23,6 +23,12 @@ Small changes to `iframe-loader` would remove them:
 - **Lazy loading.** It's good, but it should be documented: a frame below the fold
   loads only when scrolled into view.
 
+The redesign's `<lab-embed>` (`elements/lab-embed/`) does the first two for
+new pages: `credentialless` on a cross-origin isolated page, and
+`local-network-access` when a lab's manifest says `needs.localAI`. It keeps
+`iframe-loader`'s sandbox. Pages the wizard writes today still use
+`iframe-loader`.
+
 ## 2. A native terminal element
 
 Lab 1's terminal is a whole Next.js app, embedded. A `<linux-lab>` HAX element
