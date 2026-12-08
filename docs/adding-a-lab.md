@@ -84,7 +84,10 @@ exercise and fails if one is an accepted answer.
 Fixtures (`fixtures/pass.json`, `fail.json`) are sample tool evidence. The
 catalog test runs the command goals against them. They're committed, so they
 must not hold real answers; `pass.private.json` (git-ignored) may, and the
-tests use it where it exists.
+tests use it where it exists. A command that would name an answer (the
+format in dispatch-bin) is stored as `"command_base64"` instead of
+`"command"`; `labs/shared/fixture.js` decodes it for the build and the tests.
+The leak test scans every value of the committed fixtures as stored.
 
 ## A new tool
 

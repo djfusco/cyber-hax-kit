@@ -11,6 +11,7 @@ import { readLab } from '../elements/cyber-lab/lib/model.js'
 import { checkLab } from '../elements/cyber-lab/lib/check.js'
 import { compilePattern } from '../elements/cyber-lab/lib/pattern.js'
 import { parseHtml } from './_html.js'
+import { decodeFixture } from '../labs/shared/fixture.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fileOf = (lab) => path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
@@ -85,7 +86,7 @@ test('the converted command goals pass and fail the catalog fixtures the way lab
     const commandGoals = x.goals.filter((g) => g.kind === 'command').map((g) => g.id)
     if (!commandGoals.length) continue
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && !n.endsWith('.private.json'))) {
-      const fx = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+      const fx = decodeFixture(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
       const commands = ((fx.evidence && fx.evidence.commands) || []).map((c) => (typeof c === 'string' ? c : c.command))
       const r = await checkLab(x, { tool: { commands, queries: [], notes: '' } })
       const met = new Set((fx.expect && fx.expect.met) || [])

@@ -4,8 +4,9 @@
 // 1. Answer goals: the learner's typed answer is normalized and hashed with
 //    the lab id, and the hash is compared with the goal's match list. No AI.
 //    A goal with need="N" reads the answer as a list (commas,
-//    semicolons or new lines) and is met when N different items are in the
-//    match list; fewer than N but at least one is "partly" (namedCount).
+//    semicolons or new lines), matches each item only as a whole, and is met
+//    when N different items are in the match list; fewer than N but at
+//    least one is "partly" (namedCount).
 //    More than namedCap(N) items is guessing, so none are checked.
 // 1b. Command goals: met when one of the commands the tool sent matches the
 //    goal's pattern (lib/pattern.js, linear time). The learner's typed text
@@ -24,12 +25,12 @@
 // "met" point at real text. Outcomes are claims, not proof.
 
 import { checkProgress, redactPersonal, STATUSES } from '../../../labs/shared/assess.js'
-import { normalizeAnswer, sha256hex, tokens } from '../../../labs/shared/hash.js'
+import { normalizeAnswer, sha256hex } from '../../../labs/shared/hash.js'
 import { LIMITS, toAssessLab } from './model.js'
 import { anyCommandMatches } from './pattern.js'
 
-/** The most items, and candidate strings, read from one any-N answer. */
-export const NAMED_LIMITS = Object.freeze({ items: 40, candidates: 200 })
+/** The most items read from one any-N answer. */
+export const NAMED_LIMITS = Object.freeze({ items: 40 })
 
 /**
  * The most answers a learner may give at once for a goal that needs `need`.
@@ -40,30 +41,22 @@ export const namedCap = (need) => Math.max(need * 3, need + 2)
 
 /**
  * How many different accepted answers a typed list names: the answer is
- * split on commas, semicolons and new lines, and each item counts as itself
- * (normalized) or as any token in it (an address, a name in a sentence), the
- * way the old mission indicators were read. Each item counts for one accepted
- * answer at most, so a pile of guesses in one item is still one answer.
+ * split on commas, semicolons and new lines, and each item is matched only
+ * as a whole (normalized), never word by word. So an item is one answer at
+ * most, a pile of guesses in one item matches nothing, and repeating a list
+ * adds nothing (the same item twice is one answer).
  * More items than namedCap(need): { found: 0, tooMany: true }, none checked.
  * Never sent anywhere.
  */
 export async function namedCount(labId, typed, hashes, need = 1) {
   const wanted = new Set(hashes)
   const found = new Set()
-  const seen = new Set()
   const items = String(typed == null ? '' : typed).slice(0, LIMITS.answer).split(/[,;\n]+/).filter((x) => x.trim())
   if (items.length > namedCap(need)) return { found: 0, tooMany: true }
-  for (const item of items.slice(0, NAMED_LIMITS.items)) {
-    for (const c of [normalizeAnswer(item), ...tokens(item)]) {
-      if (!c || seen.has(c)) continue
-      if (seen.size >= NAMED_LIMITS.candidates) return { found: found.size, tooMany: false }
-      seen.add(c)
-      const h = await sha256hex(`${labId}:${c}`)
-      if (wanted.has(h) && !found.has(h)) {
-        found.add(h)
-        break // one accepted answer per item
-      }
-    }
+  for (const item of new Set(items.slice(0, NAMED_LIMITS.items).map(normalizeAnswer))) {
+    if (!item) continue
+    const h = await sha256hex(`${labId}:${item}`)
+    if (wanted.has(h)) found.add(h)
   }
   return { found: found.size, tooMany: false }
 }

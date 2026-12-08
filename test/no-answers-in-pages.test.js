@@ -30,6 +30,7 @@ import { buildSite } from '../src/build-site.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
 import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
+import { decodeFixture } from '../labs/shared/fixture.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -215,6 +216,46 @@ test('the per-lab check catches an answer hidden in a pattern', () => {
   const lab = CATALOG.find((l) => l.id === 'dispatch-bin')
   const planted = String.raw`\b(un` + 'x' + String.raw`z)\b|\b` + 'x' + String.raw`z\s+-[a-zA-Z]*d`
   assert.ok(labLeaks(lab, [{ where: 'planted pattern', text: planted }]).length > 0)
+})
+
+// The committed fixtures (fixtures/*.json, not *.private.json) are public
+// too: a correct session in the clear is a walkthrough. A command that would
+// name an answer is stored as command_base64 and decoded at test time
+// (labs/shared/fixture.js), so every value of the raw file, as stored, is
+// scanned here. Keys are left out: they are the fixture format ("evidence"
+// is a key, and also an answer of the crypto lab).
+function committedFixtures() {
+  const out = []
+  for (const lab of CATALOG) {
+    const dir = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'fixtures')
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json') && !n.endsWith('.private.json')) : []) {
+      const values = []
+      const walk = (v) => {
+        if (typeof v === 'string') values.push(v)
+        else if (Array.isArray(v)) v.forEach(walk)
+        else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+      }
+      walk(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
+      out.push({ lab, file: `${lab.id}/fixtures/${f}`, parts: values.map((text) => ({ where: `${lab.id}/fixtures/${f}`, text })) })
+    }
+  }
+  return out
+}
+
+test('no committed fixture (fixtures/*.json) names one of its lab\'s answers in the clear', () => {
+  const all = committedFixtures()
+  assert.ok(all.length >= 6, `${all.length} fixtures read`)
+  const leaks = all.flatMap(({ lab, parts }) => labLeaks(lab, parts))
+  assert.deepEqual(leaks, [])
+})
+
+test('the fixture scan catches a plain command that names an answer', () => {
+  const lab = CATALOG.find((l) => l.id === 'dispatch-bin')
+  const fx = JSON.parse(fs.readFileSync(path.join(root, 'catalog/skills/dispatch-bin/fixtures/pass.json'), 'utf8'))
+  const enc = fx.evidence.commands.find((c) => c.command_base64)
+  assert.ok(enc, 'the answer-naming command is stored encoded')
+  const plain = JSON.stringify({ evidence: { commands: [{ command: decodeFixture(fx).evidence.commands.find((c) => c.command.endsWith('dispatch.tsv') && c.command.includes('>')).command }] } })
+  assert.ok(labLeaks(lab, [{ where: 'planted fixture', text: plain }]).length > 0)
 })
 
 const fixtures = []

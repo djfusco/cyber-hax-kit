@@ -8,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import yaml from 'js-yaml'
 import { checkFixture, validateCatalog } from '../labs/shared/catalog-validate.js'
+import { decodeFixture } from '../labs/shared/fixture.js'
 import { SCENARIOS } from '../src/data/facts.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -26,7 +27,7 @@ for (const group of ORDER) {
     if (lab && lab.id !== name) console.error(`catalog/${group}/${name}: folder name and id differ (${lab.id})`)
     labs.push(lab)
     const fdir = path.join(dir, name, 'fixtures')
-    if (fs.existsSync(fdir)) for (const f of fs.readdirSync(fdir).filter((x) => x.endsWith('.json')).sort()) fixtures.push({ lab, file: path.relative(root, path.join(fdir, f)), data: JSON.parse(fs.readFileSync(path.join(fdir, f), 'utf8')) })
+    if (fs.existsSync(fdir)) for (const f of fs.readdirSync(fdir).filter((x) => x.endsWith('.json')).sort()) fixtures.push({ lab, file: path.relative(root, path.join(fdir, f)), data: decodeFixture(JSON.parse(fs.readFileSync(path.join(fdir, f), 'utf8'))) })
   }
 }
 

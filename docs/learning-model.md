@@ -104,7 +104,9 @@ one frame, and reads the evidence from the tool. They share one address.
 3. **Mission indicators:** every token in the learner's answers and notes (IPs,
    domains, file names, accounts) is hashed and compared with `indicators.sha256`.
    The milestone's indicators are found when at least `min` match. No AI, and the
-   true answers are never shipped in plain text.
+   true answers are never shipped in plain text. (That is the old runner.
+   In `<cyber-lab>`, an indicator milestone is a `need="N"` goal, and each
+   comma-separated item is matched only as a whole: see its README.)
 4. **Everything else goes to the learner's own AI** (Ollama or OpenRouter, from
    Your AI settings). It gets:
    - the goal's `demonstration`, the acceptable methods and the prohibited
