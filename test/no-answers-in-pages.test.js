@@ -90,6 +90,50 @@ function candidates(text) {
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 
+const wantedHashes = () => CATALOG.map((lab) => ({
+  id: lab.id,
+  hashes: new Map((lab.goals || lab.milestones || []).flatMap((g) => [
+    ...(g.answer_sha256 || []).map((h) => [h, g.id]),
+    ...((g.indicators && g.indicators.sha256) || []).map((h) => [h, g.id]),
+  ])),
+})).filter((l) => l.hashes.size)
+
+// The catalog's own <cyber-lab> HTML (catalog/**/exercise.html), which is
+// what authors now edit in HAX and what the wizard copies into sites.
+function exercises() {
+  const out = new Map()
+  for (const lab of CATALOG) {
+    const file = path.join('catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
+    out.set(file, { file, lab: lab.id, text: visible(fs.readFileSync(path.join(root, file), 'utf8')) })
+  }
+  return out
+}
+
+function leaksIn(pages, wanted) {
+  const leaks = []
+  const seen = new Map()
+  for (const { file, lab: owner, text } of pages.values()) {
+    for (const t of candidates(text)) {
+      for (const lab of wanted) {
+        const k = `${lab.id}:${t}`
+        let h = seen.get(k)
+        if (!h) { h = sha(k); seen.set(k, h) }
+        const goal = lab.hashes.get(h)
+        if (!goal || given(lab.id, t)) continue
+        if (owner === lab.id || structured(t)) leaks.push(`${file} (${owner || 'not a lab page'}): a token matches ${lab.id} goal ${goal}`)
+      }
+    }
+  }
+  return [...new Set(leaks)]
+}
+
+test('no catalog exercise (<cyber-lab> HTML) holds a token that hashes to its answers, in text or attributes', () => {
+  const pages = exercises()
+  assert.equal(pages.size, CATALOG.length)
+  for (const { text } of pages.values()) assert.ok(/sha256|kind|judgement|command/.test(text), 'attribute values are scanned too')
+  assert.deepEqual(leaksIn(pages, wantedHashes()), [], 'an exercise keeps only hashes, never an answer')
+})
+
 test('no generated page holds a token that hashes to a lab answer or indicator', () => {
   const pages = generated()
   assert.ok(pages.size > 50, 'built the sites')
@@ -127,8 +171,8 @@ for (const kind of ['skills', 'missions']) {
   }
 }
 
-test('no real answer from the private fixtures appears in a generated page', { skip: fixtures.length ? false : 'no catalog/**/fixtures/*.private.json here (they are git-ignored; this runs on a machine that has them)' }, () => {
-  const pages = generated()
+test('no real answer from the private fixtures appears in a generated page or a catalog exercise', { skip: fixtures.length ? false : 'no catalog/**/fixtures/*.private.json here (they are git-ignored; this runs on a machine that has them)' }, () => {
+  const pages = new Map([...generated(), ...exercises()])
   const values = []
   for (const { id, data } of fixtures) {
     for (const v of Object.values((data.evidence && data.evidence.answers) || {})) values.push({ id, v: normalizeAnswer(v) })
@@ -148,4 +192,15 @@ test('no real answer from the private fixtures appears in a generated page', { s
     }
   }
   assert.deepEqual([...new Set(leaks)], [])
+})
+
+test('the scan does catch an answer planted in an exercise attribute', () => {
+  // the crypto lab's first challenge is Base64; decoding its prompt gives
+  // the answer, so this test plants it without writing it here
+  const lab = CATALOG.find((l) => l.id === 'crypto-basics')
+  const prompt = lab.goals.find((g) => g.id === 'base64').prompt
+  const planted = Buffer.from(prompt.split(': ')[1].split(' ')[0], 'base64').toString('utf8')
+  const html = `<cyber-lab lab-id="crypto-basics"><cyber-lab-goal goal-id="base64" prompt="Type ${planted}">x</cyber-lab-goal></cyber-lab>`
+  const pages = new Map([['planted', { file: 'planted.html', lab: 'crypto-basics', text: visible(html) }]])
+  assert.ok(leaksIn(pages, wantedHashes()).length > 0)
 })

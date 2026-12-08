@@ -1,100 +1,91 @@
 # Adding a lab
 
-A lab is one folder in `catalog/`, with no code. The wizard lists it, the
-site gets its pages, and the lab runner checks it. The full format and how
-completion is decided are in `docs/learning-model.md`; this page is the recipe.
+Labs are written in HAX, as a **Cyber lab** block (`<cyber-lab>`). That is
+the only way to author one (Dave, 2026-12-08). The block and every setting
+are described in `elements/cyber-lab/README.md`; this page is the recipe for
+the Kit's own catalog.
 
 - **A skill** (`catalog/skills/<id>/`) teaches one tool or technique, step by
   step, with goals.
 - **A mission** (`catalog/missions/<id>/`) is a problem to solve: a briefing,
-  evidence in a tool, milestones and final questions.
+  evidence in a tool, milestones.
 
-## 1. Write `lab.yaml`
+## `lab.yaml` is retired
 
-Copy the closest existing lab:
+Each catalog lab's `lab.yaml` was converted once into
+`catalog/<kind>/<id>/exercise.html` by `scripts/convert-catalog.mjs`
+(`src/convert-lab.js`). From now on, `exercise.html` is the lab. Don't add
+or change goals in `lab.yaml`.
 
-| Start from | For |
-|---|---|
-| `catalog/skills/linux-file-permissions/` | Terminal work, checked from the commands run |
-| `catalog/skills/crypto-basics/` | Challenges the learner answers in a box |
-| `catalog/missions/suspicious-account/` | An investigation in the SOC console |
+The `lab.yaml` files stay for now, for two readers only:
 
-Then set `id` (it must match the folder), `kind`, `order`, `title`, `summary`,
-`level`, `minutes`, `tool` (`terminal`, `soc`, `cyberchef` or `none`) and
-`pages: generated`. The site builds the briefing, Tasks and Hints pages from
-the file. (`builtin:<id>` is only for the Kit's own hand-written pages in
-`src/content/labs.js`.)
+- the old lab runner (`labs/runner/`), which sites made before phase 4 embed
+  with `iframe-loader`, and which the wizard still uses for the terminal labs
+  until the terminal speaks the hax-lab protocol (phase 5);
+- the wizard's lab list and page text (title, summary, level, minutes,
+  briefing), compiled by `npm run build:catalog` into `src/data/catalog.js`.
 
-Each goal (or milestone) needs a `title`, and a `demonstration` that says what
-counts as evidence, written for whoever assesses it. Then give it one of these,
-so it can be checked without AI where possible:
+When the runner is retired, the goals in `lab.yaml` go too.
 
-| Goal kind | Add | Checked by |
+What the conversion changed: weights and `pass_score` are gone, because
+`<cyber-lab>` counts goals met. A command goal is now only checked against
+the commands; it no longer falls back to the AI. A mission's final questions
+became the answer-box prompts of the milestones with the same id; the two
+with no milestone ("what happened", "anything aimed at AI tools") are left to
+the notes in the SOC console, which the AI reads for the judgement goals.
+
+## 1. Write the lab in HAX
+
+Open any HAX site (browser.hax.cloud works), add a **Cyber lab** block, and
+set its **Lab id** first: accepted answers are hashed with it. Then add one
+**Cyber lab goal** per goal and choose how each is checked:
+
+| Goal | How it is checked | No AI? |
 |---|---|---|
-| Something the learner does in the terminal | `match`: a regex over their commands | The runner, no AI |
-| Something they find and type | `evidence: answer`, `prompt`, `answer_sha256` | The runner, by hash, no AI |
-| Facts a mission's notes must name | `indicators: { min, sha256: [...] }` | The runner, by hash, no AI |
-| A judgement ("recommend a response") | Just the `demonstration` | The learner's own AI, from their evidence |
+| Something the learner finds and types | **Accepted answers**: add each accepted answer once; only its hash is kept | Yes |
+| "Name any 2 of these" | Accepted answers, plus **How many are needed** | Yes |
+| Something the learner does in the tool | **A command the learner runs**: a **Command pattern** over the commands the tool reports | Yes |
+| A judgement ("recommend a response") | **Judged by the learner's AI**, with a hidden **Rubric for the AI** | No |
 
-If any goal needs AI, set `ai_part` (`terminal` or `soc`): it picks which of the
-learner's AI settings assesses the lab.
+Hints go in the lab's Hints slot, one details block each.
 
-## 2. Hash the answers
+Two things to keep in mind:
 
-Never write an answer in `lab.yaml`. Hash it:
+- **Patterns and rubrics are in the page source.** A learner can read them.
+  A pattern says how, which is fine. A rubric must never hold an answer.
+- **Hashes can be guessed** for small answer spaces (a port, a yes or no).
+  These labs are practice, not grading.
 
-```bash
-node scripts/hash-answer.mjs <lab-id> "the answer" "another accepted form"
-```
+## 2. Copy it into the catalog
 
-Paste the hashes into `answer_sha256` (a list: any of them is right) or a
-milestone's `indicators.sha256`. Answers are normalized first (case, spaces,
-punctuation at the ends), so `XZ` and `xz.` give the same hash.
+View the block's source in HAX and paste the `<cyber-lab>` element into
+`catalog/<kind>/<id>/exercise.html`. The lab id must be the folder name.
 
-## 3. Add fixtures
-
-In the lab's `fixtures/` folder:
-
-- `pass.json` and `fail.json` hold sample evidence the checks must accept and
-  reject, with `expect.met` listing the goals that should be met. They're
-  committed, so they must not contain real answers.
-- `pass.private.json` holds the real answers. It's git-ignored. When it's
-  present, the build proves your hashes against it, and the e2e test uses it.
-
-## 4. Build and check
+## 3. Check it
 
 ```bash
-npm run build:catalog   # validates every lab and compiles src/data/catalog.js
-npm test
-node scripts/e2e.mjs    # needs npm start running
+npm run precheck
 ```
 
-`build:catalog` stops on any problem:
+`test/catalog-exercises.test.js` reads every exercise the way the element
+does and fails on any problem it would show an author (a missing goal id, a
+pattern it refuses, too few accepted answers for "how many are needed").
+`test/no-answers-in-pages.test.js` hashes every word and attribute of every
+exercise and fails if one is an accepted answer.
 
-- a missing field, or an unknown tool, dataset or skill in `builds_on`;
-- a key that looks like a plain answer (`answer`, `solution`, `truth` …);
-- a regex that doesn't compile;
-- a goal with no way to check it;
-- **a leak**: a hint, prompt or title that contains an answer, found by hashing
-  the lab's own words;
-- a fixture that doesn't behave.
-
-## 5. Commit
-
-The wizard lists every lab in the catalog, skills first, in `order`. To put a lab
-in a preset, add its id to `PRESETS` in `src/kit.js`.
+Fixtures (`fixtures/pass.json`, `fail.json`) are sample tool evidence. The
+catalog test runs the command goals against them. They're committed, so they
+must not hold real answers; `pass.private.json` (git-ignored) may, and the
+tests use it where it exists.
 
 ## A new tool
 
-A lab can only use a tool the Kit already embeds. To add one:
-
-1. Put the tool under `labs/<tool>/`, same-origin with the runner.
-2. Have it define `window.cyberKitEvidence()`, returning what the learner did.
-   New tools also speak the hax-lab protocol, so a site on another origin can
-   ask for the same evidence ([hax-lab-protocol.md](hax-lab-protocol.md)).
-3. Add it to the runner's tool table in `labs/runner/runner.js` and to the
-   validator's tool list.
-4. Add the copy step to `scripts/build-pages.mjs`.
+A tool is a web page on a lab origin that speaks the hax-lab protocol
+([hax-lab-protocol.md](hax-lab-protocol.md)) and serves a manifest
+(`/.well-known/hax-lab.json`). Set the lab's **Tool address** to the
+manifest. A tool that doesn't speak the protocol can still be embedded by its
+own address, but it can't send the learner's commands, so only typed answers
+can be checked.
 
 Anything a learner could copy (a port, a command, a URL) goes in
 `src/data/facts.js`, never typed twice.

@@ -28,7 +28,8 @@ the learner's own AI, which must quote their evidence.
 browser. **My progress** shows it, and downloads and loads it as a file they keep
 wherever they like. See `docs/learning-model.md`.
 
-Labs live in `catalog/` as `lab.yaml` files, with no code. See `docs/adding-a-lab.md`.
+Labs are written in HAX, as `<cyber-lab>` blocks (`elements/cyber-lab/`). The catalog's labs are in
+`catalog/` as `exercise.html`, converted once from the retired `lab.yaml` files. See `docs/adding-a-lab.md`.
 
 Everything is in this repository. The labs are copied in from their own repos at
 pinned commits (`labs/labs.lock.json`, `npm run sync:labs`). Nothing runs on a

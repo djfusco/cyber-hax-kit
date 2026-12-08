@@ -1,0 +1,15 @@
+<cyber-lab lab-id="crypto-basics" tool="https://cyber-hax-kit.vercel.app/labs/cyberchef/">
+  <h3 slot="title">Encoding, hashing and crypto basics</h3>
+  <cyber-lab-goal goal-id="base64" match="sha256:5be7d4bff2757b1dc76ae7afbe30df76cc66036c0397fd4cc4eb9e930806ebdf" match-lab="crypto-basics" prompt="Challenge 1: bG9ncyBuZXZlciBsaWU= decoded">Decode the Base64</cyber-lab-goal>
+  <cyber-lab-goal goal-id="hex" match="sha256:6f4a200df9c8080bc58c9ef4355ac896e17422a924bc2765d60a1270069f4e14" match-lab="crypto-basics" prompt="Challenge 2: 65 76 69 64 65 6e 63 65 decoded">Decode the hex</cyber-lab-goal>
+  <cyber-lab-goal goal-id="url" match="sha256:126c1d35cd3ed3f236fb029c7820b7cb4ac838885db5cfa04390856b0c5a6400" match-lab="crypto-basics" prompt="Challenge 3: the file the attacker wanted (full path)">URL-decode the path</cyber-lab-goal>
+  <cyber-lab-goal goal-id="sha256" match="sha256:f0ec4462c76754370a8f139b7b83d2e71bf8f11ce2c5d713dac07b57a2f9f6d6" match-lab="crypto-basics" prompt="Challenge 4: the first 8 characters of SHA-256 of cyberlab">Hash a word</cyber-lab-goal>
+  <cyber-lab-goal goal-id="rot13" match="sha256:37d599378b3fc8bc1cc9f0be0598507f08c71b39c65a2cda2fda2c2d1c4332f1" match-lab="crypto-basics" prompt="Challenge 5: zrrg ng gur onfgvba decoded">Undo ROT13</cyber-lab-goal>
+  <cyber-lab-goal goal-id="xor" match="sha256:03d81c76cac466f7ff7cd02e75560ed4a72225a64a1be61f4fa38e0c596cd141" match-lab="crypto-basics" prompt="Challenge 6: 5c 4f 58 43 4c 53 XORed with key 2a, decoded">Undo the XOR</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: Decode the Base64</summary><p>Use From Base64.</p></details>
+  <details slot="hint"><summary>Hint: Decode the hex</summary><p>Use From Hex.</p></details>
+  <details slot="hint"><summary>Hint: URL-decode the path</summary><p>Use URL Decode; the ../ parts climb out of a folder.</p></details>
+  <details slot="hint"><summary>Hint: Hash a word</summary><p>Use SHA2 with size 256, and make sure the input has no space or new line after it.</p></details>
+  <details slot="hint"><summary>Hint: Undo ROT13</summary><p>ROT13 undoes itself.</p></details>
+  <details slot="hint"><summary>Hint: Undo the XOR</summary><p>From Hex, then XOR with key 2a (key format Hex).</p></details>
+</cyber-lab>

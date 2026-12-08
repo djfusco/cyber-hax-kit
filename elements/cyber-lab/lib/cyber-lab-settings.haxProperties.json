@@ -1,0 +1,38 @@
+{
+  "api": "1",
+  "type": "element",
+  "canScale": false,
+  "canEditSource": false,
+  "contentEditable": false,
+  "designSystem": {
+    "primary": false,
+    "accent": false
+  },
+  "gizmo": {
+    "title": "Cyber lab AI settings",
+    "description": "Where learners choose the AI that judges goals in every Cyber lab on the site. Each lab also opens these settings itself. Nothing is stored in the page.",
+    "icon": "icons:settings",
+    "color": "blue",
+    "tags": ["Instructional", "Lab", "cyber", "AI", "settings"],
+    "handles": [],
+    "meta": {
+      "author": "djfusco",
+      "owner": "Cyber HAX Kit"
+    }
+  },
+  "settings": {
+    "configure": [],
+    "advanced": [],
+    "developer": []
+  },
+  "saveOptions": {
+    "wipeSlot": true
+  },
+  "demoSchema": [
+    {
+      "tag": "cyber-lab-settings",
+      "properties": {},
+      "content": ""
+    }
+  ]
+}
