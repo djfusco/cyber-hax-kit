@@ -21,7 +21,9 @@ results are feedback for the learner, not proof for anyone else.
      `/.well-known/hax-lab.json`, or the tool's own address. The tool must be
      on a different site from your course. With its own address only, the
      tool is a plain embed: it can't send the lab your work, so only typed
-     answers are checked.
+     answers are checked. Before phase 3 a plain address still tried the
+     protocol; if a page of yours relied on that, give it the tool's
+     `/.well-known/hax-lab.json` address instead.
    - **Tool version**: such as `1.2.0`, so the lab keeps working the same
      way. Leave it empty for the tool's current version.
    - **Title**: shown at the top of the lab.

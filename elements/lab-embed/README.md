@@ -92,6 +92,7 @@ For a parent element, such as `<cyber-lab>`, or any page script:
 | `requestEvidence()` | Resolves with `{ commands, queries, notes, cut }` from the lab. Rejects unless the lab is connected, and after 5 seconds without an answer. Treat it as untrusted text. |
 | `lab-embed-ready` | Event, once per start: `{ goals, name, version, labOrigin }`. |
 | `lab-embed-outcome` | Event: `{ goal, label, result, evidence }`. `result` is `met`, `partly` or `not_yet`. For showing, never for counting (Dave, 2026-12-08). |
+| `lab-embed-closed` | Event, not bubbling: the frame was taken down (HAX moved the block, or edit mode). The lab must be started again. |
 | `lab-embed-error` | Event: `{ error, fallback }`. `error` is a code: `no-lab`, `bad-url`, `same-origin`, `manifest-url`, `manifest-fetch`, `manifest-invalid`, `version`. `fallback: true` means the plain address is used instead. |
 
 The events bubble and are composed, so a page script hears them even though

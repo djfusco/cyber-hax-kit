@@ -269,6 +269,10 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._toolState = { phase: "connected", name: d.name || "" };
   }
 
+  _onToolClosed() {
+    this._toolState = { phase: this.tool ? "waiting" : "none" };
+  }
+
   _onToolError(e) {
     const d = e.detail || {};
     if (!d.fallback) this._toolState = { phase: "error", error: d.error || "" };
@@ -686,6 +690,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
                   .version="${this.toolVersion || ""}"
                   @lab-embed-ready="${this._onToolReady}"
                   @lab-embed-error="${this._onToolError}"
+                  @lab-embed-closed="${this._onToolClosed}"
                 ></lab-embed>`}
           </div>
           ${this._editing ? nothing : this.renderToolStatus()}

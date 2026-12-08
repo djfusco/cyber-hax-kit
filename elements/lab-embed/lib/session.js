@@ -146,8 +146,9 @@ export class LabSession {
   }
 
   /** Mount the lab (the learner pressed Start, or the opt-in applied). */
-  start(container, { title } = {}) {
+  start(container, { title, resolved: seen } = {}) {
     if (this.state.phase !== 'ask' || !container) return false
+    if (seen !== undefined && seen !== this.state.resolved) return false
     const resolved = this.state.resolved
     const gen = this._gen
     const goals = () => (this._conn && this._conn.goals()) || []

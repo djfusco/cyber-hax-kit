@@ -55,6 +55,7 @@ const RESULT_KEYS = { met: "resultMet", partly: "resultPartly", not_yet: "result
  * @fires lab-embed-ready - the lab connected: { goals, name, version, labOrigin }
  * @fires lab-embed-outcome - the lab reported a result: { goal, label, result, evidence }
  * @fires lab-embed-error - a problem: { error, fallback }
+ * @fires lab-embed-closed - the frame was taken down (not bubbling)
  */
 export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
   static get tag() {
@@ -144,9 +145,12 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
   /** Load the lab, as Start the lab does. Returns false when there is nothing to start. */
   async start({ focus = false } = {}) {
     if (this._editing || this._state.phase !== "ask") return false;
+    // the lab whose panel the learner saw: if the settings change while we
+    // wait for the render, a different lab is never started in its place
+    const seen = this._state.resolved;
     await this.updateComplete;
     const box = this.shadowRoot && this.shadowRoot.querySelector("#frame");
-    const ok = this._session.start(box, { title: this._frameTitle() });
+    const ok = this._session.start(box, { title: this._frameTitle(), resolved: seen });
     if (ok && focus) {
       await this.updateComplete;
       const f = box.querySelector("iframe");
@@ -172,7 +176,10 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
       startWithoutAsking: this.startWithoutAsking === true,
     };
     const key = JSON.stringify(settings);
-    if (key === this._key && ["ask", "error"].includes(this._state.phase)) return;
+    if (key === this._key && ["ask", "error"].includes(this._state.phase)) {
+      if (this._state.phase === "ask" && this._state.autoStart) await this.start();
+      return;
+    }
     this._key = key;
     this._clearFrame();
     const state = await this._session.resolve(settings);
@@ -183,7 +190,12 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
 
   _stop() {
     // a frame that is taken down must be started again; a waiting panel need not be
+    const framed = ["loaded", "connected"].includes(this._state.phase);
     if (!["ask", "error"].includes(this._state.phase)) this._key = "";
+    if (framed) {
+      // for a parent such as <cyber-lab>: the lab is gone until started again
+      this.dispatchEvent(new CustomEvent("lab-embed-closed", { bubbles: false, composed: false }));
+    }
     this._session.close();
     this._clearFrame();
   }

@@ -391,6 +391,17 @@ test('Tier 0 in a session: no ready, no messages either way, evidence refused', 
   lab.close()
 })
 
+test('start refuses a lab other than the one whose panel was shown', async () => {
+  const pair = makePair()
+  const { s } = session(pair, fetchJson(manifest()))
+  const first = (await s.resolve({ manifest: M })).resolved
+  await s.resolve({ manifest: M, version: '1.0.0' })
+  assert.equal(s.start(fakeBox(), { title: 'Lab', resolved: first }), false)
+  assert.equal(s.state.phase, 'ask')
+  assert.equal(s.start(fakeBox(), { title: 'Lab', resolved: s.state.resolved }), true)
+  s.close()
+})
+
 test('start without asking reaches the session only when it applies', async () => {
   const pair = makePair()
   const { s } = session(pair, fetchJson(manifest()))
