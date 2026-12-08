@@ -45,12 +45,12 @@ const visible = (html) => decode(html.replace(/<[^>]*?\s([a-z-]+)="([^"]*)"[^>]*
 const EVIDENCE = [...LOG_LINES.map((l) => `${l.id}  ${l.line}`), NORMAL]
 const withoutEvidence = (text) => EVIDENCE.reduce((t, e) => t.split(e).join(' '), text)
 
-/** Every generated file, for every goal and AI choice, with all labs, keyed by path, plus which lab page it is. */
+/** Every generated file, for both outputs, every goal and AI choice, with all labs, keyed by path, plus which lab page it is. */
 function generated() {
   const pages = new Map()
-  for (const ai of ['openrouter', 'ollama', 'none']) {
+  for (const embedsOnly of [true, false]) for (const ai of ['openrouter', 'ollama', 'none']) {
     for (const g of GOALS) {
-      const answers = { os: 'macos', memoryGb: 128, appleSilicon: true, ai, goal: g.id, labs: LAB_IDS, docker: true, title: 'Scan' }
+      const answers = { os: 'macos', memoryGb: 128, appleSilicon: true, ai, goal: g.id, labs: LAB_IDS, docker: true, title: 'Scan', embedsOnly }
       const { files, siteJson } = buildSite(answers, { siteId: 'scan', now: 1796000000 })
       const owner = {}
       for (const item of siteJson.items) {
@@ -59,7 +59,7 @@ function generated() {
       }
       for (const [file, body] of Object.entries(files)) {
         if (typeof body !== 'string') continue
-        const key = `${ai}/${g.id}/${file}`
+        const key = `${embedsOnly ? 'embeds' : 'exercises'}/${ai}/${g.id}/${file}`
         const text = withoutEvidence(file.endsWith('.html') ? visible(body) : body)
         pages.set(key, { file, lab: owner[file] || null, text })
       }

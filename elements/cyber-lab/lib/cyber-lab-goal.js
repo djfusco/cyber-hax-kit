@@ -12,6 +12,7 @@ import { AnswerKeyWriter } from "./answer-key.js";
 import { parseMatch, parseNeed, LIMITS } from "./model.js";
 import { compilePattern } from "./pattern.js";
 import { GOAL_STRINGS, fill } from "./strings.js";
+import { LOCALES } from "./build-flags.js";
 
 const STATUS = {
   met: { icon: "icons:check-circle", key: "statusMet", tone: "correct" },
@@ -62,12 +63,15 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
     this.stale = false;
     this._authorNote = "";
     this.t = { ...(this.t || {}), ...GOAL_STRINGS };
-    this.registerLocalization({
-      context: this,
-      namespace: "cyber-lab-goal",
-      localesPath: new URL("../locales/", import.meta.url).href,
-      locales: [],
-    });
+    // the site build has no locales/ folder (build-flags.js): English, no fetch
+    if (LOCALES) {
+      this.registerLocalization({
+        context: this,
+        namespace: "cyber-lab-goal",
+        localesPath: new URL("../locales/", import.meta.url).href,
+        locales: [],
+      });
+    }
     this._key = new AnswerKeyWriter(this, () => {
       const lab = this.closest("cyber-lab");
       return lab ? lab.getAttribute("lab-id") || "" : "";
@@ -429,4 +433,6 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
   }
 }
 
-globalThis.customElements.define(CyberLabGoal.tag, CyberLabGoal);
+if (!globalThis.customElements.get(CyberLabGoal.tag)) {
+  globalThis.customElements.define(CyberLabGoal.tag, CyberLabGoal);
+}

@@ -29,7 +29,7 @@ test('the bundle carries all four schemas and the registration', () => {
   assert.ok(CUSTOM_BUILD.includes('hax-store-ready') && CUSTOM_BUILD.includes('hax-register-properties'))
   assert.equal(crypto.createHash('sha256').update(CUSTOM_BUILD).digest('hex'), CUSTOM_BUILD_SHA256)
   // the element's own getter (a URL beside it, which the site does not have) is replaced by the bundled copy
-  assert.match(fs.readFileSync(new URL('../elements/site-build/custom.js', import.meta.url), 'utf8'), /Object\.defineProperty\(cls, "haxProperties"/)
+  assert.match(fs.readFileSync(new URL('../elements/site-build/custom.js', import.meta.url), 'utf8'), /Object\.defineProperty\(OURS\[tag\], "haxProperties"/)
 })
 
 test('the entry and shim follow the site rules', () => {
@@ -42,10 +42,11 @@ test('the entry and shim follow the site rules', () => {
 
 test('a site carries the bundle only with exercise pages', () => {
   const at = (a) => buildSite(a, { siteId: 's', now: 1 }).files
-  assert.equal(at({ labs: ['log-reading'] })[CUSTOM_CODE_PATH], CUSTOM_BUILD)
-  assert.ok(!(CUSTOM_CODE_PATH in at({ labs: ['dispatch-bin', 'linux-file-permissions'] })), 'terminal labs only: runner pages, no code')
+  assert.equal(at({ labs: ['log-reading'], embedsOnly: false })[CUSTOM_CODE_PATH], CUSTOM_BUILD)
+  assert.ok(!(CUSTOM_CODE_PATH in at({ labs: ['dispatch-bin', 'linux-file-permissions'], embedsOnly: false })), 'terminal labs only: runner pages, no code')
   assert.ok(!(CUSTOM_CODE_PATH in at({ labs: ['log-reading'], embedsOnly: true })))
-  assert.deepEqual(plan({ labs: ['dispatch-bin', 'log-reading', 'crypto-basics', 'suspicious-account', 'linux-file-permissions'] }).exercises, ['log-reading', 'crypto-basics', 'suspicious-account'])
+  assert.ok(!(CUSTOM_CODE_PATH in at({ labs: ['log-reading'] })), 'the default: embeds, no code')
+  assert.deepEqual(plan({ labs: ['dispatch-bin', 'log-reading', 'crypto-basics', 'suspicious-account', 'linux-file-permissions'], embedsOnly: false }).exercises, ['log-reading', 'crypto-basics', 'suspicious-account'])
 })
 
 test('exerciseHtml moves only the tool attribute, and only from the default lab origin', () => {
@@ -66,4 +67,26 @@ test('exerciseHtml moves only the tool attribute, and only from the default lab 
   } finally {
     EXERCISES['log-reading'].html = saved
   }
+})
+
+test('the site build: Apache-2.0 named with its URL, no Remember, no locales fetch, guarded registration', () => {
+  assert.match(CUSTOM_BUILD.slice(0, 400), /Apache License, Version 2\.0: https:\/\/www\.apache\.org\/licenses\/LICENSE-2\.0/)
+  assert.ok(!/registerLocalization/.test(CUSTOM_BUILD), 'no locales requests from a site')
+  assert.ok(!CUSTOM_BUILD.includes('locales/'))
+  const flags = fs.readFileSync(new URL('../elements/site-build/build-flags.js', import.meta.url), 'utf8')
+  assert.match(flags, /export const KEY_REMEMBER = false/)
+  assert.match(flags, /export const LOCALES = false/)
+  assert.match(fs.readFileSync(new URL('../scripts/build-elements.mjs', import.meta.url), 'utf8'), /build-flags\\\.js\$\/ \}, \(\) => \(\{ path: flags \}\)/)
+  // only this file's own classes get its schemas and its registration
+  const entry = fs.readFileSync(new URL('../elements/site-build/custom.js', import.meta.url), 'utf8')
+  assert.match(entry, /if \(!ours\(tag\)\) continue/)
+  assert.match(entry, /ours\(tag\) && !known\(tag\)/)
+  assert.match(entry, /if \(first && !registerNow\(\)\)/)
+})
+
+test('the Licences page names the lab elements and their licence only when the site carries them', () => {
+  const lic = (a) => { const { files, siteJson } = buildSite(a, { siteId: 's', now: 1 }); return files[siteJson.items.find((i) => i.slug === 'help/licences').location] }
+  const withCode = lic({ labs: ['log-reading'], embedsOnly: false })
+  assert.ok(withCode.includes('custom/build/custom.es6.js') && withCode.includes('https://www.apache.org/licenses/LICENSE-2.0'))
+  assert.ok(!lic({ labs: ['log-reading'] }).includes('custom/build/custom.es6.js'), 'embeds: nothing carried')
 })

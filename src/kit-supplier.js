@@ -5,7 +5,13 @@
 
 import { HAX, KIT } from './data/facts.js'
 
-export const KIT_ID = 'cyber-lab-site'
+/** Two Kits, so the offer says honestly whether the site carries code. */
+export const KIT_IDS = Object.freeze({ exercises: 'cyber-lab-site', embeds: 'cyber-lab-site-embeds' })
+/**
+ * The Kit id for a site. The no-code Kit only when the caller says false:
+ * never claim less code than the zip may carry.
+ */
+export const kitIdFor = (customCode) => (customCode === false ? KIT_IDS.embeds : KIT_IDS.exercises)
 export const KIT_NAME = 'Cyber HAX Kit'
 export const KIT_LICENSE = Object.freeze({ id: 'Apache-2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' })
 export const SUPPLIER_PATH = '/.well-known/kit-supplier.json'
@@ -18,7 +24,8 @@ export const supplierAddress = (kitBase) => new URL(SUPPLIER_PATH, kitBase).href
 /**
  * The definition. Honest about what the Kit does:
  * - buildsInBrowser: the wizard builds the zip in the page; nothing typed is sent.
- * - customCode: a site with <cyber-lab> pages carries custom/build/custom.es6.js.
+ * - customCode: a site with <cyber-lab> pages carries custom/build/custom.es6.js
+ *   (the "cyber-lab-site" Kit); the embeds Kit carries none.
  * - choices: the wizard asks questions first. plugins: none are asked for.
  */
 export function kitSupplier(kitBase = KIT.defaultUrl) {
@@ -28,7 +35,7 @@ export function kitSupplier(kitBase = KIT.defaultUrl) {
     identity: {
       name: KIT_NAME,
       machineName: base.hostname,
-      description: 'Builds a HAX site of hands-on cyber labs in your browser: skills and missions, each an exercise you can edit in HAX.',
+      description: 'Builds a HAX site of hands-on cyber labs in your browser: skills and missions, as embedded pages or as exercises you can edit in HAX.',
       icon: new URL(ICON_PATH, base).href,
       owner: 'djfusco',
       author: 'djfusco',
@@ -46,9 +53,16 @@ export function kitSupplier(kitBase = KIT.defaultUrl) {
     },
     cost: 'free',
     kits: [{
-      id: KIT_ID,
+      id: KIT_IDS.embeds,
       name: 'Cyber lab site',
-      description: 'Pick your labs and your AI; get a site of labs with goals checked in the browser. Carries the lab elements as the site\'s own code.',
+      description: 'Pick your labs and your AI; get a site whose lab pages embed each lab from this Kit. The site carries no code of its own.',
+      kind: 'hosted',
+      url: base.href,
+      includes: { theme: HAX.theme.element, customCode: false, plugins: [], choices: true },
+    }, {
+      id: KIT_IDS.exercises,
+      name: 'Cyber lab site, editable exercises',
+      description: 'Pick your labs and your AI; get a site of labs with goals checked in the browser, each an exercise you can edit in HAX. Carries the lab elements as the site\'s own code.',
       kind: 'hosted',
       url: base.href,
       includes: { theme: HAX.theme.element, customCode: true, plugins: [], choices: true },

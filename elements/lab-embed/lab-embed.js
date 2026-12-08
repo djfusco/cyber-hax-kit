@@ -9,6 +9,7 @@ import { I18NMixin } from "@haxtheweb/i18n-manager/lib/I18NMixin.js";
 import { needsPanel } from "./lib/panel.js";
 import { LabSession } from "./lib/session.js";
 import { EMBED_STRINGS, fill, hostOf } from "./lib/strings.js";
+import { LOCALES } from "../cyber-lab/lib/build-flags.js";
 
 function haxEditing() {
   try {
@@ -73,11 +74,14 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
     this._editing = false;
     this._state = { phase: "idle" };
     this.t = { ...(this.t || {}), ...EMBED_STRINGS };
-    this.registerLocalization({
-      context: this,
-      localesPath: new URL("./locales/", import.meta.url).href,
-      locales: [],
-    });
+    // the site build has no locales/ folder (build-flags.js): English, no fetch
+    if (LOCALES) {
+      this.registerLocalization({
+        context: this,
+        localesPath: new URL("./locales/", import.meta.url).href,
+        locales: [],
+      });
+    }
     this._session = new LabSession(this, {
       onChange: (s) => {
         this._state = { ...s };
@@ -540,4 +544,6 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
   }
 }
 
-globalThis.customElements.define(LabEmbed.tag, LabEmbed);
+if (!globalThis.customElements.get(LabEmbed.tag)) {
+  globalThis.customElements.define(LabEmbed.tag, LabEmbed);
+}

@@ -4,14 +4,15 @@
 // the messages itself, following the same rules:
 // - post only to the Workbench's origin, never "*";
 // - take messages only from the tab it opened, and only from that origin;
-// - send the zip only after consent with allowed: true;
+// - send the zip only after consent with allowed: true, and only once;
+// - ignore a result before the offer, and a consent after the zip;
 // - `size` is the zip's real size;
 // - `kit.supplier` and the last lineage `source` are on this page's origin
 //   (a Workbench ignores them otherwise).
 // The message builders are pure, so the tests validate them against the
 // pinned kit-schema (vendor/kit-schema). openInHax needs a browser.
 
-import { KIT_ID, KIT_LICENSE, KIT_NAME, supplierAddress } from './kit-supplier.js'
+import { KIT_LICENSE, KIT_NAME, kitIdFor, supplierAddress } from './kit-supplier.js'
 
 export const PROTOCOL = 'hax-handoff'
 export const VERSION = 1
@@ -21,8 +22,11 @@ const message = (type, fields) => ({ protocol: PROTOCOL, version: VERSION, type,
 const isMessage = (data, type) => !!data && typeof data === 'object' && data.protocol === PROTOCOL && data.version === VERSION && data.type === type
 const day = (date) => new Date(date).toISOString().slice(0, 10)
 
-/** The Kit a site came from: the supplier definition on the Kit's origin, and the Kit id. */
-export const kitRef = (kitBase) => ({ supplier: supplierAddress(kitBase), id: KIT_ID })
+/**
+ * The Kit a site came from: the supplier definition on the Kit's origin, and
+ * the Kit id, which says whether the site carries its own code.
+ */
+export const kitRef = (kitBase, customCode) => ({ supplier: supplierAddress(kitBase), id: kitIdFor(customCode) })
 
 /**
  * The lineage of a site the Kit builds: one entry, the site itself. It is a
@@ -30,7 +34,7 @@ export const kitRef = (kitBase) => ({ supplier: supplierAddress(kitBase), id: KI
  * is the Kit's own address, on the sender's origin. Where each exercise came
  * from is in catalog/**\/lineage.json and on the site's Licences page.
  */
-export function siteLineage({ title, kitBase, date, generator }) {
+export function siteLineage({ title, kitBase, date, generator, customCode }) {
   return [{
     title: String(title).slice(0, 200) || KIT_NAME,
     source: kitBase,
@@ -38,30 +42,30 @@ export function siteLineage({ title, kitBase, date, generator }) {
     license: { ...KIT_LICENSE },
     modified: false,
     date: day(date),
-    kit: kitRef(kitBase),
+    kit: kitRef(kitBase, customCode),
     generator: { name: generator.name, url: generator.url },
   }]
 }
 
-/** The offer message. */
-export function offerMessage({ title, size, kitBase, generator, date }) {
+/** The offer message. customCode: whether the zip carries custom/build/custom.es6.js. */
+export function offerMessage({ title, size, kitBase, generator, date, customCode }) {
   const gen = { name: String(generator.name || '').slice(0, 100), url: String(generator.url || '') }
   return message('offer', {
     generator: gen,
     title: String(title || '').slice(0, 200),
     format: 'haxcms-zip',
     size,
-    kit: kitRef(kitBase),
-    lineage: siteLineage({ title, kitBase, date, generator: gen }),
+    kit: kitRef(kitBase, customCode),
+    lineage: siteLineage({ title, kitBase, date, generator: gen, customCode }),
   })
 }
 
 /**
  * Open the Workbench in a new tab and hand it the site. Call it from a click.
- * @param {{ zip: Blob, title: string, target: string, kitBase: string, generator: {name, url}, win?: Window }} o
+ * @param {{ zip: Blob, title: string, target: string, kitBase: string, generator: {name, url}, customCode: boolean, win?: Window }} o
  * @returns {Promise<{ok: boolean, name?: string, error?: string}>}
  */
-export function openInHax({ zip, title, target, kitBase, generator, win = globalThis }) {
+export function openInHax({ zip, title, target, kitBase, generator, customCode, win = globalThis }) {
   const url = new URL(target)
   if (!url.searchParams.has('handoff')) url.searchParams.set('handoff', '1')
   const tab = win.open(url.href, '_blank')
@@ -80,17 +84,22 @@ export function openInHax({ zip, title, target, kitBase, generator, win = global
     }
     const send = (data) => tab.postMessage(data, url.origin)
     let offered = false
+    let sent = false
     function onMessage(event) {
       if (event.source !== tab || event.origin !== url.origin) return
       const data = event.data
       if (isMessage(data, 'ready') && !offered) {
         if (!Array.isArray(data.versions) || !data.versions.includes(VERSION)) return end({ ok: false, error: 'import-failed' })
         offered = true
-        send(offerMessage({ title, size: zip.size, kitBase, generator, date: Date.now() }))
-      } else if (isMessage(data, 'consent') && offered) {
-        if (data.allowed === true) send(message('payload', { data: zip }))
-        else end({ ok: false, error: 'declined' })
-      } else if (isMessage(data, 'result')) {
+        send(offerMessage({ title, size: zip.size, kitBase, generator, date: Date.now(), customCode }))
+      } else if (isMessage(data, 'consent') && offered && !sent) {
+        // one answer per offer: a later consent can't send the zip again
+        if (data.allowed === true) {
+          sent = true
+          send(message('payload', { data: zip }))
+        } else end({ ok: false, error: 'declined' })
+      } else if (isMessage(data, 'result') && offered) {
+        // a result before the offer answers nothing we asked
         end(data.ok === true ? { ok: true, name: String(data.name || '') } : { ok: false, error: String(data.error || 'import-failed') })
       }
     }

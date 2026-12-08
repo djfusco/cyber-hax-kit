@@ -27,8 +27,8 @@ test('building a site makes no network calls', () => {
   try {
     Object.defineProperty(globalThis.navigator, 'sendBeacon', { value: trap('sendBeacon'), configurable: true, writable: true })
     const secretTitle = 'Alex Student private title 7f3a'
-    for (const ai of ['openrouter', 'ollama', 'none']) {
-      const { files } = buildSite({ title: secretTitle, ai, memoryGb: 128, labs: LAB_IDS }, { siteId: 'p', now: 1 })
+    for (const ai of ['openrouter', 'ollama', 'none']) for (const embedsOnly of [true, false]) {
+      const { files } = buildSite({ title: secretTitle, ai, memoryGb: 128, labs: LAB_IDS, embedsOnly }, { siteId: 'p', now: 1 })
       zipFiles(files, 'x')
       buildConfig({ ai, memoryGb: 128, labs: LAB_IDS })
     }

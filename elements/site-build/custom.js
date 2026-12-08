@@ -8,7 +8,10 @@
 // editor when the editor starts, so the blocks can be edited and added from
 // Blocks, not only shown. Only this one file travels with a site, so the
 // haxProperties are bundled in, not fetched.
-import "../cyber-lab/cyber-lab.js";
+import { CyberLab } from "../cyber-lab/cyber-lab.js";
+import { CyberLabGoal } from "../cyber-lab/lib/cyber-lab-goal.js";
+import { CyberLabSettings } from "../cyber-lab/lib/cyber-lab-settings.js";
+import { LabEmbed } from "../lab-embed/lab-embed.js";
 import labProps from "../cyber-lab/lib/cyber-lab.haxProperties.json" with { type: "json" };
 import goalProps from "../cyber-lab/lib/cyber-lab-goal.haxProperties.json" with { type: "json" };
 import settingsProps from "../cyber-lab/lib/cyber-lab-settings.haxProperties.json" with { type: "json" };
@@ -21,11 +24,20 @@ export const HAX_PROPERTIES = Object.freeze({
   "lab-embed": embedProps,
 });
 
+// A second load of this file, or a copy of an element that HAX core (or
+// another site build) defined first, wins: each element is defined only if
+// its tag is free (the guards in each element file), and only the tags that
+// really are this file's classes get its schemas and its HAX registration.
+const OURS = { "cyber-lab": CyberLab, "cyber-lab-goal": CyberLabGoal, "cyber-lab-settings": CyberLabSettings, "lab-embed": LabEmbed };
+const ours = (tag) => globalThis.customElements.get(tag) === OURS[tag];
+const LOADED = Symbol.for("cyber-hax-kit.site-build");
+const first = !globalThis[LOADED];
+globalThis[LOADED] = true;
+
 for (const [tag, props] of Object.entries(HAX_PROPERTIES)) {
-  const cls = globalThis.customElements.get(tag);
-  if (!cls) continue;
+  if (!ours(tag)) continue;
   // the bundled copy, not a URL beside the element that the site doesn't have
-  Object.defineProperty(cls, "haxProperties", {
+  Object.defineProperty(OURS[tag], "haxProperties", {
     configurable: true,
     get: () => props,
   });
@@ -42,7 +54,7 @@ function registerNow() {
   const H = globalThis.HaxStore
   if (!(H && H.instance && H.instance.ready && typeof H.requestAvailability === "function")) return false
   const store = H.requestAvailability()
-  for (const [tag, props] of Object.entries(HAX_PROPERTIES)) if (!known(tag)) store.setHaxProperties(fresh(props), tag)
+  for (const [tag, props] of Object.entries(HAX_PROPERTIES)) if (ours(tag) && !known(tag)) store.setHaxProperties(fresh(props), tag)
   return true
 }
 
@@ -52,7 +64,7 @@ function registerNow() {
 // (hax-store.js _haxStoreRegisterProperties).
 function onReady() {
   for (const [tag, props] of Object.entries(HAX_PROPERTIES)) {
-    if (known(tag)) continue
+    if (!ours(tag) || known(tag)) continue
     globalThis.dispatchEvent(new CustomEvent("hax-register-properties", {
       bubbles: true,
       composed: true,
@@ -62,4 +74,4 @@ function onReady() {
   }
 }
 
-if (!registerNow()) globalThis.addEventListener("hax-store-ready", onReady)
+if (first && !registerNow()) globalThis.addEventListener("hax-store-ready", onReady)

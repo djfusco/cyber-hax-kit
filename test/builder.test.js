@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
+import { DEFAULT_LAB_OUTPUT, LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
 import { kitBase, kitLinks } from '../src/kit-links.js'
 import { buildConfig } from '../src/build-config.js'
 import { CUSTOM_CODE_PATH, buildSite, carriesCode, outline } from '../src/build-site.js'
@@ -9,15 +9,18 @@ import { HAX_ELEMENTS, HTML_ELEMENTS, KIT_ELEMENTS, MACHINES, buildAndCheck, tag
 for (const preset of PRESETS) {
   for (const [machineName, machine] of Object.entries(MACHINES)) {
     test(`preset ${preset.id} on ${machineName} passes hax-site-check with no problems`, () => {
-      const { result, siteJson, files, plan: p } = buildAndCheck({ ...machine, labs: preset.labs, goal: preset.goal })
+      // the default (DEFAULT_LAB_OUTPUT, 'embeds'): every lab embedded, no code of its own
+      const embeds = buildAndCheck({ ...machine, labs: preset.labs, goal: preset.goal })
+      assert.equal(embeds.result.ok, true, JSON.stringify(embeds.result.problems))
+      assert.deepEqual(embeds.result.problems, [], 'the default: no warnings at all (no custom JavaScript)')
+      assert.ok(!(CUSTOM_CODE_PATH in embeds.files))
+      // the Advanced choice: editable exercises
+      const { result, siteJson, files, plan: p } = buildAndCheck({ ...machine, labs: preset.labs, goal: preset.goal, embedsOnly: false })
       assert.equal(result.ok, true, JSON.stringify(result.problems))
       // the one warning: the site carries the lab elements as its own code, and says so
       const expected = carriesCode(p) ? [{ code: 'CUSTOM_CODE', path: CUSTOM_CODE_PATH }] : []
       assert.deepEqual(result.problems.map((x) => ({ code: x.code, path: x.path })), expected, 'no errors, and no warning but CUSTOM_CODE')
       assert.equal(carriesCode(p), p.exercises.length > 0)
-      const embeds = buildAndCheck({ ...machine, labs: preset.labs, goal: preset.goal, embedsOnly: true })
-      assert.deepEqual(embeds.result.problems, [], 'embeds only: no warnings at all (no custom JavaScript)')
-      assert.ok(!(CUSTOM_CODE_PATH in embeds.files))
       assert.ok(siteJson.items.length >= 8)
       for (const item of siteJson.items) assert.ok(files[item.location], `page file for ${item.slug}`)
       for (const id of p.labs) assert.ok(siteJson.items.some((i) => i.slug === labSlug(id)), `lab page ${id}`)
@@ -61,8 +64,18 @@ test('ids are stable: same site id and answers give the same files', () => {
   assert.deepEqual(a.files, b.files)
 })
 
+test('the default output is embedded pages, in one setting; exercises are the Advanced choice', () => {
+  assert.equal(DEFAULT_LAB_OUTPUT, 'embeds')
+  assert.equal(normalizeAnswers({}).embedsOnly, true)
+  assert.equal(normalizeAnswers({ embedsOnly: false }).embedsOnly, false)
+  assert.equal(normalizeAnswers({ embedsOnly: 'no' }).embedsOnly, true, 'not a boolean: the default')
+  assert.deepEqual(plan({ labs: LAB_IDS }).exercises, [])
+  assert.ok(!(CUSTOM_CODE_PATH in buildSite({ labs: LAB_IDS }, { siteId: 's', now: 1 }).files))
+  assert.ok(plan({ labs: LAB_IDS, embedsOnly: false }).exercises.length > 0)
+})
+
 test('pages use only real HAX elements and plain HTML (no invented tags)', () => {
-  const { files } = buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32 }, { siteId: 's', now: 1 })
+  const { files } = buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 32, embedsOnly: false }, { siteId: 's', now: 1 })
   assert.ok(CUSTOM_CODE_PATH in files, 'the Kit elements come with the site')
   for (const [p, html] of Object.entries(files)) {
     if (!p.endsWith('.html')) continue
@@ -88,7 +101,7 @@ test('every question element has feedback and every background page ends with a 
 })
 
 test('the site is simple: few menu items, one page per lab, the lab at the top', () => {
-  const p0 = plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true })
+  const p0 = plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true, embedsOnly: false })
   assert.deepEqual(p0.exercises, ['log-reading', 'crypto-basics', 'suspicious-account'], 'terminal labs keep the runner until phase 5')
   const tree = outline(p0)
   assert.deepEqual(tree.map((n) => n.slug), ['start-here', 'skills', 'missions', 'my-progress', 'my-notebook', 'ai-settings', 'real-splunk-lab', 'help'])
@@ -122,11 +135,11 @@ test('Docker sections appear only when the person opts in to the real lab', () =
 
 test('labs are embedded from the Kit itself, never from another site', () => {
   const kitUrl = 'https://example.github.io/cyber-hax-kit/'
-  const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true }, { siteId: 's', now: 1, kitUrl })
+  const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true, embedsOnly: false }, { siteId: 's', now: 1, kitUrl })
   const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
   const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
   assert.deepEqual([...new Set(sources.map((u) => u.split('?')[0]))].sort(), [`${kitUrl}labs/progress/`, `${kitUrl}labs/runner/`, `${kitUrl}labs/settings/`])
-  const ex = plan({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128 }).exercises
+  const ex = plan({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, embedsOnly: false }).exercises
   for (const id of LAB_IDS) if (!ex.includes(id)) assert.ok(sources.some((u) => u.startsWith(`${kitUrl}labs/runner/?lab=${id}`)), `runner for ${id}`)
   // an exercise's tool: a manifest at the Kit's origin root, a lab page under the Kit's base
   const tools = [...html.matchAll(/<cyber-lab lab-id="([^"]+)"(?: tool="([^"]*)")?/g)].map((m) => [m[1], m[2] || ''])
@@ -139,7 +152,7 @@ test('labs are embedded from the Kit itself, never from another site', () => {
 })
 
 test('each part can use a different AI, and the labs start with that choice', () => {
-  const a = { labs: LAB_IDS, ai: 'openrouter', memoryGb: 128, docker: true, aiParts: { terminal: 'ollama', soc: 'same', docker: 'ollama' } }
+  const a = { labs: LAB_IDS, ai: 'openrouter', memoryGb: 128, docker: true, aiParts: { terminal: 'ollama', soc: 'same', docker: 'ollama' }, embedsOnly: false }
   const p = plan(a)
   assert.deepEqual(p.aiFor, { terminal: 'ollama', soc: 'openrouter', docker: 'ollama' })
   assert.deepEqual(p.uses, { ollama: true, openrouter: true })

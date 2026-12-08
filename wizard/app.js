@@ -9,7 +9,7 @@
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
 import { AI_CHOICES, AI_PARTS, DEFAULT_ANSWERS, DOCKER_LAB, DOCKER_MISSION, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
-import { buildSite, siteName } from '../src/build-site.js'
+import { buildSite, carriesCode, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
 import { openInHax } from '../src/handoff.js'
@@ -231,8 +231,8 @@ $('#wizard').addEventListener('change', (e) => {
     if (!t.checked) a.aiParts = {}
   } else if (t.name === 'aiPart') a.aiParts = { ...a.aiParts, [t.dataset.part]: t.value }
   else if (t.name === 'docker') a.docker = t.checked
-  else if (t.name === 'embedsOnly') {
-    a.embedsOnly = t.checked
+  else if (t.name === 'asExercises') {
+    a.embedsOnly = !t.checked
     state.answers = normalizeAnswers(a)
     if (state.step === TOTAL) prepareSite()
     return
@@ -328,7 +328,7 @@ $('#open-hax').addEventListener('click', async () => {
   if (!built || !built.ok) return
   setResult('Opening HAX in a new tab. Allow the import there to open your site.', '')
   const site = built
-  const res = await openInHax({ zip: site.zip, title: site.title, target: hax.target || $('#target').value, kitBase: KIT_URL, generator: { name: 'Cyber Kit Generator', url: KIT_URL } })
+  const res = await openInHax({ zip: site.zip, title: site.title, target: hax.target || $('#target').value, kitBase: KIT_URL, generator: { name: 'Cyber Kit Generator', url: KIT_URL }, customCode: carriesCode(site.plan) })
   if (res && res.ok) {
     setResult(`Your site "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
   } else {
@@ -353,5 +353,6 @@ $('#download-config').addEventListener('click', () => {
 // ---------------------------------------------------------------- start
 // ?hax=local selects the local HAX (haxcms-browser) for testing.
 if (new URLSearchParams(location.search).get('hax') === 'local') $('#target').value = 'http://127.0.0.1:8080/haxcms-browser/'
+$('#as-exercises').checked = !state.answers.embedsOnly // starts from DEFAULT_LAB_OUTPUT (src/kit.js)
 renderAll()
 loadHax()

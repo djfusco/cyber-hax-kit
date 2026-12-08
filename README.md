@@ -19,10 +19,12 @@ they like.
 | The real Splunk lab (optional) | Add-on | Setup pages; the Docker lab itself downloads from the Kit |
 
 Each lab is one page, with the lab at the top: the tool, its goals, and
-**Check my progress**. Most labs are `<cyber-lab>` exercises, which can be edited
-in HAX: the site carries the elements as its own code (`docs/packaging-elements.md`).
-The terminal labs embed the **lab runner** until the terminal sends evidence
-(phase 5). Sites made before this keep working on the runner. Goals are checked in the browser where possible: commands
+**Check my progress**. By default each lab embeds the **lab runner** from the
+Kit, and the site carries no code. Under Advanced, "Labs as editable exercises"
+makes most labs `<cyber-lab>` exercises, which can be edited in HAX: the site
+then carries the elements as its own code (`docs/packaging-elements.md`). The
+terminal labs stay on the runner until the terminal sends evidence (phase 5).
+Sites made before this keep working on the runner. Goals are checked in the browser where possible: commands
 the learner actually ran, answers checked against hashes (no answer is ever in
 the Kit), and facts named in a mission's notes. Judgement goals are assessed by
 the learner's own AI, which must quote their evidence.

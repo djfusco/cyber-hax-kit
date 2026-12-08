@@ -4,6 +4,7 @@
 import { LAB, TERMINAL } from '../data/facts.js'
 import { LAB_INFO } from '../kit.js'
 import { EXERCISES } from '../data/exercises.js'
+import { KIT_LICENSE } from '../kit-supplier.js'
 import { esc, ext, h, h2, h3, note, p, raw, table } from '../html.js'
 
 const write = (prompt) => h(h3(prompt), p('Write here.'))
@@ -56,6 +57,8 @@ export function licensesPage(plan) {
     ['This site', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
+  // the editable exercises: the site carries the lab elements as its own code
+  if ((plan.exercises || []).length) rows.push(['The lab elements (custom/build/custom.es6.js)', raw(`${ext(KIT_LICENSE.url, 'Apache-2.0').value}, from ${ext('https://github.com/djfusco/cyber-hax-kit', 'the Cyber Kit').value}: &lt;cyber-lab&gt;, &lt;cyber-lab-goal&gt;, &lt;cyber-lab-settings&gt; and &lt;lab-embed&gt;.`), 'Carried by this site'])
   if (plan.parts.terminal) rows.push([`${TERMINAL.name} (the terminal)`, raw(`Apache-2.0, copied from ${esc(TERMINAL.repoWeb)}. Its Linux image bundles GPL-2.0 software (the kernel and BusyBox) and LGPL BIOS files: see ${ext(plan.kit.linuxSources, 'the source offer')}.`), 'Part of this Kit'])
   if (plan.labs.includes('crypto-basics')) rows.push(['CyberChef', 'Apache-2.0, by GCHQ: the official release, unchanged.', 'Part of this Kit'])
   if (plan.parts.soc) rows.push(['SOC console', `Apache-2.0. Its guardrails, tools, prompt and practice data come from ${LAB.name} (Apache-2.0).`, 'Part of this Kit'])

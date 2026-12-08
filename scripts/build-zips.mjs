@@ -20,10 +20,12 @@ fs.mkdirSync(out, { recursive: true })
 const strict = process.argv.includes('--check')
 let failed = 0
 const machines = {
+  // the default output (DEFAULT_LAB_OUTPUT, src/kit.js): every lab embedded,
+  // no code of its own, so no warning at all
   openrouter: { os: 'macos', memoryGb: 16, appleSilicon: true, ai: 'openrouter' },
   ollama: { os: 'macos', memoryGb: 128, appleSilicon: true, ai: 'ollama' },
-  // the opt-out: every lab embedded, no code of its own, so no warning at all
-  embeds: { os: 'macos', memoryGb: 16, appleSilicon: true, ai: 'openrouter', embedsOnly: true },
+  // the Advanced choice: editable exercises, carrying the lab elements
+  exercises: { os: 'macos', memoryGb: 16, appleSilicon: true, ai: 'openrouter', embedsOnly: false },
 }
 for (const preset of PRESETS) {
   for (const [ai, machine] of Object.entries(machines)) {

@@ -7,6 +7,7 @@ import { DDDSuper } from "@haxtheweb/d-d-d/d-d-d.js";
 import { I18NMixin } from "@haxtheweb/i18n-manager/lib/I18NMixin.js";
 import * as aiSettings from "../../../labs/shared/ai-settings.js";
 import * as aiStore from "./ai-store.js";
+import { KEY_REMEMBER, LOCALES } from "./build-flags.js";
 import { PART } from "./ai-complete.js";
 import { SETTINGS_STRINGS } from "./strings.js";
 
@@ -23,6 +24,8 @@ const announce = () => {
  *
  * There is one set of settings per page (lib/ai-store.js): the OpenRouter
  * key is in this page's memory only, unless the learner ticks Remember.
+ * The copy a site carries has no Remember (KEY_REMEMBER in build-flags.js):
+ * a site's web address is shared with other sites.
  * It is never in sessionStorage, because every page on the site's web
  * address can read that. A HAXcms site moves between its pages without
  * reloading, so the key stays while the learner goes from lab to lab; a
@@ -45,12 +48,15 @@ export class CyberLabSettings extends DDDSuper(I18NMixin(LitElement)) {
     this._ai = aiStore.load(globalThis);
     this._message = "";
     this.t = { ...(this.t || {}), ...SETTINGS_STRINGS };
-    this.registerLocalization({
-      context: this,
-      namespace: "cyber-lab-settings",
-      localesPath: new URL("../locales/", import.meta.url).href,
-      locales: [],
-    });
+    // the site build has no locales/ folder (build-flags.js): English, no fetch
+    if (LOCALES) {
+      this.registerLocalization({
+        context: this,
+        namespace: "cyber-lab-settings",
+        localesPath: new URL("../locales/", import.meta.url).href,
+        locales: [],
+      });
+    }
     this._reload = () => {
       this._ai = aiStore.load(globalThis);
     };
@@ -258,16 +264,18 @@ export class CyberLabSettings extends DDDSuper(I18NMixin(LitElement)) {
             </div>
             <p class="help">${this.t.aiCloudWarning}</p>`
         : nothing}
-      <div class="field">
-        <label class="check"
-          ><input
-            type="checkbox"
-            .checked="${all.remember}"
-            @change="${(e) => this._change("remember", e.target.checked)}"
-          /><span>${this.t.aiRemember}</span></label
-        >
-        <p class="help">${this.t.aiRememberHelp}</p>
-      </div>
+      ${KEY_REMEMBER
+        ? html`<div class="field">
+            <label class="check"
+              ><input
+                type="checkbox"
+                .checked="${all.remember}"
+                @change="${(e) => this._change("remember", e.target.checked)}"
+              /><span>${this.t.aiRemember}</span></label
+            >
+            <p class="help">${this.t.aiRememberHelp}</p>
+          </div>`
+        : html`<p class="help">${this.t.aiMemoryOnly}</p>`}
       <p class="help" role="status">${this._message}</p>
     </section>`;
   }
@@ -277,7 +285,9 @@ export class CyberLabSettings extends DDDSuper(I18NMixin(LitElement)) {
   }
 }
 
-globalThis.customElements.define(CyberLabSettings.tag, CyberLabSettings);
+if (!globalThis.customElements.get(CyberLabSettings.tag)) {
+  globalThis.customElements.define(CyberLabSettings.tag, CyberLabSettings);
+}
 
 /**
  * `cyber-lab-settings-dialog`: the one dialog every lab opens. It lives on
@@ -384,10 +394,9 @@ export class CyberLabSettingsDialog extends DDDSuper(I18NMixin(LitElement)) {
   }
 }
 
-globalThis.customElements.define(
-  CyberLabSettingsDialog.tag,
-  CyberLabSettingsDialog,
-);
+if (!globalThis.customElements.get(CyberLabSettingsDialog.tag)) {
+  globalThis.customElements.define(CyberLabSettingsDialog.tag, CyberLabSettingsDialog);
+}
 
 /** Open the site's AI settings in the shared dialog; focus goes back to `opener`. */
 export function openAiSettings(opener) {

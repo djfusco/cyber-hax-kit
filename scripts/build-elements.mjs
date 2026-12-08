@@ -18,6 +18,7 @@ const out = path.join(root, 'src', 'data', 'custom-build.js')
 
 export async function bundleElements() {
   const shim = path.join(root, 'elements/site-build/lit-shim.js')
+  const flags = path.join(root, 'elements/site-build/build-flags.js')
   const result = await build({
     entryPoints: [path.join(root, 'elements/site-build/custom.js')],
     bundle: true,
@@ -32,13 +33,15 @@ export async function bundleElements() {
       name: 'site-imports',
       setup(b) {
         b.onResolve({ filter: /^lit$/ }, () => ({ path: shim }))
+        // the site's flags: no Remember for the AI key, no locales fetch
+        b.onResolve({ filter: /\/build-flags\.js$/ }, () => ({ path: flags }))
         b.onResolve({ filter: /^@haxtheweb\// }, (a) => ({ path: a.path, external: true }))
         // nothing else bare may slip in: it would fail in the site
         b.onResolve({ filter: /^[^./]/ }, (a) => ({ errors: [{ text: `bare import ${a.path} can't load in a site's custom build` }] }))
       },
     }],
   })
-  const code = `/* Cyber HAX Kit lab elements: <cyber-lab>, <cyber-lab-goal>, <cyber-lab-settings>, <lab-embed>. Apache-2.0. Source: https://github.com/djfusco/cyber-hax-kit (elements/). */\n${result.outputFiles[0].text}`
+  const code = `/* Cyber HAX Kit lab elements: <cyber-lab>, <cyber-lab-goal>, <cyber-lab-settings>, <lab-embed>. Copyright 2026 djfusco. Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0 . Source: https://github.com/djfusco/cyber-hax-kit (elements/). */\n${result.outputFiles[0].text}`
   return { code, sha256: crypto.createHash('sha256').update(code).digest('hex') }
 }
 

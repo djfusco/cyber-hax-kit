@@ -376,6 +376,37 @@ test('the AI key is kept in memory only unless Remember is on; Forget clears eve
   assert.equal(aiStore.load(win).openrouterKey, '')
 })
 
+test('in a site (no Remember): the key is in page memory only, and a remembered key left in storage is not read', () => {
+  const win = fakeWin()
+  // something else on the shared address (another site in Make, another
+  // GitHub Pages site) left a remembered key in localStorage
+  win.localStorage.setItem(STORE_KEY, JSON.stringify({ remember: true, openrouterKey: 'sk-left-by-another-site' }))
+  let s = aiStore.load(win, false)
+  assert.equal(s.remember, false)
+  assert.equal(s.openrouterKey, '', 'not read')
+  s = aiStore.save({ ...s, openrouterKey: 'sk-mine', remember: true }, win, false)
+  assert.equal(s.remember, false, 'Remember is not possible')
+  assert.equal(aiStore.load(win, false).openrouterKey, 'sk-mine', 'kept while this page lives (HAX routes between pages without a reload)')
+  assert.ok(!win.localStorage.dump().includes('sk-mine') && !win.sessionStorage.dump().includes('sk-mine'), 'never stored')
+  assert.equal(aiStore.load(fakeWin(), false).openrouterKey, '', 'a reload forgets it')
+  s = aiStore.forget(win, false)
+  assert.equal(s.openrouterKey, '', 'Forget still works')
+})
+
+test('every element define is guarded, so a second copy (or HAX core) never stops the bundle', () => {
+  const files = ['elements/cyber-lab/cyber-lab.js', 'elements/cyber-lab/lib/cyber-lab-goal.js', 'elements/cyber-lab/lib/cyber-lab-settings.js', 'elements/lab-embed/lab-embed.js']
+  let n = 0
+  for (const f of files) {
+    const src = fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
+    for (const m of src.matchAll(/customElements\.define\((\w+)\.tag/g)) {
+      n++
+      assert.ok(src.slice(Math.max(0, m.index - 80), m.index).includes(`if (!globalThis.customElements.get(${m[1]}.tag))`), `${f}: ${m[1]} is guarded`)
+    }
+    assert.match(src, /if \(LOCALES\) \{\s*this\.registerLocalization/, `${f}: locales only where the folder exists`)
+  }
+  assert.equal(n, 5)
+})
+
 // ------------------------------------------------------------ tool frame
 
 const manifest = (over = {}) => ({ haxLab: 0, id: 'linux', name: 'Linux VM', version: '1.2.0', url: 'https://labs.example.edu/v1.2.0/linux/', versions: 'https://labs.example.edu/v{version}/linux/', protocol: [1], size: { minHeight: 600 }, ...over })

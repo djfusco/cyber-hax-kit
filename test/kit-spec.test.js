@@ -10,12 +10,12 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import Ajv2020 from 'ajv/dist/2020.js'
-import { KIT_ID, KIT_ICON_SVG, kitSupplier, supplierAddress } from '../src/kit-supplier.js'
+import { KIT_IDS, KIT_ICON_SVG, kitIdFor, kitSupplier, supplierAddress } from '../src/kit-supplier.js'
 import { offerMessage, openInHax, siteLineage } from '../src/handoff.js'
 import { EXERCISES } from '../src/data/exercises.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { HAX } from '../src/data/facts.js'
-import { buildSite } from '../src/build-site.js'
+import { buildSite, carriesCode } from '../src/build-site.js'
 import { LAB_IDS, plan } from '../src/kit.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -52,16 +52,24 @@ test('the supplier definition is valid and honest', () => {
     ok('kit-supplier', def)
     const origin = new URL(base).origin
     assert.equal(new URL(def.identity.icon).origin, origin, 'the icon is on the supplier origin')
-    const kit = def.kits.find((k) => k.id === KIT_ID)
-    assert.ok(kit)
-    assert.equal(kit.includes.theme, HAX.theme.element)
-    // a Kit must not use more than its supplier declares
-    for (const cap of ['customCode', 'choices']) if (kit.includes[cap]) assert.equal(def.capabilities[cap].available, true, cap)
-    if (kit.includes.plugins.length) assert.equal(def.capabilities.plugins.available, true)
+    assert.deepEqual(def.kits.map((k) => k.id).sort(), Object.values(KIT_IDS).sort(), 'two Kits')
+    for (const kit of def.kits) {
+      assert.equal(kit.includes.theme, HAX.theme.element)
+      // a Kit must not use more than its supplier declares
+      for (const cap of ['customCode', 'choices']) if (kit.includes[cap]) assert.equal(def.capabilities[cap].available, true, cap)
+      if (kit.includes.plugins.length) assert.equal(def.capabilities.plugins.available, true)
+    }
+    assert.equal(def.kits.find((k) => k.id === KIT_IDS.exercises).includes.customCode, true)
+    assert.equal(def.kits.find((k) => k.id === KIT_IDS.embeds).includes.customCode, false)
     assert.equal(supplierAddress(base), `${origin}/.well-known/kit-supplier.json`, 'at the origin root')
   }
-  // customCode is declared because sites really carry it
-  assert.ok('custom/build/custom.es6.js' in buildSite({ labs: LAB_IDS }, { siteId: 's', now: 1 }).files)
+  // each Kit is honest about the zip: the exercises carry code, the embeds don't
+  assert.ok('custom/build/custom.es6.js' in buildSite({ labs: LAB_IDS, embedsOnly: false }, { siteId: 's', now: 1 }).files)
+  assert.ok(!('custom/build/custom.es6.js' in buildSite({ labs: LAB_IDS, embedsOnly: true }, { siteId: 's', now: 1 }).files))
+  assert.equal(kitIdFor(carriesCode(plan({ labs: LAB_IDS }))), KIT_IDS.embeds, 'the default: embeds')
+  assert.equal(kitIdFor(carriesCode(plan({ labs: LAB_IDS, embedsOnly: false }))), KIT_IDS.exercises)
+  assert.equal(kitIdFor(carriesCode(plan({ labs: ['dispatch-bin'], embedsOnly: false }))), KIT_IDS.embeds, 'exercises chosen, but no lab could be one: no code, so the embeds Kit')
+  assert.equal(kitIdFor(undefined), KIT_IDS.exercises, 'only an explicit false claims no code')
   assert.ok(KIT_ICON_SVG.startsWith('<svg') && !/<script|on\w+=/i.test(KIT_ICON_SVG))
 })
 
@@ -69,10 +77,17 @@ const kitBase = 'https://cyber-hax-kit.vercel.app/'
 const generator = { name: 'Cyber Kit Generator', url: kitBase }
 
 test('the offer carries kit and lineage, both on the sender origin, and validates', () => {
-  const offer = offerMessage({ title: 'My Cyber Lab Site', size: 98765, kitBase, generator, date: Date.UTC(2026, 11, 8) })
+  const offer = offerMessage({ title: 'My Cyber Lab Site', size: 98765, kitBase, generator, date: Date.UTC(2026, 11, 8), customCode: true })
   ok('handoff-message', offer)
   assert.equal(offer.kit.supplier, 'https://cyber-hax-kit.vercel.app/.well-known/kit-supplier.json')
-  assert.equal(offer.kit.id, KIT_ID)
+  assert.equal(offer.kit.id, KIT_IDS.exercises)
+  assert.equal(offer.lineage[0].kit.id, KIT_IDS.exercises)
+  const embeds = offerMessage({ title: 'My Cyber Lab Site', size: 98765, kitBase, generator, date: Date.UTC(2026, 11, 8), customCode: false })
+  ok('handoff-message', embeds)
+  assert.equal(embeds.kit.id, KIT_IDS.embeds)
+  assert.equal(embeds.lineage[0].kit.id, KIT_IDS.embeds)
+  // the id sent is one the supplier definition lists
+  assert.ok(kitSupplier(kitBase).kits.some((k) => k.id === embeds.kit.id && k.includes.customCode === false))
   ok('lineage', offer.lineage)
   lineageRules(offer.lineage)
   assert.equal(new URL(offer.lineage.at(-1).source).origin, new URL(kitBase).origin, 'the last entry is on the sender origin')
@@ -96,9 +111,9 @@ test('every exercise states its license in a valid lineage', () => {
     assert.match(x.lineage.at(-1).source, new RegExp(`/catalog/(skills|missions)/${id}/exercise\\.html$`), `${id}: the last entry is this exercise`)
   }
   // and the site's Licences page credits each exercise it uses
-  const { files, siteJson } = buildSite({ labs: LAB_IDS }, { siteId: 's', now: 1 })
+  const { files, siteJson } = buildSite({ labs: LAB_IDS, embedsOnly: false }, { siteId: 's', now: 1 })
   const lic = files[siteJson.items.find((i) => i.slug === 'help/licences').location]
-  for (const id of plan({ labs: LAB_IDS }).exercises) for (const e of EXERCISES[id].lineage) assert.ok(lic.includes(e.license.id) && lic.includes(e.source.replace(/&/g, '&amp;')), `${id}: ${e.title}`)
+  for (const id of plan({ labs: LAB_IDS, embedsOnly: false }).exercises) for (const e of EXERCISES[id].lineage) assert.ok(lic.includes(e.license.id) && lic.includes(e.source.replace(/&/g, '&amp;')), `${id}: ${e.title}`)
   assert.ok(lic.includes('local-ai-cyberlab'), 'the mission credits the scenario it came from')
 })
 
@@ -167,4 +182,35 @@ test('Open in HAX: declined sends nothing; an unknown version stops; a blocked t
   assert.equal(h2.posted.length, 0)
   const blocked = { open: () => null, addEventListener() {}, removeEventListener() {} }
   assert.deepEqual(await openInHax({ zip, title: 'T', target: 'https://browser.hax.cloud/', kitBase, generator, win: blocked }), { ok: false, error: 'popup-blocked' })
+})
+
+test('Open in HAX: a result before the offer, and a consent after the zip, are ignored', async () => {
+  const h = harness()
+  const done = openInHax({ zip, title: 'T', target: 'https://browser.hax.cloud/', kitBase, generator, customCode: false, win: h.win })
+  // a result before any offer answers nothing we asked
+  h.emit(msg('result', { ok: false, error: 'import-failed' }))
+  h.emit(msg('result', { ok: true, name: 'early' }))
+  assert.equal(h.listeners.size, 1, 'still waiting')
+  h.emit(msg('ready', { versions: [1] }))
+  assert.equal(h.posted[0].data.kit.id, KIT_IDS.embeds, 'the embeds Kit id for a zip with no code')
+  h.emit(msg('consent', { allowed: true }))
+  assert.equal(h.posted.filter((p) => p.data.type === 'payload').length, 1)
+  // later consents: no second payload, and a late "no" does not end it as declined
+  h.emit(msg('consent', { allowed: true }))
+  h.emit(msg('consent', { allowed: false }))
+  assert.equal(h.posted.filter((p) => p.data.type === 'payload').length, 1, 'the zip is sent once')
+  assert.equal(h.listeners.size, 1)
+  h.emit(msg('result', { ok: true, name: 'my-site' }))
+  assert.deepEqual(await done, { ok: true, name: 'my-site' })
+})
+
+test('Open in HAX: the code-carrying Kit id only when the zip carries code', async () => {
+  for (const [customCode, id] of [[true, KIT_IDS.exercises], [false, KIT_IDS.embeds]]) {
+    const h = harness()
+    openInHax({ zip, title: 'T', target: 'https://browser.hax.cloud/', kitBase, generator, customCode, win: h.win })
+    h.emit(msg('ready', { versions: [1] }))
+    assert.equal(h.posted[0].data.kit.id, id)
+    ok('handoff-message', h.posted[0].data)
+    h.emit(msg('consent', { allowed: false }))
+  }
 })
