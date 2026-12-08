@@ -1,0 +1,75 @@
+{
+  "api": "1",
+  "type": "element",
+  "canScale": false,
+  "canEditSource": true,
+  "contentEditable": false,
+  "designSystem": {
+    "primary": false,
+    "accent": false
+  },
+  "gizmo": {
+    "title": "Lab embed",
+    "description": "A browser lab from another site, in a sandboxed frame. It shows what the lab says it needs before the learner starts it.",
+    "icon": "hardware:developer-board",
+    "color": "blue",
+    "tags": ["Lab", "embed", "iframe", "cyber", "practice", "Media"],
+    "handles": [],
+    "meta": {
+      "author": "djfusco",
+      "owner": "Cyber HAX Kit"
+    }
+  },
+  "settings": {
+    "configure": [
+      {
+        "property": "manifest",
+        "title": "Lab description address",
+        "description": "The lab's description, an address ending in /.well-known/hax-lab.json. It must be on another site than this one.",
+        "inputMethod": "textfield"
+      },
+      {
+        "property": "version",
+        "title": "Lab version",
+        "description": "Pin the lab to a version, such as 1.2.0, so it keeps working the same way. Leave empty for the lab's current version.",
+        "inputMethod": "textfield"
+      },
+      {
+        "property": "src",
+        "title": "Plain lab address",
+        "description": "For a lab with no description, or if its description can't be loaded: the lab's own address. It is shown as a plain embed that can't talk to this page.",
+        "inputMethod": "textfield"
+      },
+      {
+        "property": "labTitle",
+        "title": "Title",
+        "description": "The lab's name for screen readers and the start panel. Leave empty to use the name in its description.",
+        "inputMethod": "textfield"
+      }
+    ],
+    "advanced": [
+      {
+        "property": "startWithoutAsking",
+        "title": "Start without asking",
+        "description": "Load the lab without the Start the lab button, but only when its description says it needs nothing but its own site. Labs that reach other sites, an AI app on the learner's computer or a camera always ask. Off by default.",
+        "inputMethod": "boolean"
+      }
+    ],
+    "developer": []
+  },
+  "saveOptions": {
+    "wipeSlot": false,
+    "unsetAttributes": []
+  },
+  "demoSchema": [
+    {
+      "tag": "lab-embed",
+      "properties": {
+        "manifest": "https://cyber-hax-kit.vercel.app/.well-known/hax-lab.json",
+        "version": "0.1.0",
+        "src": "https://cyber-hax-kit.vercel.app/labs/soc/"
+      },
+      "content": ""
+    }
+  ]
+}

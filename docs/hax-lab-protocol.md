@@ -105,12 +105,20 @@ say so. Keep your evidence well inside the caps: the newest work matters most.
 
 ## The host side, briefly
 
+In a HAX page the host side is `<lab-embed>` (`elements/lab-embed/`): it
+reads your manifest, shows the learner what your lab says it needs, frames
+it when they press Start the lab, and calls `connectLab` for you.
+`<cyber-lab>` uses it for its tool. Read its README for what it takes from
+your manifest (`size`, `needs`, `versions`, `protocol`).
+
 `connectLab(iframe, { labOrigin, context, onOutcome })` is for the page. It
 waits for `ready`, sends `context`, and gives you `requestEvidence()`, which
 resolves with `{ commands, queries, notes, cut }`. Treat all of that as
 untrusted text and show it with `textContent`, never `innerHTML`.
 
 - Call it before the iframe loads.
+- A lab with no manifest (a plain address, Tier 0) is never spoken to: no
+  `hax-lab-host`, no `connectLab`.
 - The lab must be on a different origin from the page. Its sandbox needs
   `allow-scripts allow-same-origin`, so the lab keeps its own origin.
 - Goals are fixed by the first `ready`. A later `ready` (the lab page reloaded
@@ -129,3 +137,8 @@ Each tool also serves `/.well-known/hax-lab.json`, as `application/json` with
 and written by `scripts/build-pages.mjs`. Its origin is a build setting:
 `--origin`, then `LAB_ORIGIN`, then the Vercel address. The lab's own
 addresses (`url`, `versions`, `icon`) must be on the manifest's origin.
+`<lab-embed>` checks the pinned version's address again, after the version
+goes into `versions`. `needs` describes the current `version`, and
+`needs.network` lists at most 20 entries. Host your lab on its own
+registrable domain, and don't rely on forms, pop-ups, dialogs or downloads
+inside the frame (`elements/lab-embed/README.md`, "For lab developers").

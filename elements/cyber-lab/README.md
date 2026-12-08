@@ -19,7 +19,11 @@ results are feedback for the learner, not proof for anyone else.
      checked until you do. The new answers replace the old ones.
    - **Tool address**: the tool's lab description, an address that ends in
      `/.well-known/hax-lab.json`, or the tool's own address. The tool must be
-     on a different site from your course.
+     on a different site from your course. With its own address only, the
+     tool is a plain embed: it can't send the lab your work, so only typed
+     answers are checked. Before phase 3 a plain address still tried the
+     protocol; if a page of yours relied on that, give it the tool's
+     `/.well-known/hax-lab.json` address instead.
    - **Tool version**: such as `1.2.0`, so the lab keeps working the same
      way. Leave it empty for the tool's current version.
    - **Title**: shown at the top of the lab.
@@ -55,6 +59,9 @@ trying each one. That is fine for practice. Don't use these labs for grades.
 
 ## For learners: what happens
 
+- **The tool** says what it needs before it loads (other sites it talks
+  to, an AI app on your computer, a camera). Press **Start the lab** to load
+  it. This is `<lab-embed>` (`elements/lab-embed/`).
 - **Check my progress** asks the tool what you did (your commands and
   searches), checks your typed answers, and, if you set up an AI, asks it
   to judge the other goals. Each goal then shows Met, Partly or Not yet, in
@@ -86,6 +93,18 @@ Lit and DDD (`DDDSuper(I18NMixin(LitElement))`), as the `hax webcomponent`
 scaffold makes. Content stays in light DOM, so it reads as plain HTML
 without HAX. Checking needs the element's JavaScript.
 
+**The tool is a `<lab-embed>`** (`elements/lab-embed/`) that `<cyber-lab>`
+renders in its own shadow DOM from `tool` and `tool-version`. It is not
+nested in light DOM, because it is runtime, not content: saved pages keep
+exactly the markup they had, HAX never offers it as a separate block that
+could be moved or deleted, and `tool` stays the one place the address is
+set. An address ending in `/.well-known/hax-lab.json` becomes
+`manifest`; any other address becomes `src`, a Tier 0 plain embed that
+never speaks the protocol. `<cyber-lab>` listens for `lab-embed-ready`, and
+on Check my progress calls the embed's `requestEvidence()`. It ignores
+`lab-embed-outcome`: what the tool says about itself is shown under the
+tool, never counted.
+
 | File | What it does |
 |---|---|
 | `cyber-lab.js` | The element: renders, restores, runs the check, records the outcome. |
@@ -96,7 +115,6 @@ without HAX. Checking needs the element's JavaScript.
 | `lib/answer-key.js` | The write-only "Add an accepted answer" setting. |
 | `lib/ai-store.js` | The learner's AI settings; the key in memory unless remembered. |
 | `lib/local.js` | Results and typed answers in this browser, as `cl--<lab id>`. |
-| `lib/lab-frame.js` | The tool's iframe and `connectLab`. Phase 3 moves this into `<lab-embed>`. |
 | `lib/ai-complete.js` | The learner's AI call, on the site's origin. |
 | `lib/strings.js` | English chrome for `this.t`. |
 | `lib/*.haxProperties.json` | HAX settings, slots and `demoSchema`. |
@@ -135,11 +153,13 @@ open: QUESTIONS 11 and 12 in hax-cyber-platform.
   `labs/shared/hax-lab.js` and shown only as text: no `innerHTML`, no
   `unsafeHTML`. Personal details are removed before it goes to an AI, and
   the learner is told how many were removed and how much was cut.
-- **Tools are sandboxed** with `allow-scripts allow-same-origin`, as
-  `iframe-loader` does, and `credentialless` on a cross-origin isolated
-  page. A tool on the site's own origin is refused. `allow` is
+- **Tools are sandboxed** by `<lab-embed>`: `allow-scripts
+  allow-same-origin`, as `iframe-loader` does, and `credentialless` on a
+  cross-origin isolated page. A tool on the site's own origin is refused,
+  and so are `blob:` and other non-web addresses. `allow` is
   `clipboard-write`, plus `local-network-access` only when the manifest says
-  `needs.localAI: true`.
+  `needs.localAI: true`. The learner sees what the tool says it needs and
+  presses Start the lab before it loads. See `elements/lab-embed/README.md`.
 - **Goal ids are keys.** Results and answers are looked up with
   `Object.hasOwn`, and names every object has (`constructor`, `toString`,
   `__proto__`) are refused as goal ids.
@@ -177,7 +197,10 @@ edit mode.
 
 - `test/cyber-lab.test.js`: light-DOM parsing, hashing, checks, the xAPI
   statement (validated against xAPI 1.0.3), restore, the tool frame and
-  manifest handling, the AI call's destinations, and source checks.
+  manifest handling (now in `elements/lab-embed/lib/resolve.js`), the AI
+  call's destinations, and source checks.
+- `test/lab-embed*.test.js`: the tool's embed; see
+  `elements/lab-embed/README.md`.
 - `test/cyber-lab-fuzz.test.js`: property tests with hostile light DOM,
   evidence, AI replies and learner records.
 - `test/cyber-lab-save.test.js`: no answer text reaches the saved HTML,
@@ -202,7 +225,8 @@ Discard this answer, the stale-answers message after changing the lab id,
 that the AI key is in no storage and is gone after a reload, and that
 `local-network-access` is there only because the SOC manifest asks for it. The demo is
 throwaway and not in this repo. The screenshots are in
-`screenshots/cyber-lab/`.
+`screenshots/cyber-lab/`. Phase 3 ran a full check again with the tool in
+`<lab-embed>`, behind Start the lab (`screenshots/lab-embed/cyber-lab-*`).
 
 ## Not done yet
 

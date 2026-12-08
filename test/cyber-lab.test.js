@@ -16,7 +16,8 @@ import { addAcceptedAnswer, formatMatch, goalIdOk, parseMatch, readLab, toAssess
 import { QUOTE_MIN, answerEvidence, checkLab, groundIn, needsAi, toolEvidence } from '../elements/cyber-lab/lib/check.js'
 import { AnswerKeyWriter } from '../elements/cyber-lab/lib/answer-key.js'
 import { XAPI_VOCABULARY, metFromResponse, outcomeStatement, restoreResults, engagementDetail } from '../elements/cyber-lab/lib/outcome.js'
-import { ALLOW, ALLOW_LOCAL_AI, SANDBOX, frameAttributes, isManifestUrl, resolveTool, withHost } from '../elements/cyber-lab/lib/lab-frame.js'
+// the tool frame moved into <lab-embed> (phase 3); <cyber-lab> maps `tool` to it with resolveTool
+import { ALLOW, ALLOW_LOCAL_AI, SANDBOX, frameAttributes, isManifestUrl, resolveTool, withHost } from '../elements/lab-embed/lib/resolve.js'
 import { aiReady, complete, OPENROUTER_URL } from '../elements/cyber-lab/lib/ai-complete.js'
 import { validateStatement } from './xapi/xapi-conformance.mjs'
 import { el } from './_dom-fakes.js'
@@ -404,7 +405,7 @@ test('local network access only when the manifest says needs.localAI', async () 
 test('resolveTool refuses the site origin, insecure or bad URLs, and bad manifests', async () => {
   const M = 'https://labs.example.edu/.well-known/hax-lab.json'
   const err = async (...a) => (await resolveTool(...a)).error
-  assert.equal(await err(''), 'no-tool')
+  assert.equal(await err(''), 'no-lab')
   assert.equal(await err('http://labs.example.edu/x'), 'bad-url')
   assert.equal(await err('javascript:alert(1)'), 'bad-url')
   assert.equal(await err('https://site.example.edu/labs/x', '', { pageOrigin: 'https://site.example.edu' }), 'same-origin')
@@ -416,12 +417,12 @@ test('resolveTool refuses the site origin, insecure or bad URLs, and bad manifes
 })
 
 test('the frame: iframe-loader sandbox, credentialless only when isolated, our origin in hax-lab-host', () => {
-  const a = frameAttributes({ labUrl: 'https://labs.example.edu/soc/?scenario=x', hostOrigin: 'https://site.example.edu', title: 'The tool' })
+  const a = frameAttributes({ labUrl: 'https://labs.example.edu/soc/?scenario=x', hostOrigin: 'https://site.example.edu', title: 'The tool', protocol: true })
   assert.equal(a.sandbox, SANDBOX)
   assert.equal(SANDBOX, 'allow-scripts allow-same-origin')
   assert.equal(a.allow, ALLOW)
   assert.equal(ALLOW, 'clipboard-write', 'no local network access unless the manifest asks')
-  assert.equal(frameAttributes({ labUrl: 'https://l.example/', hostOrigin: 'https://s.example', title: '', localAI: true }).allow, ALLOW_LOCAL_AI)
+  assert.equal(frameAttributes({ labUrl: 'https://l.example/', hostOrigin: 'https://s.example', title: '', localAI: true, protocol: true }).allow, ALLOW_LOCAL_AI)
   assert.equal(ALLOW_LOCAL_AI, 'clipboard-write; local-network-access')
   assert.equal(a.credentialless, false)
   assert.equal(frameAttributes({ labUrl: 'https://l.example/', hostOrigin: 'https://s.example', title: '', crossOriginIsolated: true }).credentialless, true)
@@ -471,9 +472,11 @@ test('the element never writes HTML from strings, and never uses data-correct', 
   }
 })
 
-test('the tool frame module knows nothing of AI settings, keys, progress or answers', () => {
-  const s = fs.readFileSync(path.join(root, 'elements/cyber-lab/lib/lab-frame.js'), 'utf8').replace(/\/\/.*$/gm, '')
-  assert.ok(!/ai-settings|openrouter|progress\.js|work\.js|answer|apiKey/i.test(s))
+test('the tool frame (<lab-embed>) knows nothing of AI settings, keys, progress or answers', () => {
+  for (const f of ['lab-embed.js', 'lib/resolve.js', 'lib/session.js']) {
+    const s = fs.readFileSync(path.join(root, 'elements/lab-embed', f), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
+    assert.ok(!/ai-settings|openrouter|progress\.js|work\.js|answer|apiKey/i.test(s), f)
+  }
 })
 
 test('haxProperties: settings in place, answer is write-only and never saved, demoSchema works', async () => {
