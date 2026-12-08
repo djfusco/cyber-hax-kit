@@ -159,10 +159,10 @@ export const CATALOG = [
       {
         "id": "extracted",
         "title": "Extract it as dispatch.tsv",
-        "demonstration": "The learner ran a decompression command (xz -d, unxz or xz -dc with a redirect) that produced /root/lab/dispatch.tsv.\n",
+        "demonstration": "The learner ran a decompression command (the format's own decompressor, or its decompress option with a redirect) that produced /root/lab/dispatch.tsv.\n",
         "weight": 20,
         "evidence": "terminal",
-        "match": "\\b(unxz|xzcat)\\b|\\bxz\\s+-[a-zA-Z]*d"
+        "match": "(\\bun\\w+|\\b\\w{2}cat|\\s-[a-zA-Z]*d[a-zA-Z]*)\\b[^\\n]*dispatch\\.bin[^\\n]*>[ \\t]*\\S*dispatch\\.tsv|\\s-[a-zA-Z]*d[a-zA-Z]*\\b[^\\n]*dispatch\\.tsv\\.\\w+"
       },
       {
         "id": "first_records",
@@ -239,7 +239,7 @@ export const CATALOG = [
       "linux",
       "permissions"
     ],
-    "instructions": "You are going to keep a file of secrets safe, using only the terminal.\n\n1. Create a directory named `secure-data` in your home directory.\n2. Create a file named `secrets.txt` inside `secure-data`.\n3. Set the permissions of `secrets.txt` so that only its owner can read and write it.\n4. Check the permissions, so you can see that it worked.\n\nLinux shows permissions as a string like `-rw-------`: the first three letters after the dash are the owner's (read, write, execute), then the group's, then everyone else's. The number form `600` means the same thing: owner read and write, nobody else anything.\n",
+    "instructions": "You are going to keep a file of secrets safe, using only the terminal.\n\n1. Create a directory named `secure-data` in your home directory.\n2. Create a file named `secrets.txt` inside `secure-data`.\n3. Set the permissions of `secrets.txt` so that only its owner can read and write it.\n4. Check the permissions of `secrets.txt` (name the file), so you can see that it worked.\n\nLinux shows permissions as a string like `-rw-------`: the first three letters after the dash are the owner's (read, write, execute), then the group's, then everyone else's. The number form `600` means the same thing: owner read and write, nobody else anything.\n",
     "goals": [
       {
         "id": "directory_created",
@@ -260,18 +260,18 @@ export const CATALOG = [
       {
         "id": "permissions_correct",
         "title": "Make it readable and writable by the owner only",
-        "demonstration": "The learner ran a command that sets the file's mode to 600 (owner read and write only), for example chmod 600 secrets.txt or chmod u=rw,go= secrets.txt. Setting the mode to 777, or leaving group or others with any access, does not count.\n",
+        "demonstration": "The learner ran a command, on its own, that sets the file's mode to 600 or 400 (owner only), for example chmod 600 secrets.txt or chmod u=rw,go= secrets.txt. Setting the mode to 777, or leaving group or others with any access, does not count, nor does a line that sets 600 and then something else.\n",
         "weight": 40,
         "evidence": "terminal",
-        "match": "\\bchmod\\s+(0?600|u=rw,go=|u=rw,g=,o=|go-rwx\\b[^\\n]*u\\+rw)[^\\n]*secrets\\.txt"
+        "match": "(^|\\n)[ \\t]*chmod[ \\t]+(0?[46]00|u=rw?,go=|u=rw?,g=,o=)[ \\t]+\\S*secrets\\.txt[ \\t]*(\\n|$)"
       },
       {
         "id": "permissions_verified",
         "title": "Check the permissions",
-        "demonstration": "The learner produced output that shows the file's permissions: a long listing (ls -l or equivalent) or stat output showing a permission string such as -rw------- together with the file name secrets.txt.\n",
+        "demonstration": "The learner produced output that shows the file's permissions: a long listing (ls -l secrets.txt or equivalent) or stat secrets.txt, naming the file, so its permission string such as -rw------- shows.\n",
         "weight": 20,
         "evidence": "terminal",
-        "match": "\\b(ls\\s+-[a-zA-Z]*l|stat)\\b[^\\n]*(secrets\\.txt|secure-data)?"
+        "match": "\\b(ls[ \\t]+-[a-zA-Z]*l[a-zA-Z]*|stat)\\b[^\\n]*secrets\\.txt"
       }
     ],
     "acceptable_methods": [
@@ -297,7 +297,7 @@ export const CATALOG = [
       },
       {
         "goal": "permissions_verified",
-        "text": "The long-format listing, ls -l, shows the permission string at the start of each line."
+        "text": "The long-format listing of the file, ls -l secrets.txt, shows its permission string at the start of the line."
       }
     ],
     "mentor": {
