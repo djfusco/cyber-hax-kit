@@ -90,6 +90,8 @@ A lab can only use a tool the Kit already embeds. To add one:
 
 1. Put the tool under `labs/<tool>/`, same-origin with the runner.
 2. Have it define `window.cyberKitEvidence()`, returning what the learner did.
+   New tools also speak the hax-lab protocol, so a site on another origin can
+   ask for the same evidence ([hax-lab-protocol.md](hax-lab-protocol.md)).
 3. Add it to the runner's tool table in `labs/runner/runner.js` and to the
    validator's tool list.
 4. Add the copy step to `scripts/build-pages.mjs`.

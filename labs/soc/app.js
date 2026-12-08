@@ -11,6 +11,9 @@ import { loadEvents } from './engine.js'
 import { SocTools, SERVER_INSTRUCTIONS } from './tools.js'
 import { ask } from './ai.js'
 import { forPart, forgetKey, load, save, updatePart, urlDefaults } from '../shared/ai-settings.js'
+import { createLab, hostOriginFromPage } from '../shared/hax-lab.js'
+import { CATALOG } from '../../src/data/catalog.js'
+import { legacyEvidence, protocolEvidence, socGoals } from './evidence.js'
 
 const $ = (s) => document.querySelector(s)
 const el = (tag, attrs = {}, ...kids) => {
@@ -208,14 +211,26 @@ async function askQuestion() {
   }
 }
 
-// Evidence for Check my progress (labs/runner): what the learner did here, as
-// the lab's tool. Same address only: the runner reads it from this frame.
-globalThis.cyberKitEvidence = () => ({
-  tool: 'soc',
-  scenario: $('#scenario').value,
-  searches: state.searches.slice(-100),
-  audit: state.tools ? state.tools.audit.slice(-300).map((a) => ({ ts: a.ts, event: a.event, tool: a.tool, executed_query: a.executed_query, query: a.query, error_code: a.error_code })) : [],
-  chat: state.history.filter((m) => m.role === 'user' || (m.role === 'assistant' && m.content)).slice(-40).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) })),
-})
+// Evidence for Check my progress, two ways.
+// 1. Same address (labs/runner, used by every site built so far): the runner
+//    reads window.cyberKitEvidence() from this frame. Kept as it was.
+// 2. Any address (the hax-lab protocol): when a page embeds this console with
+//    ?hax-lab-host=<its origin>, the console answers that page's
+//    request-evidence over postMessage, to that origin only. No AI settings,
+//    keys or progress are ever sent.
+const evidenceNow = () => legacyEvidence({ scenario: $('#scenario').value, searches: state.searches, audit: state.tools ? state.tools.audit : [], history: state.history })
+globalThis.cyberKitEvidence = evidenceNow
+
+const hostOrigin = hostOriginFromPage(globalThis)
+if (hostOrigin) {
+  const lab = createLab({ hostOrigin, goals: socGoals(CATALOG), evidence: () => protocolEvidence(evidenceNow()) })
+  // the body's own height, not the viewport's, so the frame can shrink too
+  let last = -1
+  const sendHeight = () => {
+    const h = Math.ceil(document.body.getBoundingClientRect().height)
+    if (h !== last) lab.resize((last = h))
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(sendHeight).observe(document.body)
+}
 
 loadScenario($('#scenario').value)

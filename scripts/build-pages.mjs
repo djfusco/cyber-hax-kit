@@ -4,6 +4,9 @@
 //   node scripts/build-pages.mjs                 base path '' (local, npm start)
 //   node scripts/build-pages.mjs --base /kit   to serve the Kit under a sub-path
 //   node scripts/build-pages.mjs --skip-linux    reuse the last terminal build (faster)
+//   node scripts/build-pages.mjs --origin https://labs.example.edu
+//                                                the origin the manifest names (see
+//                                                labOrigin in scripts/hax-lab-manifest.mjs)
 //
 // dist/
 //   index.html, wizard/, src/, vendor/   the wizard
@@ -11,6 +14,7 @@
 //   labs/linux/                           the browser Linux terminal (static export)
 //   labs/cyberchef/                       CyberChef (pinned release, checksum checked)
 //   labs/soc-docker/local-ai-cyberlab.zip the real Docker lab, to download
+//   .well-known/hax-lab.json              the SOC console's lab manifest (Tier 1)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -19,6 +23,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { unzipSync, zipSync } from '../vendor/fflate.js'
 import { SCENARIOS } from '../src/data/facts.js'
+import { labOrigin, socManifest } from './hax-lab-manifest.mjs'
+import { MANIFEST_PATH, validateManifest } from '../labs/shared/hax-lab-manifest.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -43,7 +49,7 @@ fs.writeFileSync(path.join(dist, '.nojekyll'), '')
 log('wizard')
 
 // 2. SOC console + its data, generated from the synced lab's own generator
-for (const f of ['index.html', 'app.js', 'soc.css', 'engine.js', 'guardrails.js', 'tools.js', 'ai.js']) copy(`labs/soc/${f}`, `labs/soc/${f}`)
+for (const f of ['index.html', 'app.js', 'soc.css', 'engine.js', 'guardrails.js', 'tools.js', 'ai.js', 'evidence.js']) copy(`labs/soc/${f}`, `labs/soc/${f}`)
 copy('labs/soc-docker/lab/prompts/soc-analyst.md', 'labs/soc/soc-analyst.md')
 copy('labs/shared', 'labs/shared')
 copy('labs/settings', 'labs/settings')
@@ -112,4 +118,18 @@ if (keepLinux) {
 }
 
 copy('labs/linux/SOURCES.md', 'labs/linux/SOURCES.md')
+
+// 6. the SOC console's lab manifest, checked before it is written. It lives at
+//    the origin's root; with --base the host must serve it from there.
+{
+  const origin = labOrigin({ flag: opt('--origin', '') })
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  const manifest = socManifest({ origin, base, version })
+  const check = validateManifest(manifest, `${origin}${MANIFEST_PATH}`)
+  if (!check.ok) throw new Error(`hax-lab.json: ${check.errors.join('; ')}`)
+  fs.mkdirSync(path.join(dist, '.well-known'), { recursive: true })
+  fs.writeFileSync(path.join(dist, '.well-known/hax-lab.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  fs.copyFileSync(path.join(root, 'LICENSE'), path.join(dist, 'LICENSE.txt'))
+  log(`lab manifest for ${origin}${base ? ` (serve it at ${origin}${MANIFEST_PATH})` : ''}`)
+}
 log(`done: dist/ (base path '${base || '/'}')`)
