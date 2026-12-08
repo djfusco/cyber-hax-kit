@@ -49,6 +49,33 @@ A HAXcms site has one file for its own code, `custom/build/custom.es6.js`.
   `includes.customCode` is true (haxcms-browser `src/site/handoff.js:190`,
   `:244-257`). The Kit says so in its supplier definition.
 
+### Not the way: System Settings → JS/CSS (open upstream)
+
+haxtheweb/webcomponents#1705 and haxtheweb/haxcms-nodejs#404, "[HAX LAB
+PROJECT] Add JS/CSS to System Settings" (haxtheweb/issues#2845), are open
+upstream. They were read at bpark5/haxcms-nodejs 4923c9a, `docs/custom-code.md`.
+
+- **What they add.** One JavaScript and one CSS source per HAX account, or a
+  replacement for one owned site. An author edits them in System Settings,
+  and they're kept in the server's private config
+  (`settings/custom-code/accounts/<hash>/`).
+- **How they're delivered.** Live sites load them from
+  `/system/custom-code/accounts/<id>/global.js` (or `sites/.../current.js`).
+  Exports take a snapshot under `assets/haxcms-global-code/`.
+- **The server's checks.** It parses the JavaScript as module syntax with no
+  imports or exports, at most 256 KiB per language. Saving needs the
+  account's password again.
+- **Where it runs.** NodeJS only so far: PHP and Make don't have it.
+
+So it doesn't give a Kit's site a way to carry its elements:
+- the code belongs to an account or a server, not to the site zip;
+- an import from Open in HAX takes the creator's account code, not the zip's;
+- with no imports, the elements couldn't use the site's own lit and DDD.
+
+It suits an author's own tweaks. `custom/build/custom.es6.js` stays the way,
+and the two don't conflict. Worth asking Bryan whether the two are meant to
+merge.
+
 ### Editable in HAX
 
 Defining the elements isn't enough. HAX registers an element's schema
@@ -204,6 +231,9 @@ only in a site that already carries the elements.
   still start with it.
 - **"My progress" doesn't list exercise results** (see Old sites). The page
   links to each exercise instead.
+- **System Settings → JS/CSS** (webcomponents#1705, haxcms-nodejs#404) is a
+  different, account-level path. See above. If it merges, check that its
+  account code and a site's `custom.es6.js` can run together.
 - **Make calls custom code "a custom theme"** in its dialog. Here it is lab
   elements. Raised as a question for Bryan.
 - **The site's license is `by-sa`** (HAX's default) in site.json. Its offered
