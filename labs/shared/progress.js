@@ -32,8 +32,9 @@ export function normalize(raw) {
     if (!/^[a-z0-9-]{1,64}$/.test(id) || !lab || typeof lab !== 'object') continue
     const goals = {}
     for (const [gid, g] of Object.entries(lab.goals || {})) {
-      // own keys only: "constructor" is not a status, and "__proto__" is not a goal id
-      if (!/^[a-z0-9_]{1,64}$/.test(gid) || gid === '__proto__' || !g || !Object.hasOwn(RANK, g.status)) continue
+      // own keys only: "constructor" is not a status, and "__proto__" is not a goal id.
+      // Dashes are allowed for <cyber-lab-goal goal-id="find-file">.
+      if (!/^[a-z0-9_-]{1,64}$/.test(gid) || gid === '__proto__' || !g || !Object.hasOwn(RANK, g.status)) continue
       goals[gid] = { status: g.status, at: iso(g.at), how: ['answer', 'match', 'indicators', 'ai', 'self'].includes(g.how) ? g.how : 'ai', note: str(g.note, 300) }
     }
     out.labs[id] = {

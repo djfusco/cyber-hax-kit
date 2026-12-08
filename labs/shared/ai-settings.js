@@ -4,6 +4,9 @@
 // and model for each part that uses AI:
 //   terminal  lab 1's hint panel
 //   soc       lab 4's SOC analyst
+//   check     <cyber-lab>'s Check my progress, for goals the AI judges. It
+//             runs on the site's own address, so on that address it is
+//             usually the only part that is set.
 // (The real Splunk lab in Docker is configured in its own .env file.)
 //
 // Where it is kept is the student's choice:
@@ -16,7 +19,7 @@
 // every lab shares it; a lab opened in its own tab has separate storage.
 
 export const STORE_KEY = 'cyberkit.ai.v1'
-export const PARTS = ['terminal', 'soc']
+export const PARTS = ['terminal', 'soc', 'check']
 export const PROVIDERS = ['none', 'ollama', 'openrouter']
 export const DEFAULTS = {
   remember: false,
@@ -25,6 +28,7 @@ export const DEFAULTS = {
   parts: {
     terminal: { provider: 'none', ollamaModel: 'qwen3-coder-next:q4_K_M', openrouterModel: 'anthropic/claude-haiku-5.5' },
     soc: { provider: 'none', ollamaModel: 'qwen3-coder-next:q4_K_M', openrouterModel: 'anthropic/claude-haiku-5.5' },
+    check: { provider: 'none', ollamaModel: 'qwen3-coder-next:q4_K_M', openrouterModel: 'anthropic/claude-haiku-5.5' },
   },
 }
 

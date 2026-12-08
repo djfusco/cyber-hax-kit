@@ -191,8 +191,12 @@ export function assessmentMessages(lab, ev, pending) {
 
 const squash = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 
-/** Step 5: parse the AI's JSON, keep only known goals, and ground "met" in the evidence. */
-export function parseAssessment(text, pending, ev) {
+/**
+ * Step 5: parse the AI's JSON, keep only known goals, and ground "met" in the
+ * evidence. `ground(quote)` may replace the default test (the quote is
+ * somewhere in the evidence); <cyber-lab> passes a stricter one.
+ */
+export function parseAssessment(text, pending, ev, ground = null) {
   let data
   try {
     const raw = String(text || '').replace(/^```(?:json)?\s*|\s*```$/g, '')
@@ -207,6 +211,7 @@ export function parseAssessment(text, pending, ev) {
   }
   // grounding: the quote must be in what the learner did, as written or as the AI was sent it
   const all = `${squash(evidenceText(ev))}\n${squash(evidenceForAI(ev).text)}`
+  const grounded = typeof ground === 'function' ? (q) => ground(q) === true : (q) => !!q && all.includes(q)
   const byId = new Map((Array.isArray(data.goals) ? data.goals : []).map((r) => [r && r.id, r]))
   const out = {}
   for (const g of pending) {
@@ -214,7 +219,7 @@ export function parseAssessment(text, pending, ev) {
     let status = STATUSES.includes(r.status) ? r.status : 'not_yet'
     const quote = squash(r.evidence).slice(0, 300)
     let note = typeof r.feedback === 'string' ? r.feedback.slice(0, 300) : ''
-    if (status === 'met' && (!quote || !all.includes(quote))) {
+    if (status === 'met' && !grounded(quote)) {
       status = 'partly'
       note = `${note} (The AI could not point to this in your evidence, so it is not counted as met yet.)`.trim()
     }
@@ -239,8 +244,9 @@ export function summarize(lab, results) {
 /**
  * The whole check. `complete(messages)` calls the learner's AI and returns its
  * text; pass null when AI is off (pending goals are then left as they were).
+ * `ground` is passed to parseAssessment.
  */
-export async function checkProgress(lab, ev, complete) {
+export async function checkProgress(lab, ev, complete, { ground = null } = {}) {
   const { decided, pending } = await decideDeterministic(lab, ev)
   let ai = {}
   let aiUsed = false
@@ -250,7 +256,7 @@ export async function checkProgress(lab, ev, complete) {
     const { cut, removed } = evidenceForAI(ev)
     sent = { cut, removed }
     try {
-      ai = parseAssessment(await complete(assessmentMessages(lab, ev, pending)), pending, ev)
+      ai = parseAssessment(await complete(assessmentMessages(lab, ev, pending)), pending, ev, ground)
       aiUsed = true
     } catch (e) {
       aiError = e && e.message ? e.message : String(e)

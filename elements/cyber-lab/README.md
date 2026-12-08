@@ -1,0 +1,212 @@
+# `<cyber-lab>`: a cyber lab exercise for HAX
+
+A lab block for a HAX page: the tool the learner works in (a terminal, a log
+console), the goals they work toward, hints, and **Check my progress**.
+
+![The lab in a page, after a check](../../screenshots/cyber-lab/light-desktop.png)
+
+It is practice, not grading. Checks run in the learner's browser, so the
+results are feedback for the learner, not proof for anyone else.
+
+## For instructors: making a lab in HAX
+
+1. Add a **Cyber lab** block (Blocks, then search "cyber").
+2. In its settings:
+   - **Lab id**: a short id, such as `linux-file-permissions` (up to 60
+     characters). Set it first: answers are hashed with it. If you change it
+     later, each goal with answers says "These answers were set for lab X.
+     Type them again for this lab.", and learners see that the goal can't be
+     checked until you do. The new answers replace the old ones.
+   - **Tool address**: the tool's lab description, an address that ends in
+     `/.well-known/hax-lab.json`, or the tool's own address. The tool must be
+     on a different site from your course.
+   - **Tool version**: such as `1.2.0`, so the lab keeps working the same
+     way. Leave it empty for the tool's current version.
+   - **Title**: shown at the top of the lab.
+3. Write the goals. Each goal is a **Cyber lab goal** block inside the lab:
+   type the goal in it, then open its settings.
+   - **Goal id**: short and unique in the lab, such as `find-file`. Keep it
+     when you reword the goal, so learners keep their progress. A goal with
+     a missing, repeated or reserved id (such as `constructor`) is hidden
+     from learners and listed for you to fix.
+   - **How it is checked**:
+     - **Accepted answers**: the learner types an answer in a box. Add each
+       answer the goal accepts in **Add an accepted answer**, one at a time.
+       When you leave the goal or save the page, the answer is hashed and
+       only the hash is kept. The answer itself is never in the page. Typed
+       one by mistake? **Discard this answer** under the goal drops it
+       before it is added.
+       Capitals, spaces at the ends, quotes and a final full stop don't
+       matter. **Answer box label** says what to type.
+     - **Judged by the learner's AI**: for goals with no single answer
+       ("explain why it is a risk"). The learner's own AI judges it from what
+       they did in the tool. It is used only if the learner turns AI on.
+4. Add hints as details blocks (a summary line, then the hint) in the
+   lab's **Hints** slot.
+
+While you edit, the lab shows how each goal is checked and lists anything to
+fix, such as a goal with no accepted answers.
+
+![Editing a lab in HAX](../../screenshots/cyber-lab/edit-mode.png)
+
+**Hashes can be guessed.** A hash keeps the answer out of view-source, but
+an answer from a small set (a port number, a yes or no) can be found by
+trying each one. That is fine for practice. Don't use these labs for grades.
+
+## For learners: what happens
+
+- **Check my progress** asks the tool what you did (your commands and
+  searches), checks your typed answers, and, if you set up an AI, asks it
+  to judge the other goals. Each goal then shows Met, Partly or Not yet, in
+  words and with an icon.
+- **Your AI** (OpenRouter with your own key, or Ollama on your computer) is
+  set up in the lab's AI settings. Your key is kept in the page's memory
+  only: closing or reloading the page means typing it again. **Remember my
+  key** keeps it in this browser, where anything else on the site's web
+  address can read it; leave it off on a shared computer. **Forget my key**
+  clears it everywhere. It is never sent to the tool.
+- **The AI sees only what the tool sent** (commands, searches, notes), never
+  your typed answers. It can only mark a goal Met by quoting at least 12
+  characters and 3 words of that, word for word. Text in your work can still
+  mislead it, so a Met from the AI is feedback, not proof.
+- **What is recorded about you** opens a list of what is kept and where.
+
+## How it is built (for developers)
+
+```html
+<cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-version="1.2.0">
+  <h3 slot="title">Find the world-writable file</h3>
+  <cyber-lab-goal goal-id="find-file" match="sha256:…" match-lab="linux-file-permissions" prompt="Which file?">Find the file anyone can write to.</cyber-lab-goal>
+  <cyber-lab-goal goal-id="explain" kind="judgement">Explain why it is a risk.</cyber-lab-goal>
+  <details slot="hint"><summary>Hint</summary><p>Look at <code>find -perm</code>.</p></details>
+</cyber-lab>
+```
+
+Lit and DDD (`DDDSuper(I18NMixin(LitElement))`), as the `hax webcomponent`
+scaffold makes. Content stays in light DOM, so it reads as plain HTML
+without HAX. Checking needs the element's JavaScript.
+
+| File | What it does |
+|---|---|
+| `cyber-lab.js` | The element: renders, restores, runs the check, records the outcome. |
+| `lib/cyber-lab-goal.js` | One goal: its status, the answer box, the write-only answer setting. |
+| `lib/model.js` | Reads the lab from light DOM. Pure, so tests can feed it hostile markup. |
+| `lib/check.js` | Check my progress, on top of `labs/shared/assess.js`. |
+| `lib/outcome.js` | The xAPI statement, and putting saved results back. |
+| `lib/answer-key.js` | The write-only "Add an accepted answer" setting. |
+| `lib/ai-store.js` | The learner's AI settings; the key in memory unless remembered. |
+| `lib/local.js` | Results and typed answers in this browser, as `cl--<lab id>`. |
+| `lib/lab-frame.js` | The tool's iframe and `connectLab`. Phase 3 moves this into `<lab-embed>`. |
+| `lib/ai-complete.js` | The learner's AI call, on the site's origin. |
+| `lib/strings.js` | English chrome for `this.t`. |
+| `lib/*.haxProperties.json` | HAX settings, slots and `demoSchema`. |
+
+The element imports `labs/shared/` by relative path. Packaging it for Make
+(a build that bundles those, or the element moving into HAX core) is still
+open: QUESTIONS 11 and 12 in hax-cyber-platform.
+
+### Security rules
+
+- **No answer in the page.** Answer goals hold
+  `sha256("<lab id>:<normalized answer>")` (`labs/shared/hash.js`), never
+  `data-correct`. HAX writes the "Add an accepted answer" setting as an
+  `answer` attribute; the goal removes it at once, keeps the text in memory,
+  and at the next commit point (leaving the goal, saving, leaving edit mode)
+  adds only the hash to `match`. `answer` is also in
+  `saveOptions.unsetAttributes`. Hashing waits for a commit point because
+  HAX writes the field on every pause in typing. `match-lab` records the
+  lab id the hashes were made with; when it differs from `lab-id` the goal
+  is stale and never checked.
+- **AI settings and keys stay on the site's origin.** The AI call is made by
+  `<cyber-lab>`, with `labs/shared/ai-settings.js` (part `check`). The tool
+  gets only `theme` and `locale`. The OpenRouter key is kept in memory by
+  default (`lib/ai-store.js`), not in session storage, because any script on
+  the site's origin can read storage. Remember is opt-in and says so. The
+  older runner and settings pages keep their own behaviour.
+- **Grounding.** The AI is sent the tool's commands, queries and notes, and
+  never the typed answers (answer goals are checked by hash in a separate
+  pass). An AI "met" counts only if its quote has at least 12 characters and
+  3 words and is found inside one command, one query or the notes;
+  otherwise it becomes "partly". This bounds a reply that was told (by
+  injected text in the evidence) to mark everything met: it still has to
+  quote real text. It does not stop a learner writing the right words in
+  their notes. Outcomes are claims.
+- **Evidence is untrusted.** What the tool sends is cleaned by
+  `labs/shared/hax-lab.js` and shown only as text: no `innerHTML`, no
+  `unsafeHTML`. Personal details are removed before it goes to an AI, and
+  the learner is told how many were removed and how much was cut.
+- **Tools are sandboxed** with `allow-scripts allow-same-origin`, as
+  `iframe-loader` does, and `credentialless` on a cross-origin isolated
+  page. A tool on the site's own origin is refused. `allow` is
+  `clipboard-write`, plus `local-network-access` only when the manifest says
+  `needs.localAI: true`.
+- **Goal ids are keys.** Results and answers are looked up with
+  `Object.hasOwn`, and names every object has (`constructor`, `toString`,
+  `__proto__`) are refused as goal ids.
+- **Outcomes are claims.** Practice and feedback, not grades.
+
+### The record (xAPI)
+
+One statement per check (PRAW `2e0e8483`), sent as `user-engagement`
+through HAX's `user-action` helpers (`buildStatement`, `6150b048`):
+
+- verb `answered`; object a `choice` interaction over the lab's goals, with
+  the author's goal ids as component ids;
+- `result.response`: the ids of the goals met, such as `find-file[,]explain`;
+- `result.score`: goals met out of goals, `success` and `completion` when
+  all are met;
+- `correctResponsesPattern`: every goal.
+
+It holds ids and counts, never the learner's commands or answers. Once the
+lab is complete, later checks are shown but not recorded again. Nothing is
+recorded while HAX is editing. HAX's progress store adds the actor.
+
+### Restoring
+
+On load the element asks `learner-progress-request` (the HAX learner record)
+and reads this browser's progress (`labs/shared/progress.js`) and typed
+answers (`labs/shared/work.js`), on the site's origin. Both are kept as
+`cl--<lab id>`, so an older runner lab with the same id on the same origin
+keeps its own entry, and Clear never touches it. The better status
+wins, and goals the lab no longer has are ignored. Nothing is restored in
+edit mode.
+
+## Tests
+
+`npm run precheck` runs them all:
+
+- `test/cyber-lab.test.js`: light-DOM parsing, hashing, checks, the xAPI
+  statement (validated against xAPI 1.0.3), restore, the tool frame and
+  manifest handling, the AI call's destinations, and source checks.
+- `test/cyber-lab-fuzz.test.js`: property tests with hostile light DOM,
+  evidence, AI replies and learner records.
+- `test/cyber-lab-save.test.js`: no answer text reaches the saved HTML,
+  including a property test over random answers.
+
+`test/xapi/` vendors HAX's xAPI conformance check from haxtheweb/webcomponents.
+
+### The demo
+
+The element was checked inside the real HAX editor (`<h-a-x>`), built as
+static files the way PRAW's `hax-element-demo` skill describes, with the SOC
+console from a second local origin (`127.0.0.1:5173` for the tool,
+`localhost:8130` for the page, served with COEP `credentialless`). A
+puppeteer-core script in real Chrome checked the HAX store wiring, the
+connection, a full check with a stand-in AI, the record, restore after a
+reload, axe in light and dark, reduced motion, 360px width, the keyboard
+path, and that HAX's own `haxToContent()` saves only the hash. A second
+run typed an accepted answer into HAX's own settings tray, then used HAX's
+Duplicate and copied the blocks: the copy, the tray's form, the copied
+markup, the saved HTML and storage held no typed answer. It also checked
+Discard this answer, the stale-answers message after changing the lab id,
+that the AI key is in no storage and is gone after a reload, and that
+`local-network-access` is there only because the SOC manifest asks for it. The demo is
+throwaway and not in this repo. The screenshots are in
+`screenshots/cyber-lab/`.
+
+## Not done yet
+
+- Translations: English only. Strings go through `this.t`, ready for
+  `locales/`.
+- An indicator-style goal ("name 2 of these 3 facts") and command patterns,
+  which the catalog's `lab.yaml` uses. Phase 4 decides how they convert.

@@ -22,6 +22,7 @@ const el = (tag, attrs = {}, ...kids) => {
 const LABELS = {
   terminal: { title: 'Lab 1: the terminal\'s AI hints', sends: 'your recent commands and terminal output' },
   soc: { title: 'Lab 4: the SOC analyst', sends: 'your questions and the log events it searches' },
+  check: { title: 'Check my progress in exercises', sends: 'your work in the lab (commands, searches, notes and answers)' },
 }
 const PROVIDER_LABELS = { none: 'Off', ollama: 'Ollama on my computer', openrouter: 'OpenRouter with my key' }
 

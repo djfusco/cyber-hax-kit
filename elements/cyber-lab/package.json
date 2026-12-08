@@ -1,0 +1,20 @@
+{
+  "name": "@djfusco/cyber-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A cyber lab exercise for HAX: goals, hints and Check my progress, with the tool in a sandboxed iframe on its own origin.",
+  "license": "Apache-2.0",
+  "author": { "name": "djfusco" },
+  "type": "module",
+  "main": "cyber-lab.js",
+  "module": "cyber-lab.js",
+  "keywords": ["webcomponents", "lit", "haxtheweb", "cyber", "lab"],
+  "peerDependencies": {
+    "lit": "3.3.3",
+    "@haxtheweb/d-d-d": "^26.11.0",
+    "@haxtheweb/i18n-manager": "^26.11.0",
+    "@haxtheweb/simple-icon": "^26.11.0",
+    "@haxtheweb/user-action": "^26.11.0"
+  },
+  "hax": { "cli": true }
+}

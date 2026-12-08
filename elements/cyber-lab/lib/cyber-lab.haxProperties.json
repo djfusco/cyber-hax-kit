@@ -1,0 +1,91 @@
+{
+  "api": "1",
+  "type": "grid",
+  "canScale": false,
+  "canEditSource": true,
+  "contentEditable": false,
+  "designSystem": {
+    "primary": false,
+    "accent": false
+  },
+  "gizmo": {
+    "title": "Cyber lab",
+    "description": "A practice lab: a tool to work in, goals to meet, hints, and Check my progress. Answers are stored as hashes, never in the page.",
+    "icon": "hardware:computer",
+    "color": "blue",
+    "tags": ["Instructional", "Lab", "cyber", "practice", "activity", "exercise"],
+    "handles": [],
+    "meta": {
+      "author": "djfusco",
+      "owner": "Cyber HAX Kit"
+    }
+  },
+  "settings": {
+    "configure": [
+      {
+        "property": "labId",
+        "title": "Lab id",
+        "description": "A short id for this lab: lower-case letters, digits and dashes. Accepted answers are hashed with it, so set it first. Changing it later means adding the answers again.",
+        "inputMethod": "textfield",
+        "required": true
+      },
+      {
+        "property": "tool",
+        "title": "Tool address",
+        "description": "The tool's lab description (an address ending in /.well-known/hax-lab.json) or the tool's own address. It must be on another site than this one.",
+        "inputMethod": "textfield"
+      },
+      {
+        "property": "toolVersion",
+        "title": "Tool version",
+        "description": "Pin the tool to a version, such as 1.2.0, so the lab keeps working the same way. Leave empty for the tool's current version.",
+        "inputMethod": "textfield"
+      },
+      {
+        "slot": "title",
+        "title": "Title",
+        "description": "The lab's title, shown at the top.",
+        "inputMethod": "textfield",
+        "slotWrapper": "h3",
+        "allowedSlotWrappers": ["h3", "h4"]
+      },
+      {
+        "slot": "",
+        "title": "Goals",
+        "description": "The lab's goals: one Cyber lab goal block each, plus any instructions.",
+        "inputMethod": "code-editor"
+      },
+      {
+        "slot": "hint",
+        "title": "Hints",
+        "description": "Hints, each in a details block: a summary line, then the hint.",
+        "inputMethod": "code-editor",
+        "slotWrapper": "details"
+      }
+    ],
+    "advanced": [],
+    "developer": [
+      {
+        "property": "id",
+        "title": "Unique id",
+        "description": "Optional. Keeps this lab's record the same if the page moves.",
+        "inputMethod": "textfield"
+      }
+    ]
+  },
+  "saveOptions": {
+    "wipeSlot": false,
+    "unsetAttributes": []
+  },
+  "demoSchema": [
+    {
+      "tag": "cyber-lab",
+      "properties": {
+        "labId": "first-lab",
+        "tool": "https://cyber-hax-kit.vercel.app/.well-known/hax-lab.json",
+        "toolVersion": "0.1.0"
+      },
+      "content": "<h3 slot=\"title\">Look around the SOC console</h3>\n<cyber-lab-goal goal-id=\"opened\" match=\"sha256:99aa0af91988eb5ac90bc8585f5f62682d20068a5664aeb265328727a7689e76\" match-lab=\"first-lab\" prompt=\"Type ready when the console is open\">Open the console and run one search.</cyber-lab-goal>\n<cyber-lab-goal goal-id=\"explain\" kind=\"judgement\">Say in your notes what your search looked for.</cyber-lab-goal>\n<details slot=\"hint\"><summary>Hint</summary><p>Try a search for failed logins.</p></details>"
+    }
+  ]
+}
