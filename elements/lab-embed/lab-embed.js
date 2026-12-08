@@ -69,6 +69,7 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
     this.src = "";
     this.labTitle = "";
     this.startWithoutAsking = false;
+    this.hideOutcomes = false;
     this._editing = false;
     this._state = { phase: "idle" };
     this.t = { ...(this.t || {}), ...EMBED_STRINGS };
@@ -96,6 +97,8 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
         type: Boolean,
         attribute: "start-without-asking",
       },
+      // for a parent that shows its own checks, such as <cyber-lab>
+      hideOutcomes: { type: Boolean, attribute: false },
       _editing: { type: Boolean, state: true },
       _state: { type: Object, state: true },
     };
@@ -108,6 +111,9 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
   }
 
   disconnectedCallback() {
+    if (this._io) this._io.disconnect();
+    this._io = null;
+    this._nearWait = null;
     this._stop();
     super.disconnectedCallback();
   }
@@ -169,6 +175,10 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
    */
   async _resolve() {
     this._resolvedOnce = true;
+    // the manifest is fetched once the block is within about a screen of
+    // view, not for every lab further down the page (it is still before Start)
+    await this._near();
+    if (!this.isConnected || this._editing) return;
     const settings = {
       manifest: this.manifest || "",
       version: this.version || "",
@@ -186,6 +196,28 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
     if (state.phase === "ask" && state.autoStart && !this._editing) {
       await this.start();
     }
+  }
+
+  /** Resolves once this block has come near the viewport. */
+  _near() {
+    if (this._isNear || typeof globalThis.IntersectionObserver !== "function")
+      return Promise.resolve();
+    if (!this._nearWait) {
+      this._nearWait = new Promise((resolve) => {
+        this._io = new globalThis.IntersectionObserver(
+          (entries) => {
+            if (!entries.some((e) => e.isIntersecting)) return;
+            this._isNear = true;
+            if (this._io) this._io.disconnect();
+            this._io = null;
+            resolve();
+          },
+          { rootMargin: "600px 0px" },
+        );
+        this._io.observe(this);
+      });
+    }
+    return this._nearWait;
   }
 
   _stop() {
@@ -459,7 +491,7 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
           >${this.t.open}</a
         >
       </p>
-      ${outcomes.length
+      ${outcomes.length && !this.hideOutcomes
         ? html`<section class="outcomes" aria-labelledby="outcomes-h">
             <p class="outcomes-h" id="outcomes-h">${this.t.outcomesHeading}</p>
             <ul>

@@ -29,14 +29,26 @@ export const FETCH_TIMEOUT = 10000
 export const HEIGHT = Object.freeze({ min: 240, max: 2000 })
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+/** True when an origin's host is this computer. */
+export function isLoopback(origin) {
+  try {
+    return LOOPBACK.has(new URL(origin).hostname)
+  } catch {
+    return false
+  }
+}
+
 /**
- * A lab address we may frame or fetch: https (or http on localhost), no
- * user name or password in it, at most 2000 characters. Returns a URL or
- * null. This refuses blob:, data:, javascript: and file: addresses: a
- * blob: URL's `origin` is its creator's, so checking only the origin is not
- * enough.
+ * A lab address we may frame or fetch: https, no user name or password in
+ * it, at most 2000 characters. Returns a URL or null. This refuses blob:,
+ * data:, javascript: and file: addresses: a blob: URL's `origin` is its
+ * creator's, so checking only the origin is not enough.
+ * http on this computer (localhost, 127.0.0.1, [::1]) is for local work, so
+ * it is accepted only when the page itself is on this computer: a published
+ * page never reaches into the learner's machine.
  */
-export function labUrl(s) {
+export function labUrl(s, { pageOrigin = '' } = {}) {
   if (typeof s !== 'string' || s.length === 0 || s.length > 2000) return null
   let u
   try {
@@ -46,12 +58,15 @@ export function labUrl(s) {
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
   if (u.username || u.password) return null
-  return isOrigin(u.origin) ? u : null
+  if (!isOrigin(u.origin)) return null
+  if (u.protocol === 'http:' && !isLoopback(pageOrigin)) return null
+  return u
 }
 
 /** True when the URL is a Tier 1 manifest. */
 export const isManifestUrl = (s) => {
-  const u = labUrl(s)
+  // the shape only: loopback is allowed here, and checked again against the page when resolved
+  const u = labUrl(s, { pageOrigin: 'http://localhost' })
   return !!u && u.pathname === MANIFEST_PATH
 }
 
@@ -144,7 +159,7 @@ const TIER0 = { mode: 'plain', protocol: false, name: '', version: '', minHeight
 /** A Tier 0 lab: a plain address, framed but never spoken to. */
 export function resolvePlain(src, { pageOrigin = '' } = {}) {
   if (!src) return { ok: false, error: 'no-lab' }
-  const u = labUrl(src)
+  const u = labUrl(src, { pageOrigin })
   if (!u) return { ok: false, error: 'bad-url' }
   if (pageOrigin && u.origin === pageOrigin) return { ok: false, error: 'same-origin' }
   return { ok: true, ...TIER0, labUrl: u.href, labOrigin: u.origin }
@@ -157,7 +172,7 @@ export function resolvePlain(src, { pageOrigin = '' } = {}) {
  */
 export async function resolveManifest(manifestUrl, version = '', { pageOrigin = '', fetchImpl = globalThis.fetch, timeoutMs } = {}) {
   if (!manifestUrl) return { ok: false, error: 'no-lab' }
-  const u = labUrl(manifestUrl)
+  const u = labUrl(manifestUrl, { pageOrigin })
   if (!u) return { ok: false, error: 'bad-url' }
   if (pageOrigin && u.origin === pageOrigin) return { ok: false, error: 'same-origin' }
   if (u.pathname !== MANIFEST_PATH) return { ok: false, error: 'manifest-url' }
@@ -179,7 +194,7 @@ export async function resolveManifest(manifestUrl, version = '', { pageOrigin = 
       note = 'version-unavailable'
     }
   }
-  const lab = labUrl(href)
+  const lab = labUrl(href, { pageOrigin })
   if (!lab || lab.origin !== u.origin) return { ok: false, error: 'manifest-invalid' }
   if (pageOrigin && lab.origin === pageOrigin) return { ok: false, error: 'same-origin' }
   const needs = needsFrom(m)
@@ -191,6 +206,8 @@ export async function resolveManifest(manifestUrl, version = '', { pageOrigin = 
     labOrigin: lab.origin,
     name: String(m.name).trim().slice(0, 120),
     version: used,
+    // the version the needs describe: a manifest describes its current version only
+    currentVersion: m.version,
     ...sizeOf(m),
     note,
     localAI: needs.localAI,
@@ -239,10 +256,12 @@ export function needsOf(resolved) {
 /**
  * "Start without asking" is the author's opt-in, off by default. It applies
  * only to a Tier 1 lab whose manifest names its needs, and they are only its
- * own origin: no other origins, no local AI, no camera. Anything else asks.
+ * own origin: no other origins, no local AI, no camera, and only for the
+ * manifest's current version, since its needs describe that version only.
+ * Anything else asks.
  */
 export function mayStartWithoutAsking(resolved, flag) {
-  return flag === true && !!resolved && resolved.ok === true && resolved.mode === 'manifest' && needsOf(resolved).onlySelf
+  return flag === true && !!resolved && resolved.ok === true && resolved.mode === 'manifest' && resolved.version === resolved.currentVersion && needsOf(resolved).onlySelf
 }
 
 /** The lab URL with ?hax-lab-host=<our origin>, so the lab knows whom to talk to. */

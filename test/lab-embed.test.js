@@ -17,6 +17,7 @@ import { LabSession, mountFrame, pageContext } from '../elements/lab-embed/lib/s
 import { needsPanel } from '../elements/lab-embed/lib/panel.js'
 import { EMBED_STRINGS as T } from '../elements/lab-embed/lib/strings.js'
 import { createLab } from '../labs/shared/hax-lab.js'
+import { NETWORK_MAX, validateManifest } from '../labs/shared/hax-lab-manifest.js'
 import { flush, makePair } from './_hax-lab-fakes.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -159,7 +160,34 @@ test('only https (or http on localhost) addresses: no blob:, data:, javascript:,
     assert.equal((await resolveLab({ src: u }, { pageOrigin: SITE })).error, 'bad-url', u)
     assert.equal((await resolveLab({ manifest: u }, { pageOrigin: SITE, fetchImpl: noFetch })).ok, false, u)
   }
-  assert.ok(labUrl('http://localhost:5173/x') && labUrl('http://127.0.0.1:5173/x') && labUrl('http://[::1]:8080/'))
+  const local = { pageOrigin: 'http://localhost:8130' }
+  assert.ok(labUrl('http://localhost:5173/x', local) && labUrl('http://127.0.0.1:5173/x', local) && labUrl('http://[::1]:8080/', local))
+})
+
+test('http on this computer only from a page on this computer', async () => {
+  const L = 'http://127.0.0.1:5173'
+  const m = manifest({ url: `${L}/labs/soc/`, versions: undefined })
+  for (const page of [SITE, 'https://localhost.example.edu', '', 'null']) {
+    assert.equal(labUrl(`${L}/x`, { pageOrigin: page }), null, page)
+    assert.equal((await resolveLab({ manifest: `${L}/.well-known/hax-lab.json` }, { pageOrigin: page, fetchImpl: noFetch })).error, 'bad-url', page)
+    assert.equal((await resolveLab({ src: `${L}/labs/soc/` }, { pageOrigin: page })).error, 'bad-url', page)
+  }
+  for (const page of ['http://localhost:8130', 'https://localhost:8443', 'http://127.0.0.1:8080', 'http://[::1]:8000']) {
+    const r = await resolveLab({ manifest: `${L}/.well-known/hax-lab.json` }, { pageOrigin: page, fetchImpl: fetchJson(m) })
+    assert.deepEqual([r.ok, r.labOrigin], [true, L], page)
+  }
+  // https labs are fine from a local page too
+  assert.ok(labUrl(`${LABS}/x`, { pageOrigin: 'http://localhost:8130' }))
+})
+
+test('needs.network lists at most 20 entries', async () => {
+  const many = (n) => manifest({ needs: { network: ['self', ...Array.from({ length: n - 1 }, (_, i) => `https://h${i}.example.org`)] } })
+  assert.equal(validateManifest(many(20), M).ok, true)
+  assert.equal(NETWORK_MAX, 20)
+  const v = validateManifest(many(21), M)
+  assert.equal(v.ok, false)
+  assert.match(v.errors.join(' '), /at most 20/)
+  assert.equal((await resolveLab({ manifest: M }, opts(many(21)))).error, 'manifest-invalid')
 })
 
 test('a manifest address must end in /.well-known/hax-lab.json', async () => {
@@ -402,6 +430,25 @@ test('start refuses a lab other than the one whose panel was shown', async () =>
   s.close()
 })
 
+test('a pinned version other than the current one always asks, and the panel says which version the needs describe', async () => {
+  const cur = await resolveLab({ manifest: M, version: '1.2.0' }, opts(manifest()))
+  assert.equal(mayStartWithoutAsking(cur, true), true, 'the current version, pinned: its needs are known')
+  const old = await resolveLab({ manifest: M, version: '1.0.0' }, opts(manifest()))
+  assert.deepEqual([old.version, old.currentVersion], ['1.0.0', '1.2.0'])
+  assert.equal(needsOf(old).onlySelf, true)
+  assert.equal(mayStartWithoutAsking(old, true), false, 'version 1.0.0 may need more than 1.2.0 says')
+  const p = needsPanel(old, { name: 'X', t: T })
+  assert.match(p.intro, /what it says version 1\.2\.0 needs/)
+  assert.ok(p.items.some((i) => /uses version 1\.0\.0\. The lab’s description is for version 1\.2\.0/.test(i)), p.items.join(' | '))
+  assert.ok(!needsPanel(cur, { name: 'X', t: T }).items.some((i) => /uses version/.test(i)))
+  // a version the lab doesn't offer falls back to the current one, whose needs are known
+  const none = await resolveLab({ manifest: M, version: '1.0.0' }, opts(manifest({ versions: undefined })))
+  assert.equal(mayStartWithoutAsking(none, true), true)
+  const pair = makePair()
+  const { s } = session(pair, fetchJson(manifest()))
+  assert.equal((await s.resolve({ manifest: M, version: '1.0.0', startWithoutAsking: true })).autoStart, false)
+})
+
 test('start without asking reaches the session only when it applies', async () => {
   const pair = makePair()
   const { s } = session(pair, fetchJson(manifest()))
@@ -460,9 +507,14 @@ test('the element never writes HTML from strings', () => {
   }
 })
 
-test('outcomes are shown, never counted: <cyber-lab> does not listen for them', () => {
+test('outcomes are shown, never counted: <cyber-lab> hides its tool\'s and stops them reaching page code', () => {
   const s = fs.readFileSync(path.join(root, 'elements/cyber-lab/cyber-lab.js'), 'utf8')
-  assert.ok(!/lab-embed-outcome|onOutcome/.test(s))
+  assert.match(s, /\.hideOutcomes="\$\{true\}"/)
+  assert.match(s, /@lab-embed-outcome="\$\{this\._onToolOutcome\}"/)
+  assert.match(s, /_onToolOutcome\(e\) \{\s*e\.stopPropagation\(\);\s*\}/)
+  assert.ok(!/_results[^\n]*outcome|checkLab\([^)]*outcome/i.test(s), 'tool outcomes never reach the check')
+  const e = fs.readFileSync(path.join(root, 'elements/lab-embed/lab-embed.js'), 'utf8')
+  assert.match(e, /outcomes\.length && !this\.hideOutcomes/, 'a standalone <lab-embed> still shows them')
   assert.match(T.outcomesClaim, /not counted or recorded/)
 })
 

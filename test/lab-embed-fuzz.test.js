@@ -9,7 +9,8 @@
 // - Tier 0 never gets hax-lab-host or local network access;
 // - the sandbox is always the iframe-loader one, and `allow` widens only for
 //   a manifest that says needs.localAI;
-// - "start without asking" applies only to a manifest that needs only itself;
+// - "start without asking" applies only to a manifest that needs only itself,
+//   at its current version;
 // - names and sizes stay within their caps, and Object.prototype is untouched.
 // Fixed seeds so CI is repeatable; set FUZZ_SEED / FUZZ_RUNS to hunt.
 import { test } from 'node:test'
@@ -73,6 +74,7 @@ function assertSafe(r, { manifest, pageOrigin = SITE }) {
   assert.ok(isOrigin(r.labOrigin) && u.origin === r.labOrigin, r.labUrl)
   assert.notEqual(r.labOrigin, pageOrigin, 'never the page origin')
   assert.ok(!u.username && !u.password)
+  if (u.protocol === 'http:') assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(pageOrigin).hostname), 'http on this computer only from a page on this computer')
   if (r.mode === 'manifest') assert.equal(r.labOrigin, new URL(manifest).origin, 'a manifest lab stays on the manifest origin')
   else {
     assert.equal(r.mode, 'plain')
@@ -89,7 +91,7 @@ function assertSafe(r, { manifest, pageOrigin = SITE }) {
   assert.deepEqual(host, r.mode === 'manifest' && r.protocol ? [pageOrigin] : [])
   assert.equal(new URL(a.src).origin, r.labOrigin)
   const n = needsOf(r)
-  assert.equal(mayStartWithoutAsking(r, true), r.mode === 'manifest' && n.onlySelf)
+  assert.equal(mayStartWithoutAsking(r, true), r.mode === 'manifest' && n.onlySelf && r.version === r.currentVersion)
   assert.equal(mayStartWithoutAsking(r, false), false)
   if (n.onlySelf) assert.ok(!n.localAI && !n.camera && n.others.length === 0)
   const p = needsPanel(r, { name: r.name || 'Lab', t: EMBED_STRINGS })
@@ -112,7 +114,7 @@ test('hostile manifests with a Tier 0 src: a fallback is still safe', async () =
 })
 
 test('hostile attributes: any manifest, version and src, on any page origin', async () => {
-  const pageOrigin = fc.constantFrom(SITE, LABS, 'http://localhost:8130', 'null', '')
+  const pageOrigin = fc.constantFrom(SITE, LABS, 'http://localhost:8130', 'https://localhost:8443', 'null', '')
   await fc.assert(fc.asyncProperty(hostileUrl, hostileVersion, hostileUrl, pageOrigin, async (manifest, version, src, page) => {
     // whatever the address, the lab origin answers with a good manifest
     const body = (() => { try { const o = new URL(manifest).origin; return JSON.stringify({ ...goodManifest, url: `${o}/v/`, versions: `${o}/{version}/` }) } catch { return '{}' } })()

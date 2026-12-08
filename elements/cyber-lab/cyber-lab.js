@@ -269,6 +269,15 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._toolState = { phase: "connected", name: d.name || "" };
   }
 
+  /**
+   * What the tool says about itself is never counted (Dave, 2026-12-08).
+   * This lab's own checks are what the learner sees, so the tool's claims
+   * are neither shown here nor passed on to page code that might count them.
+   */
+  _onToolOutcome(e) {
+    e.stopPropagation();
+  }
+
   _onToolClosed() {
     this._toolState = { phase: this.tool ? "waiting" : "none" };
   }
@@ -688,6 +697,8 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
                   .manifest="${isManifestUrl(this.tool) ? this.tool : ""}"
                   .src="${isManifestUrl(this.tool) ? "" : this.tool}"
                   .version="${this.toolVersion || ""}"
+                  .hideOutcomes="${true}"
+                  @lab-embed-outcome="${this._onToolOutcome}"
                   @lab-embed-ready="${this._onToolReady}"
                   @lab-embed-error="${this._onToolError}"
                   @lab-embed-closed="${this._onToolClosed}"

@@ -20,11 +20,13 @@ export function needsPanel(resolved, { name, t }) {
   const n = needsOf(resolved)
   if (!n.known) return { intro: fill(t.needsUnknown, { name, host }), items: [], claim: t.needsClaim }
   const items = []
+  const current = resolved.currentVersion || resolved.version
   if (n.network === null) items.push(t.needsNetworkUnknown)
   else if (n.others.length) items.push(fill(t.needsNetworkOthers, { others: n.others.map(hostOf).join(', ') }))
   else items.push(t.needsNetworkSelf)
   if (n.localAI) items.push(t.needsLocalAI)
   if (n.camera) items.push(t.needsCamera)
   if (!n.localAI && !n.camera) items.push(t.needsNothingElse)
-  return { intro: fill(t.needsIntro, { name, host }), items, claim: t.needsClaim }
+  if (resolved.version !== current) items.push(fill(t.needsOtherVersion, { version: resolved.version, current }))
+  return { intro: fill(t.needsIntro, { name, host, current }), items, claim: t.needsClaim }
 }

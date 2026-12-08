@@ -9,6 +9,8 @@
 import { isOrigin } from './hax-lab.js'
 
 export const MANIFEST_PATH = '/.well-known/hax-lab.json'
+/** The most entries needs.network may list: a lab that talks to more should say so another way. */
+export const NETWORK_MAX = 20
 const KNOWN = ['haxLab', 'id', 'name', 'description', 'icon', 'author', 'license', 'cost', 'version', 'url', 'versions', 'size', 'needs', 'protocol', 'goals']
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/
 const GOAL_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
@@ -92,6 +94,7 @@ export function validateManifest(m, manifestUrl) {
     if (!isObj(n)) bad('needs must be an object')
     else {
       if (own(n, 'network') && !(Array.isArray(n.network) && n.network.every((x) => x === 'self' || isOrigin(x)))) bad('needs.network must list "self" or origins')
+      else if (own(n, 'network') && n.network.length > NETWORK_MAX) bad(`needs.network lists at most ${NETWORK_MAX} entries`)
       for (const k of ['localAI', 'camera']) if (own(n, k) && typeof n[k] !== 'boolean') bad(`needs.${k} must be true or false`)
     }
   }

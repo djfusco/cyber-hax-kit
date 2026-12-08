@@ -6,7 +6,8 @@ export const EMBED_STRINGS = Object.freeze({
   frameTitle: 'Lab',
   loading: 'Loading the lab’s description…',
   // the needs panel
-  needsIntro: '{name} runs from {host}. Before it loads, here is what it says it needs:',
+  needsIntro: '{name} runs from {host}. Before it loads, here is what it says version {current} needs:',
+  needsOtherVersion: 'This page uses version {version}. The lab’s description is for version {current}, so version {version} may need more, and this page always asks before loading it.',
   needsNetworkSelf: 'Network: only its own site.',
   needsNetworkOthers: 'Network: its own site, and {others}.',
   needsNetworkUnknown: 'Network: it does not say.',

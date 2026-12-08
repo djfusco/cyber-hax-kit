@@ -138,4 +138,7 @@ and written by `scripts/build-pages.mjs`. Its origin is a build setting:
 `--origin`, then `LAB_ORIGIN`, then the Vercel address. The lab's own
 addresses (`url`, `versions`, `icon`) must be on the manifest's origin.
 `<lab-embed>` checks the pinned version's address again, after the version
-goes into `versions`.
+goes into `versions`. `needs` describes the current `version`, and
+`needs.network` lists at most 20 entries. Host your lab on its own
+registrable domain, and don't rely on forms, pop-ups, dialogs or downloads
+inside the frame (`elements/lab-embed/README.md`, "For lab developers").

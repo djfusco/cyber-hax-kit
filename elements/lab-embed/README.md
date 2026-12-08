@@ -29,7 +29,9 @@ tool.
    - **Start without asking** (advanced, off by default): load the lab
      without the Start button. This applies only when the lab's description
      says it needs nothing but its own site. A lab that reaches other sites,
-     an AI app on the learner's computer, or a camera always asks.
+     an AI app on the learner's computer, or a camera always asks. So does a
+     lab pinned to a version other than its current one, because its
+     description says what the current version needs, not the pinned one.
 
 While you edit, the block shows where the lab will load, and the lab itself
 does not run.
@@ -50,7 +52,8 @@ does not run.
 - **A plain embed** (Tier 0) says so: the page can't say what it needs, and
   the lab can't send the page your work.
 - **What the lab reports** about your work, if it reports anything, is
-  listed under the lab. It is shown, not counted or recorded.
+  listed under the lab. It is shown, not counted or recorded. Inside a
+  `<cyber-lab>` it is not shown: the lab's own checks are what you see there.
 
 ![The SOC console connected, inside a page](../../screenshots/lab-embed/alone-connected.png)
 
@@ -70,13 +73,31 @@ Serve a manifest at `/.well-known/hax-lab.json` on your lab's origin, as
 | `url` | The lab page. It must be on the manifest's own origin. |
 | `version`, `versions` | `versions` is a URL with `{version}` in it. A page that pins a version gets that URL; it must still be on the manifest's origin, or the lab is refused. |
 | `size` | `minHeight` (capped at 2000) and `aspect` (such as `16:9`) size the frame. On a phone the frame is 70% of the screen's height. |
-| `needs` | `network` (`"self"` or origins), `localAI`, `camera`: shown before the lab loads. `localAI: true` adds `local-network-access` to the frame's `allow`. The camera is never given to an embedded lab; the panel says to open the lab in a new tab. |
+| `needs` | `network` (`"self"` or origins, at most 20), `localAI`, `camera`: shown before the lab loads. They describe the current `version`; a page pinned to another version is told so and always asks. `localAI: true` adds `local-network-access` to the frame's `allow`. The camera is never given to an embedded lab; the panel says to open the lab in a new tab. |
 | `protocol` | Must list `1` for the page to speak the hax-lab protocol. Otherwise the lab is framed but not spoken to. |
 | `goals` | Labels for your `outcome` messages. |
 
 A lab with only `"network": ["self"]` (or its own origin), no `localAI` and
 no `camera` is the only kind an author can let start without asking. Say
 what you need honestly: the less you need, the less learners are asked.
+
+**Where to host a lab.** Host it on its own registrable domain (such as
+`labs-example.org` for a course on `example.edu`), not on a sibling
+subdomain of the course site (`labs.example.edu`). A sibling subdomain is
+allowed, because it is a different origin, but it is the same site: its
+pages can set cookies for `example.edu` that the course site then
+receives.
+
+**What the frame doesn't allow.** The sandbox is `allow-scripts
+allow-same-origin` only. There is no `allow-forms`, `allow-popups`,
+`allow-modals` or `allow-downloads`, so your lab can't submit forms, open
+windows or tabs, show `alert` or `confirm`, or download files while
+embedded. Don't rely on them; the page's "Open the lab in a new tab" link is
+there for anything that needs them.
+
+**http while you develop.** `http://localhost`, `127.0.0.1` and `[::1]`
+addresses are accepted only when the page itself is on one of those hosts.
+A published course page always needs your lab on https.
 
 ### The element's API
 
@@ -92,6 +113,7 @@ For a parent element, such as `<cyber-lab>`, or any page script:
 | `requestEvidence()` | Resolves with `{ commands, queries, notes, cut }` from the lab. Rejects unless the lab is connected, and after 5 seconds without an answer. Treat it as untrusted text. |
 | `lab-embed-ready` | Event, once per start: `{ goals, name, version, labOrigin }`. |
 | `lab-embed-outcome` | Event: `{ goal, label, result, evidence }`. `result` is `met`, `partly` or `not_yet`. For showing, never for counting (Dave, 2026-12-08). |
+| `hideOutcomes` | Property, for a parent that shows its own checks: don't list the lab's outcomes. `<cyber-lab>` sets it. |
 | `lab-embed-closed` | Event, not bubbling: the frame was taken down (HAX moved the block, or edit mode). The lab must be started again. |
 | `lab-embed-error` | Event: `{ error, fallback }`. `error` is a code: `no-lab`, `bad-url`, `same-origin`, `manifest-url`, `manifest-fetch`, `manifest-invalid`, `version`. `fallback: true` means the plain address is used instead. |
 
@@ -114,6 +136,11 @@ Lit and DDD (`DDDSuper(I18NMixin(LitElement))`), laid out as the
 
 ### Security rules
 
+- **When the manifest is fetched.** Once the block comes within about a
+  screen of view (an `IntersectionObserver`), whether or not the learner
+  presses Start. That request tells the lab's host that the page was
+  opened (with the page's origin as referrer); the lab page itself loads
+  only after Start.
 - **The manifest** is fetched with `credentials: 'omit'` and
   `redirect: 'error'`, with a 10 second limit and a 64 KB cap (checked
   against `Content-Length`, and while reading). `validateManifest`
@@ -121,8 +148,10 @@ Lit and DDD (`DDDSuper(I18NMixin(LitElement))`), laid out as the
   manifest's own origin. The pinned version's URL is checked again after the
   version goes in, and the version itself must be short and plain (no `/`,
   `@`, `:`, `#` or `?`).
-- **Addresses** must be `https` (or `http` on `localhost`, `127.0.0.1` or
-  `[::1]`), with no user name or password. `blob:`, `data:`, `javascript:`
+- **Addresses** must be `https`, with no user name or password. `http` on
+  `localhost`, `127.0.0.1` or `[::1]` is accepted only when the page itself
+  is on one of those hosts, so a published page never reaches into the
+  learner's computer. `blob:`, `data:`, `javascript:`
   and `file:` are refused: a `blob:` URL's origin is its creator's, so the
   scheme is checked, not only the origin.
 - **A lab on the page's own origin is refused**, as a manifest, a plain
@@ -141,6 +170,13 @@ Lit and DDD (`DDDSuper(I18NMixin(LitElement))`), laid out as the
   page asks for anything.
 - **What the lab sends is untrusted**, cleaned by `labs/shared/hax-lab.js`,
   and shown only as text. Outcomes are capped at 50 and never counted.
+  Inside `<cyber-lab>` they are not shown, and `<cyber-lab>` stops
+  `lab-embed-outcome` there, so page code can't count them either.
+- **Start without asking** needs the manifest's current version: its
+  `needs` say nothing about other versions.
+- **A sibling subdomain** of the site (same registrable domain) is allowed
+  but can set cookies for the parent domain. Host labs elsewhere (see "Where
+  to host a lab").
 - **Nothing loads before the learner says so**, unless the author turned on
   Start without asking and the lab needs only its own site.
 
