@@ -45,8 +45,10 @@ test('any N: met with N different accepted answers, partly with fewer, not yet w
   assert.equal(r.status, 'met')
   assert.equal(r.noteKey, 'namedAll')
   assert.deepEqual(r.noteValues, { found: 2, need: 2 })
+  r = await check('WEB-01; 203.0.113.77.')
+  assert.equal(r.status, 'met', 'case, spaces and end punctuation are normalized')
   r = await check('WEB-01; the attacker came from 203.0.113.77.')
-  assert.equal(r.status, 'met', 'a token inside a sentence counts, as the old indicators did')
+  assert.equal(r.status, 'partly', 'an item matches only as a whole, never a word inside a sentence')
   r = await check('svc update\nweb-01')
   assert.equal(r.status, 'met', 'a multi-word answer counts as a whole item')
   r = await check('web-01, web-01, WEB-01')
@@ -78,19 +80,22 @@ test('without need, the old rule: the whole answer must be one accepted answer',
   assert.equal((await checkLab(lab, { answers: { scope: 'web-01, db-02' } })).results.scope.status, 'not_yet')
 })
 
-test('need="1": any one of these, named anywhere in the answer (the old mission indicators)', async () => {
+test('need="1": any one of these, as an item of its own (the old mission indicators)', async () => {
   const lab = readLab(await anyLab('1'))
   assert.equal(lab.goals[0].named, true)
   assert.equal(toAssessLab(lab).goals.length, 0)
-  const r = (await checkLab(lab, { answers: { scope: 'It went out from web-01 at night, about 2 GB.' } })).results.scope
-  assert.equal(r.status, 'met')
+  assert.equal((await checkLab(lab, { answers: { scope: 'nightly, web-01' } })).results.scope.status, 'met')
+  assert.equal((await checkLab(lab, { answers: { scope: ' WEB-01 ' } })).results.scope.status, 'met', 'normalized')
+  // an item is matched only as a whole, never word by word
+  const r = (await checkLab(lab, { answers: { scope: 'It went out from web-01 at night' } })).results.scope
+  assert.equal(r.status, 'not_yet')
 })
 
 test('namedCount is bounded: long or many-item answers stop at the caps', async () => {
   const h = await answerHash('x', 'late')
   const many = Array.from({ length: 300 }, (_, i) => `item${i}`).join(',') + ',late'
   assert.deepEqual(await namedCount('x', many, [h], 20), { found: 0, tooMany: true }, 'far past the cap: none read')
-  assert.ok(NAMED_LIMITS.items <= 50 && NAMED_LIMITS.candidates <= 200)
+  assert.ok(NAMED_LIMITS.items <= 50)
   assert.deepEqual(await namedCount('x', 'late', [h]), { found: 1, tooMany: false })
 })
 
@@ -104,8 +109,9 @@ test('any N can not be won by pasting guesses: over the cap nothing is checked',
   // need 1: three answers at most
   assert.deepEqual(await namedCount('x', 'a, b, web-01', hs, 1), { found: 1, tooMany: false })
   assert.deepEqual(await namedCount('x', 'a, b, c, web-01', hs, 1), { found: 0, tooMany: true })
-  // a pile of guesses in one item is one answer at most
-  assert.deepEqual(await namedCount('x', 'web-01 203.0.113.77 db-02 and more', hs, 2), { found: 1, tooMany: false })
+  // a pile of guesses in one item matches nothing: items match only as a whole
+  assert.deepEqual(await namedCount('x', 'web-01 203.0.113.77 db-02 and more', hs, 2), { found: 0, tooMany: false })
+  assert.deepEqual(await namedCount('x', 'web-01 203.0.113.77, db-02 g1', hs, 2), { found: 0, tooMany: false })
   // empty items (",,,") are not answers
   assert.deepEqual(await namedCount('x', 'web-01,,,,,,,,, 203.0.113.77', hs, 2), { found: 2, tooMany: false })
   // and the learner is told why
@@ -123,6 +129,34 @@ test('property: guesses past the cap never count, whatever they are', async () =
     if (items.length > namedCap(need)) return r.tooMany && r.found === 0
     return !r.tooMany && r.found <= Math.min(items.length, 3)
   }), { numRuns: 200 })
+})
+
+test('any N can not be won by repeating a guess list', async () => {
+  const hs = await Promise.all(['web-01', '203.0.113.77', 'db-02'].map((a) => answerHash('x', a)))
+  // five guesses in one item, then the same five again: the review's attack
+  const five = 'web-01 203.0.113.77 db-02 g1 g2'
+  assert.deepEqual(await namedCount('x', `${five}, ${five}`, hs, 2), { found: 0, tooMany: false })
+  // the same right answer twice is one answer
+  assert.deepEqual(await namedCount('x', 'web-01, web-01, WEB-01 ', hs, 2), { found: 1, tooMany: false })
+  // the old token-by-token reading would have found two here
+  assert.deepEqual(await namedCount('x', 'from web-01, to 203.0.113.77 ok', hs, 2), { found: 0, tooMany: false })
+})
+
+test('property: found >= need only with need distinct right answers, each its own item', async () => {
+  const right = ['web-01', '203.0.113.77', 'db-02']
+  const hs = await Promise.all(right.map((a) => answerHash('x', a)))
+  const word = fc.constantFrom(...right, 'WEB-01', ' db-02 ', 'g1', 'g2', 'from', '')
+  const item = fc.array(word, { minLength: 1, maxLength: 4 }).map((ws) => ws.join(' '))
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 3 }), fc.array(item, { minLength: 1, maxLength: 12 }), fc.constantFrom(', ', '; ', '\n', ','), async (need, items, sep) => {
+    const r = await namedCount('x', items.join(sep), hs, need)
+    const given = items.filter((i) => i.trim())
+    if (given.length > namedCap(need)) return r.tooMany && r.found === 0
+    // the items that are, as a whole, a right answer
+    const whole = new Set(given.map((i) => i.trim().toLowerCase()).filter((i) => right.includes(i)))
+    assert.equal(r.found, whole.size, JSON.stringify(items))
+    if (r.found >= need) assert.ok(whole.size >= need)
+    return true
+  }), { seed: SEED, numRuns: 400 })
 })
 
 test('need must be a whole number from 1 to 20, or the author is told', async () => {

@@ -174,8 +174,9 @@ open: QUESTIONS 11 and 12 in hax-cyber-platform.
   quoting the rubric back is not evidence. A learner who reads the source
   could still echo its phrases into the tool, so the AI would find them in
   real evidence: a judged goal's outcome is a claim, not proof.
-- **Any N can't be won by guessing.** Each comma-separated item counts for
-  one accepted answer at most. More than `max(need × 3, need + 2)` items is
+- **Any N can't be won by guessing.** Each comma-separated item is matched
+  only as a whole (normalized), never word by word, so it counts for one
+  accepted answer at most, and repeating items adds nothing. More than `max(need × 3, need + 2)` items is
   guessing: none are checked, and the learner is asked for their best N
   (`namedCap` in `lib/check.js`). A `need` that isn't a whole number from 1
   to 20 is reported to the author.
