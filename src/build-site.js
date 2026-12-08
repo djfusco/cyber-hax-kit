@@ -4,7 +4,9 @@
 // run the same code. The output is the HAXcms site folder that HAX's own
 // "Download site" produces, trimmed to what an import needs: site.json (JSON
 // Outline Schema), pages/<id>/index.html and files/. The theme is one HAX
-// ships, so the zip carries no JavaScript of its own.
+// ships. When a lab page is a <cyber-lab> exercise, the site also carries the
+// Kit's elements as its own code, custom/build/custom.es6.js, which HAXcms
+// loads on every page (docs/packaging-elements.md).
 
 import { HAX } from './data/facts.js'
 import { LAB_INFO, plan as makePlan } from './kit.js'
@@ -13,6 +15,8 @@ import { kitLinks } from './kit-links.js'
 import { aiPage, aiSettingsPage, dockerPage, helpIndex, mcpPage, safetyPage, splunkPage } from './content/know.js'
 import { aboutPage, diagramKey, startPage } from './content/start.js'
 import { DIAGRAM_PNG } from './data/diagrams.js'
+import { CUSTOM_BUILD } from './data/custom-build.js'
+import { judgedExercises } from './kit.js'
 import { setupConfigure, setupIndex, setupInstall, setupStart } from './content/setup.js'
 import { controlsPage } from './content/controls.js'
 import { troubleshootingPage } from './content/troubleshooting.js'
@@ -28,7 +32,7 @@ export function outline(planIn) {
   const page = (slug, title, description, html, children = [], files = []) => ({ slug, title, description, html: String(html), children, files })
   const skills = plan.labs.filter((id) => LAB_INFO[id].kind === 'skill')
   const missions = plan.labs.filter((id) => LAB_INFO[id].kind === 'mission')
-  const hasAi = plan.parts.terminal || plan.parts.soc
+  const hasAi = plan.parts.terminal || plan.parts.soc || judgedExercises(plan).length > 0
 
   const tree = [page('start-here', 'Start here', 'Pick a lab and open it.', startPage(plan))]
   if (skills.length) tree.push(page('skills', 'Skills', 'Guided labs that teach one tool or technique.', sectionPage(plan, 'skill'), skills.map((id) => labPage(plan, id, page))))
@@ -85,6 +89,11 @@ function base64Bytes(b64) {
   return bytes
 }
 
+/** Where a HAXcms site keeps its own code. */
+export const CUSTOM_CODE_PATH = 'custom/build/custom.es6.js'
+/** Whether a site carries the Kit's elements as its own code. */
+export const carriesCode = (plan) => (plan.exercises || []).length > 0
+
 /** A folder-safe site name (metadata.site.name must match the folder name). */
 export function siteName(title) {
   const s = String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '')
@@ -116,6 +125,7 @@ export function buildSite(answers, options = {}) {
     })
   }
   walk(outline(plan), null, 0)
+  if (carriesCode(plan)) files[CUSTOM_CODE_PATH] = CUSTOM_BUILD
   files['files/what-runs-where.png'] = base64Bytes(DIAGRAM_PNG[diagramKey(plan)])
 
   const siteJson = {

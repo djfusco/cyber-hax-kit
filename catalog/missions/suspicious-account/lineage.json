@@ -1,0 +1,30 @@
+[
+  {
+    "title": "local-ai-cyberlab: the suspicious-account scenario",
+    "source": "https://github.com/djfusco/local-ai-cyberlab/tree/1e441d8f11df04dbd25cfe338385089db4bda32e",
+    "date": "2026-11-30",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "modified": false
+  },
+  {
+    "title": "The suspicious account",
+    "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/missions/suspicious-account/exercise.html",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "date": "2026-12-08",
+    "modified": true
+  }
+]

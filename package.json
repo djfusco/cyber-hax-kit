@@ -15,14 +15,17 @@
     "build:zips": "node scripts/build-zips.mjs",
     "vendor": "node scripts/vendor.mjs",
     "build:catalog": "node scripts/build-catalog.mjs",
+    "build:elements": "node scripts/build-elements.mjs",
+    "sync:kit-schema": "node scripts/sync-kit-schema.mjs",
     "sync:labs": "node scripts/sync-labs.mjs",
     "check:checker": "node scripts/check-checker.mjs",
     "diagrams": "node scripts/render-diagrams.mjs",
-    "precheck": "node scripts/build-catalog.mjs && npm test && node scripts/build-zips.mjs --check"
+    "precheck": "node scripts/build-catalog.mjs && node scripts/build-elements.mjs --check && npm test && node scripts/build-zips.mjs --check"
   },
   "devDependencies": {
     "@haxtheweb/user-action": "26.11.0",
     "ajv": "8.20.0",
+    "esbuild": "0.28.2",
     "fast-check": "4.11.0",
     "fflate": "0.8.3",
     "js-yaml": "4.1.1",

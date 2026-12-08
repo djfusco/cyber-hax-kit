@@ -32,6 +32,10 @@ The site is https://cyber-hax-kit.vercel.app/, the Vercel project
 - **Deploying by hand:** `vercel deploy --prod` from the repo root.
 - **Deploying on every push:** connect the GitHub repo to the project once, in
   Vercel's dashboard (Project, Settings, Git).
+- **Well-known files.** `dist/.well-known/hax-lab.json` (the SOC console's
+  lab manifest) and `dist/.well-known/kit-supplier.json` (the Kit supplier
+  definition that Open in HAX names) must be served from the origin's root, as
+  JSON, with `Access-Control-Allow-Origin: *`. `vercel.json` sets both.
 - **The wizard's address.** The wizard passes its own address to the builder, so
   sites embed labs from wherever the Kit is served. Change
   `KIT.defaultUrl` in `src/data/facts.js` only if the main address changes.
@@ -46,6 +50,8 @@ Netlify and Cloudflare Pages work the same way. Build with
 /labs/*
   Cross-Origin-Embedder-Policy: credentialless
   Cross-Origin-Resource-Policy: cross-origin
+/.well-known/*
+  Access-Control-Allow-Origin: *
 ```
 
 ## What the embed can't do

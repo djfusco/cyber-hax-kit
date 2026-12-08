@@ -28,6 +28,7 @@ import {
   restoreResults,
 } from "./lib/outcome.js";
 import { LAB_STRINGS, fill } from "./lib/strings.js";
+import { LOCALES } from "./lib/build-flags.js";
 
 function haxEditing() {
   try {
@@ -90,11 +91,14 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._done = false;
     this._doneSent = false;
     this.t = { ...(this.t || {}), ...LAB_STRINGS };
-    this.registerLocalization({
-      context: this,
-      localesPath: new URL("./locales/", import.meta.url).href,
-      locales: [],
-    });
+    // the site build has no locales/ folder (build-flags.js): English, no fetch
+    if (LOCALES) {
+      this.registerLocalization({
+        context: this,
+        localesPath: new URL("./locales/", import.meta.url).href,
+        locales: [],
+      });
+    }
     this._onGoalInput = this._onGoalInput.bind(this);
     this._onGoalSubmit = this._onGoalSubmit.bind(this);
     this._onStorage = this._onStorage.bind(this);
@@ -853,4 +857,6 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
   }
 }
 
-globalThis.customElements.define(CyberLab.tag, CyberLab);
+if (!globalThis.customElements.get(CyberLab.tag)) {
+  globalThis.customElements.define(CyberLab.tag, CyberLab);
+}

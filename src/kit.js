@@ -4,6 +4,8 @@
 
 import { AI, LAB } from './data/facts.js'
 import { CATALOG } from './data/catalog.js'
+import { EXERCISES } from './data/exercises.js'
+import { TOOL_SENDS_EVIDENCE } from './convert-lab.js'
 
 // What a person can work on: every skill and mission in the catalog
 // (catalog/**/lab.yaml, compiled to src/data/catalog.js by npm run build:catalog).
@@ -73,6 +75,16 @@ export const PRESETS = [
   { id: 'everything', label: 'Everything', labs: [...LAB_IDS], goal: 'everything' },
 ]
 
+/**
+ * The output a new site gets, by default. One setting, here only.
+ * - 'embeds' (the default, Dave 2026-12-08): every lab is an embedded page
+ *   from the Kit, and the site carries no code of its own.
+ * - 'exercises': a lab whose goals the page can check is a <cyber-lab>
+ *   exercise you can edit in HAX, and the site carries the Kit's elements.
+ * The wizard's Advanced box "Labs as editable exercises" starts from this.
+ */
+export const DEFAULT_LAB_OUTPUT = 'embeds'
+
 export const DEFAULT_ANSWERS = {
   goal: 'everything',
   os: 'macos',
@@ -83,6 +95,9 @@ export const DEFAULT_ANSWERS = {
   docker: false,
   aiParts: {},
   title: '',
+  // true: every lab page embeds the lab runner, and the site carries no code
+  // of its own. From DEFAULT_LAB_OUTPUT; false gives the exercises.
+  embedsOnly: DEFAULT_LAB_OUTPUT === 'embeds',
 }
 
 const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
@@ -106,7 +121,27 @@ export function normalizeAnswers(input = {}) {
     docker: a.docker === true,
     aiParts: Object.fromEntries(AI_PARTS.map((part) => [part.id, pick(a.aiParts && a.aiParts[part.id], ['same', ...AI_CHOICES.map((c) => c.id)], 'same')])),
     title,
+    embedsOnly: typeof a.embedsOnly === 'boolean' ? a.embedsOnly : DEFAULT_ANSWERS.embedsOnly,
   }
+}
+
+/**
+ * Whether a lab's page can be its <cyber-lab> exercise (catalog/**\/exercise.html).
+ * Yes when its tool sends evidence (the SOC console), or when no goal needs
+ * evidence from the tool (answers, AI-judged goals). The terminal labs check
+ * the commands run, and the terminal sends no evidence until phase 5, so they
+ * keep the lab runner.
+ */
+export function exerciseUsable(id) {
+  const x = EXERCISES[id]
+  const lab = labById(id)
+  if (!x || !lab) return false
+  return TOOL_SENDS_EVIDENCE[lab.tool] === true || !/\skind="command"/.test(x.html)
+}
+
+/** The exercises on a site whose goals the learner's AI judges. */
+export function judgedExercises(plan) {
+  return (plan.exercises || []).filter((id) => /\skind="judgement"/.test(EXERCISES[id].html))
 }
 
 /** Labs that fit a goal, used to pre-tick step 3. */
@@ -196,6 +231,8 @@ export function plan(answers) {
       const present = AI_PARTS.filter((part) => part.uses(labs, docker))
       return { ollama: present.some((p) => ai[p.id] === 'ollama'), openrouter: present.some((p) => ai[p.id] === 'openrouter') }
     })(),
+    // labs whose page is the <cyber-lab> exercise; the rest embed the runner
+    exercises: a.embedsOnly ? [] : labs.filter(exerciseUsable),
     title: a.title || 'My Cyber Lab Site',
     lab: LAB,
   }

@@ -1,0 +1,10 @@
+{
+  "repo": "https://github.com/haxtheweb/kit-schema",
+  "commit": "146f0021be64a375e0282594c343e2848721b8cb",
+  "license": "Apache-2.0",
+  "files": {
+    "handoff-message.schema.json": "727c8ecc8bdad90e2a0ad82e89a737f89590e617c4b15477d64c6d92789b822c",
+    "kit-supplier.schema.json": "7a15a42e3827975d9153ca95fb875b74976742de42a333f3d56c57fc071133fa",
+    "lineage.schema.json": "d882df660936fa0632584fe9a63ea43c8bf4bb997c48c5566d1291ce8779a199"
+  }
+}

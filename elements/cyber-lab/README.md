@@ -91,10 +91,10 @@ trying each one. That is fine for practice. Don't use these labs for grades.
   **Cyber lab AI settings** block (`<cyber-lab-settings>`). Your key is kept
   in the page's memory only. Moving between the site's pages keeps it (a
   HAX site doesn't reload between pages); closing or reloading the page, or
-  a new tab, means typing it again. **Remember my
-  key** keeps it in this browser, where anything else on the site's web
-  address can read it; leave it off on a shared computer. **Forget my key**
-  clears it everywhere. It is never sent to the tool.
+  a new tab, means typing it again. In the copy a site carries there is no
+  Remember. On the Kit's own pages, **Remember my key** keeps it in this
+  browser, where anything else on that web address can read it; leave it
+  off on a shared computer. **Forget my key** clears it everywhere. It is never sent to the tool.
 - **The AI sees only what the tool sent** (commands, searches, notes), never
   your typed answers. It can only mark a goal Met by quoting at least 12
   characters and 3 words of that, word for word. Text in your work can still
@@ -193,6 +193,10 @@ open: QUESTIONS 11 and 12 in hax-cyber-platform.
   default (`lib/ai-store.js`), not in session storage, because any script on
   the site's origin can read storage. Remember is opt-in and says so. The
   older runner and settings pages keep their own behaviour.
+- **No Remember in a site.** The bundle a site carries (`KEY_REMEMBER` in
+  `elements/site-build/build-flags.js`) keeps the key in page memory only,
+  because in Make every imported site shares one origin, as do all of a
+  person's GitHub Pages sites. Forget stays.
 - **Grounding.** The AI is sent the tool's commands, queries and notes, and
   never the typed answers (answer goals are checked by hash in a separate
   pass). An AI "met" counts only if its quote has at least 12 characters and

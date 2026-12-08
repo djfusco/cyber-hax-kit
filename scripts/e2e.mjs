@@ -4,7 +4,11 @@
 //   node scripts/e2e.mjs                 labs opened directly
 //   node scripts/e2e.mjs --ollama        also ask the SOC analyst through local Ollama (slow: loads the model)
 //   node scripts/e2e.mjs --hax           also hand a site to HAX and use the embedded labs
+//                                        (labs as embedded pages only; scripts/e2e-elements.mjs
+//                                        checks the <cyber-lab> exercise pages)
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ ...
+//   CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks   for a local Kit with --hax: Chrome blocks
+//                                        an https page from framing http://127.0.0.1 otherwise
 //
 // No paid model calls: OpenRouter is never used here.
 import puppeteer from 'puppeteer-core'
@@ -36,7 +40,7 @@ const step = async (name, fn) => {
   }
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900'], defaultViewport: { width: 1280, height: 900 } })
+const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...(process.env.CHROME_FLAGS || '').split(' ').filter(Boolean)], defaultViewport: { width: 1280, height: 900 } })
 
 // ---------------------------------------------------------- SOC console, direct
 await step('SOC console', async () => {
@@ -236,6 +240,8 @@ if (args.includes('--hax')) {
     await wiz.click('#stepper button[data-goto="2"]')
     await wiz.click('input[name=ai][value=ollama]')
     await wiz.select('#memory', '128')
+    // this flow checks the runner pages; scripts/e2e-elements.mjs checks the exercise pages
+    check('Wizard: embedded pages by default', !(await wiz.$eval('#as-exercises', (e) => e.checked)))
     await wiz.click('#stepper button[data-goto="4"]')
     await wiz.waitForFunction(() => /ready to open/.test(document.querySelector('#check').textContent), { timeout: 30000 })
     check('Wizard builds and checks the site', true, await wiz.$eval('#check', (e) => e.textContent.slice(0, 70)))
@@ -254,6 +260,8 @@ if (args.includes('--hax')) {
     globalThis.__consoleErrors = consoleErrors
     const allow = await hax.waitForSelector('xpath/.//button[contains(., "Allow and open it")]', { timeout: 90000, visible: true })
     await new Promise((r) => setTimeout(r, 800)) // the dialog animates in
+    const dialog = (await hax.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ')
+    check('Make shows the embeds Kit (cyber-lab-site-embeds): no code of its own', /Cyber lab site/.test(dialog) && !/editable exercises/i.test(dialog) && !/Carries its own code/i.test(dialog), dialog.slice(Math.max(0, dialog.indexOf('Kit') - 40), dialog.indexOf('Kit') + 120))
     await allow.evaluate((b) => b.click())
     // The import itself is proven below by the site opening in HAX. The wizard's
     // own result message is reported for information (in headless Chrome the

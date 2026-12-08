@@ -1,0 +1,30 @@
+[
+  {
+    "title": "Browser Linux AI Lab: the dispatch.bin lab",
+    "source": "https://github.com/djfusco/ai-polylab/tree/11f6794e43e3d9cf662e26b485a43edee3255de1/browser-linux-ai-lab",
+    "date": "2026-11-30",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "modified": false
+  },
+  {
+    "title": "Linux file investigation",
+    "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/dispatch-bin/exercise.html",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "date": "2026-12-08",
+    "modified": true
+  }
+]

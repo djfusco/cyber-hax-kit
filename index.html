@@ -100,7 +100,7 @@
         </div>
         <p id="result" class="result" role="status" aria-live="polite"></p>
         <details class="advanced">
-          <summary>Advanced: which HAX to open</summary>
+          <summary>Advanced: which HAX to open, and how labs are packaged</summary>
           <div class="field">
             <label for="target">HAX address</label>
             <select id="target">
@@ -108,6 +108,10 @@
               <option value="http://127.0.0.1:8080/haxcms-browser/">HAX on this computer (haxcms-browser, npm start)</option>
             </select>
             <p class="help">Open in HAX uses the HAX you pick here. The download works without any HAX.</p>
+          </div>
+          <div class="field">
+            <label class="opt"><input type="checkbox" id="as-exercises" name="asExercises" aria-describedby="as-exercises-help"> Labs as editable exercises (the site carries its own code; Make asks before opening it)</label>
+            <p class="help" id="as-exercises-help">Off: every lab is an embedded page from this Kit, and the site carries no code of its own. On: labs that can be checked in the page become exercises you can edit in HAX (goals, hints, answers), so the site carries the lab elements as its own code. Make shows that before it opens the site, and some HAXcms servers refuse a site that carries code.</p>
           </div>
         </details>
       </section>

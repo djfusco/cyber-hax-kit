@@ -3,6 +3,8 @@
 
 import { LAB, TERMINAL } from '../data/facts.js'
 import { LAB_INFO } from '../kit.js'
+import { EXERCISES } from '../data/exercises.js'
+import { KIT_LICENSE } from '../kit-supplier.js'
 import { esc, ext, h, h2, h3, note, p, raw, table } from '../html.js'
 
 const write = (prompt) => h(h3(prompt), p('Write here.'))
@@ -55,6 +57,8 @@ export function licensesPage(plan) {
     ['This site', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
+  // the editable exercises: the site carries the lab elements as its own code
+  if ((plan.exercises || []).length) rows.push(['The lab elements (custom/build/custom.es6.js)', raw(`${ext(KIT_LICENSE.url, 'Apache-2.0').value}, from ${ext('https://github.com/djfusco/cyber-hax-kit', 'the Cyber Kit').value}: &lt;cyber-lab&gt;, &lt;cyber-lab-goal&gt;, &lt;cyber-lab-settings&gt; and &lt;lab-embed&gt;.`), 'Carried by this site'])
   if (plan.parts.terminal) rows.push([`${TERMINAL.name} (the terminal)`, raw(`Apache-2.0, copied from ${esc(TERMINAL.repoWeb)}. Its Linux image bundles GPL-2.0 software (the kernel and BusyBox) and LGPL BIOS files: see ${ext(plan.kit.linuxSources, 'the source offer')}.`), 'Part of this Kit'])
   if (plan.labs.includes('crypto-basics')) rows.push(['CyberChef', 'Apache-2.0, by GCHQ: the official release, unchanged.', 'Part of this Kit'])
   if (plan.parts.soc) rows.push(['SOC console', `Apache-2.0. Its guardrails, tools, prompt and practice data come from ${LAB.name} (Apache-2.0).`, 'Part of this Kit'])
@@ -68,9 +72,17 @@ export function licensesPage(plan) {
   }
   if (plan.uses.ollama) rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
   if (plan.uses.openrouter) rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
+  // each exercise's lineage (catalog/**/lineage.json): where it came from and its license
+  const credits = (plan.exercises || []).map((id) => {
+    const lineage = EXERCISES[id].lineage
+    // newest first: this exercise, then what it was built on
+    const one = (e) => `${ext(e.source, e.title).value}, by ${esc(e.author.name)}, ${ext(e.license.url, e.license.id).value}`
+    return [LAB_INFO[id].title, raw([...lineage].reverse().map(one).join('; built on '))]
+  })
   return h(
     p('What each tool is and where it comes from. The labs are part of this Kit; the services they talk to (your AI provider, and Splunk and Docker for the optional real lab) are not.'),
     table(['Tool', 'Licence or terms', 'How you get it'], rows, 'Licences'),
+    credits.length ? h(h2('The labs on these pages'), p('Each lab below is an exercise you can edit in HAX. Where it came from, and its licence:'), table(['Lab', 'Source and licence'], credits, 'Lab credits')) : '',
     plan.docker ? raw(`<p>Read the ${ext('https://www.splunk.com/en_us/legal/splunk-general-terms.html', 'Splunk General Terms')} before you accept them in setup.</p>`) : '',
   )
 }
