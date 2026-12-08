@@ -6,6 +6,7 @@
 //   HAXCMS_BOILERPLATE=<haxcms-nodejs>/src/boilerplate/site  the boilerplate the
 //                                           static copy is built from (ghpages.html)
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ SHOTS=screenshots/wizard-elements
+//   CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks   lets Make (https) reach a local Kit
 //
 // Make: the wizard builds the site, Open in HAX hands it over; the elements
 // must load, register with the HAX editor (elementList, Blocks), and come
@@ -37,7 +38,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  ${detail}` : ''}`)
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check'], defaultViewport: { width: 1280, height: 900 } })
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', ...(process.env.CHROME_FLAGS || '').split(' ').filter(Boolean)], defaultViewport: { width: 1280, height: 900 } })
 const step = async (name, fn) => {
   try {
     await fn()

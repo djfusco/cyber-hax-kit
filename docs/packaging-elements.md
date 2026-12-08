@@ -156,7 +156,7 @@ only in a site that already carries the elements.
 ## Checked in a browser
 
 `scripts/e2e-elements.mjs` runs in real Chrome against `npm start`. It passed
-24 of 24 on 2026-12-08; screenshots are in `screenshots/wizard-elements/`.
+24 of 24 on 2026-12-08 (with the flag below); screenshots are in `screenshots/wizard-elements/`.
 
 **Make (browser.hax.cloud)**
 - The wizard builds the "everything" preset, and Open in HAX hands it over.
@@ -180,12 +180,17 @@ only in a site that already carries the elements.
   `<cyber-lab>`.
 - Check my progress runs, and there are no page errors.
 
-**Not yet seen**
-- Make's dialog doesn't show the Kit's supplier details yet. Locally the
-  supplier definition is on `http://127.0.0.1:5173`, and the live Make showed
-  only "It says it comes from Cyber Kit Generator". This needs a check once
-  the Kit with `/.well-known/kit-supplier.json` is deployed on
-  https://cyber-hax-kit.vercel.app.
+**Open in HAX with `kit`**
+- Make fetched `/.well-known/kit-supplier.json` and showed it in the dialog
+  that asks first: "Cyber lab site Kit. From Cyber HAX Kit, made by djfusco",
+  the description, the badges "Built in your browser", "Asked you questions",
+  "Carries its own code" and "Not certified", and "This site comes with its
+  own code (a custom theme)" (`screenshots/wizard-elements/make-consent.png`).
+- Make doesn't show `lineage` yet; its `handoff.js` doesn't read it.
+- Locally this needs `CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks`.
+  Chrome blocks an https page from reaching `http://127.0.0.1`, and that
+  blocks the supplier fetch and the Kit's lab frames. The deployed Kit is
+  https and isn't affected.
 
 ## Limits and open items
 
@@ -199,6 +204,8 @@ only in a site that already carries the elements.
   still start with it.
 - **"My progress" doesn't list exercise results** (see Old sites). The page
   links to each exercise instead.
+- **Make calls custom code "a custom theme"** in its dialog. Here it is lab
+  elements. Raised as a question for Bryan.
 - **The site's license is `by-sa`** (HAX's default) in site.json. Its offered
   lineage says Apache-2.0, the license of what the Kit wrote. Raised as a
   question for Bryan.

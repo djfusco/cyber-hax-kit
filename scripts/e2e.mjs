@@ -7,6 +7,8 @@
 //                                        (labs as embedded pages only; scripts/e2e-elements.mjs
 //                                        checks the <cyber-lab> exercise pages)
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ ...
+//   CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks   for a local Kit with --hax: Chrome blocks
+//                                        an https page from framing http://127.0.0.1 otherwise
 //
 // No paid model calls: OpenRouter is never used here.
 import puppeteer from 'puppeteer-core'
@@ -38,7 +40,7 @@ const step = async (name, fn) => {
   }
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900'], defaultViewport: { width: 1280, height: 900 } })
+const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...(process.env.CHROME_FLAGS || '').split(' ').filter(Boolean)], defaultViewport: { width: 1280, height: 900 } })
 
 // ---------------------------------------------------------- SOC console, direct
 await step('SOC console', async () => {
