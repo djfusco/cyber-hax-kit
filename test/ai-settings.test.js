@@ -75,5 +75,5 @@ test('unknown part names are ignored (no prototype pollution)', () => {
   const s = updatePart(normalize({}), '__proto__', { provider: 'ollama', ollamaModel: 'x' })
   assert.equal({}.provider, undefined)
   assert.equal(Object.prototype.ollamaModel, undefined)
-  assert.deepEqual(Object.keys(s.parts).sort(), ['soc', 'terminal'])
+  assert.deepEqual(Object.keys(s.parts).sort(), ['check', 'soc', 'terminal'])
 })

@@ -1,0 +1,80 @@
+{
+  "api": "1",
+  "type": "grid",
+  "canScale": false,
+  "canEditSource": true,
+  "contentEditable": true,
+  "designSystem": {
+    "primary": false,
+    "accent": false
+  },
+  "gizmo": {
+    "title": "Cyber lab goal",
+    "description": "One goal of a Cyber lab: checked against accepted answers (stored as hashes), or judged by the learner's own AI.",
+    "icon": "icons:flag",
+    "color": "blue",
+    "tags": ["Instructional", "Lab", "cyber", "goal"],
+    "handles": [],
+    "requiresParent": "cyber-lab",
+    "meta": {
+      "author": "djfusco",
+      "owner": "Cyber HAX Kit"
+    }
+  },
+  "settings": {
+    "configure": [
+      {
+        "property": "goalId",
+        "title": "Goal id",
+        "description": "A short id for this goal, unique in the lab: lower-case letters, digits, dashes and underscores. Keep it the same when you reword the goal, so learners keep their progress.",
+        "inputMethod": "textfield",
+        "required": true
+      },
+      {
+        "property": "kind",
+        "title": "How it is checked",
+        "description": "Accepted answers: the learner types an answer, and it is compared with the answers you add. Judged by AI: the learner's own AI judges it from what they did in the tool.",
+        "inputMethod": "select",
+        "options": {
+          "": "Accepted answers",
+          "judgement": "Judged by the learner's AI"
+        }
+      },
+      {
+        "property": "answer",
+        "title": "Add an accepted answer",
+        "description": "Type one answer this goal accepts. When you leave the goal or save, it is hashed with the lab id and only the hash is kept: the answer itself is never stored in the page. Add more answers one at a time. Capitals, spaces at the ends, quotes and a final full stop do not matter.",
+        "inputMethod": "textfield"
+      },
+      {
+        "property": "prompt",
+        "title": "Answer box label",
+        "description": "What the learner is asked to type, such as \"Which file can anyone write to?\". Leave empty for \"Your answer\".",
+        "inputMethod": "textfield"
+      }
+    ],
+    "advanced": [],
+    "developer": [
+      {
+        "property": "match",
+        "title": "Accepted answer hashes",
+        "description": "The hashes of the accepted answers, as sha256:<hex>, separated by spaces. Empty it to remove every accepted answer.",
+        "inputMethod": "textfield"
+      }
+    ]
+  },
+  "saveOptions": {
+    "wipeSlot": false,
+    "unsetAttributes": ["answer"]
+  },
+  "demoSchema": [
+    {
+      "tag": "cyber-lab-goal",
+      "properties": {
+        "goalId": "new-goal",
+        "kind": "judgement"
+      },
+      "content": "Describe what you found."
+    }
+  ]
+}

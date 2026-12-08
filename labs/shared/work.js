@@ -8,7 +8,7 @@ export const WORK_KEY = 'cyberkit.work.v1'
 // says when a field reaches one, so nothing is cut silently (PRAW 9b2e454c).
 export const LIMITS = Object.freeze({ answer: 500, final: 4000, notes: 20000 })
 const memory = new WeakMap()
-const strMap = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[a-z0-9_]{1,64}$/.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, n)]))
+const strMap = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[a-z0-9_-]{1,64}$/.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, n)]))
 
 export function normalize(raw) {
   const out = {}
