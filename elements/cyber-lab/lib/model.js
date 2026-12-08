@@ -59,6 +59,12 @@ export const LIMITS = Object.freeze({
 export const KINDS = Object.freeze(['answer', 'command', 'judgement', 'none', 'stale'])
 
 /** A need attribute: a whole number from 1 to LIMITS.hashes, else 1. */
+/** Whether a need attribute is a whole number from 1 to LIMITS.hashes (empty is fine: not a list). */
+export function needIsValid(value) {
+  const v = String(value == null ? '' : value).trim()
+  return v === '' || (/^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= LIMITS.hashes)
+}
+
 export function parseNeed(value) {
   const v = String(value == null ? '' : value).trim()
   if (!/^\d{1,3}$/.test(v)) return 1
@@ -148,6 +154,7 @@ export function readGoal(el) {
     hashes,
     need: parseNeed(attr(el, 'need')),
     named: attr(el, 'need').trim() !== '',
+    needRaw: needIsValid(attr(el, 'need')) ? '' : oneLine(attr(el, 'need'), 40) || '?',
     pattern: kind === 'command' ? pattern : '',
     patternError,
     rubric: plainText(attr(el, 'rubric').slice(0, LIMITS.rubric * 4), LIMITS.rubric).trim(),
@@ -198,7 +205,8 @@ export function readLab(el) {
     if (g.patternError) problems.push({ code: 'goal-pattern', goal: g.id, was: g.patternError })
     else if (kind === 'none') problems.push({ code: 'goal-unchecked', goal: g.id })
     if (g.both && kind === 'answer') problems.push({ code: 'goal-both', goal: g.id })
-    if (kind === 'answer' && g.need > g.hashes.length) problems.push({ code: 'goal-need', goal: g.id, was: String(g.need) })
+    if (g.needRaw) problems.push({ code: 'goal-need', goal: g.id, was: g.needRaw, reason: 'number' })
+    else if (kind === 'answer' && g.need > g.hashes.length) problems.push({ code: 'goal-need', goal: g.id, was: String(g.need) })
     goals.push({
       id: g.id,
       kind,

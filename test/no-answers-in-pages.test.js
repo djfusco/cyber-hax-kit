@@ -75,9 +75,18 @@ const structured = (t) => /[.:/@\-\s]/.test(t)
 const GIVEN = { 'suspicious-account': new Set(['m.okafor']) }
 const given = (labId, t) => Boolean(GIVEN[labId] && GIVEN[labId].has(t))
 
-/** Tokens the runner would try, plus every 1- to 5-word phrase. */
+/**
+ * The words inside regex-like text: escapes such as \b \s \d \w dropped, then
+ * split on anything not a letter or digit. "\bxz\s+-[a-zA-Z]*d" -> xz, a, za, z, d.
+ * A command pattern is in the page source, so a word in it counts as shown.
+ */
+export function regexRuns(text) {
+  return String(text || '').replace(/\\[bBsSdDwWntr]/g, ' ').split(/[^A-Za-z0-9]+/).map((w) => normalizeAnswer(w)).filter(Boolean)
+}
+
+/** Tokens the runner would try, every 1- to 5-word phrase, and the words inside regex-like text. */
 function candidates(text) {
-  const out = new Set(tokens(text))
+  const out = new Set([...tokens(text), ...regexRuns(text)])
   const words = text.split(/\s+/).filter(Boolean)
   for (let n = 1; n <= 5; n++) {
     for (let i = 0; i + n <= words.length; i++) {
@@ -160,6 +169,52 @@ test('no generated page holds a token that hashes to a lab answer or indicator',
     }
   }
   assert.deepEqual([...new Set(leaks)], [], 'lab answers must be checked by the runner only, never shown in the site')
+})
+
+// Every piece of text a lab carries, per lab, against that lab's own hashes:
+// command patterns, hints, rubrics, prompts and goal text in exercise.html,
+// and every text field of lab.yaml (the old runner ships it, regexes too).
+// A pattern says how, never an answer: one that names an answer gives it away.
+function labTexts(lab) {
+  const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
+  const html = fs.readFileSync(file, 'utf8')
+  const parts = []
+  for (const m of html.matchAll(/\s(pattern|rubric|prompt)="([^"]*)"/g)) parts.push({ where: `exercise ${m[1]}`, text: decode(m[2]) })
+  for (const m of html.matchAll(/<cyber-lab-goal\b[^>]*>([\s\S]*?)<\/cyber-lab-goal>/g)) parts.push({ where: 'exercise goal text', text: decode(m[1].replace(/<[^>]+>/g, ' ')) })
+  for (const m of html.matchAll(/<details slot="hint">([\s\S]*?)<\/details>/g)) parts.push({ where: 'exercise hint', text: decode(m[1].replace(/<[^>]+>/g, ' ')) })
+  const walk = (v, where) => {
+    if (typeof v === 'string') parts.push({ where, text: v })
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, where))
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!/sha256$/.test(k)) walk(x, `lab.yaml ${k}`)
+  }
+  walk(lab, 'lab.yaml')
+  return parts
+}
+const exerciseHashes = (lab) => {
+  const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
+  return new Set([...fs.readFileSync(file, 'utf8').matchAll(/sha256:([0-9a-f]{64})/g)].map((m) => m[1]))
+}
+function labLeaks(lab, parts = labTexts(lab)) {
+  const own = new Set([...exerciseHashes(lab), ...((wantedHashes().find((l) => l.id === lab.id) || { hashes: new Map() }).hashes.keys())])
+  const leaks = []
+  for (const { where, text } of parts) {
+    for (const t of candidates(text)) if (own.has(sha(`${lab.id}:${t}`)) && !given(lab.id, t)) leaks.push(`${lab.id}: ${where} names an answer`)
+  }
+  return [...new Set(leaks)]
+}
+
+test('no pattern, hint, rubric or goal text names one of its own lab\'s answers (exercise.html and lab.yaml)', () => {
+  assert.deepEqual(regexRuns(String.raw`\b(unxz|xzcat)\b|\bxz\s+-[a-zA-Z]*d`), ['unxz', 'xzcat', 'xz', 'a', 'za', 'z', 'd'])
+  const leaks = CATALOG.flatMap((lab) => labLeaks(lab))
+  assert.deepEqual(leaks, [])
+})
+
+test('the per-lab check catches an answer hidden in a pattern', () => {
+  // the dispatch-bin format answer, planted as a word inside a regex: taken
+  // from the old pattern's own shape, so the answer is not written here
+  const lab = CATALOG.find((l) => l.id === 'dispatch-bin')
+  const planted = String.raw`\b(un` + 'x' + String.raw`z)\b|\b` + 'x' + String.raw`z\s+-[a-zA-Z]*d`
+  assert.ok(labLeaks(lab, [{ where: 'planted pattern', text: planted }]).length > 0)
 })
 
 const fixtures = []

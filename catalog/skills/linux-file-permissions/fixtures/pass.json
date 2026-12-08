@@ -23,7 +23,7 @@
         "timestamp": "2026-12-02T10:00:00Z"
       },
       {
-        "command": "ls -l",
+        "command": "ls -l secrets.txt",
         "timestamp": "2026-12-02T10:00:00Z"
       }
     ]

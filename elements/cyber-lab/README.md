@@ -171,7 +171,17 @@ open: QUESTIONS 11 and 12 in hax-cyber-platform.
   queries.
 - **The rubric is hidden, not secret.** It goes to the AI with its goal and
   is never rendered, but it is in the page source. Grounding is unchanged:
-  quoting the rubric back is not evidence.
+  quoting the rubric back is not evidence. A learner who reads the source
+  could still echo its phrases into the tool, so the AI would find them in
+  real evidence: a judged goal's outcome is a claim, not proof.
+- **Any N can't be won by guessing.** Each comma-separated item counts for
+  one accepted answer at most. More than `max(need × 3, need + 2)` items is
+  guessing: none are checked, and the learner is asked for their best N
+  (`namedCap` in `lib/check.js`). A `need` that isn't a whole number from 1
+  to 20 is reported to the author.
+- **A pattern never names an answer.** `test/no-answers-in-pages.test.js`
+  splits every pattern, hint, rubric and goal text into its words (regex
+  escapes dropped), and fails if one hashes to an answer of the same lab.
 - **One place for AI settings.** The provider and key fields are only in
   `lib/cyber-lab-settings.js`. Each lab opens them in one shared dialog on
   `document.body`, outside the page content, so HAX never saves it. The

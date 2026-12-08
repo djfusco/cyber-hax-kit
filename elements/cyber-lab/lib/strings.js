@@ -69,6 +69,7 @@ export const LAB_STRINGS = Object.freeze({
   'problem-goal-unchecked': 'Goal "{goal}" has no accepted answers and is not judged by AI, so it can never be met.',
   'problem-goal-both': 'Goal "{goal}" has accepted answers and is also set to be judged by AI. Its answers are used.',
   'problem-goal-stale': 'Goal "{goal}": these answers were set for lab {was}. Type them again for this lab.',
+  'problem-goal-need-number': 'Goal "{goal}": "How many are needed" is "{was}", which is not a whole number from 1 to 20, so 1 is used. Set a number, or leave it empty for a single answer.',
   'problem-goal-need': 'Goal "{goal}" needs {was} different answers, but has fewer accepted answers than that, so it can never be met. Add more accepted answers, or lower "How many are needed".',
   'problem-goal-pattern': 'Goal "{goal}": its command pattern can\'t be used ({was}), so the goal is not checked. See the pattern\'s help in the goal\'s settings.',
 })
@@ -115,6 +116,7 @@ export const GOAL_STRINGS = Object.freeze({
   namedHelp: 'Name {need} or more, separated by commas.',
   namedAll: 'You named {found}: that is enough.',
   namedSome: 'You named {found} of the {need} needed. Keep going.',
+  namedTooMany: 'Too many answers at once: give your best {need}, separated by commas.',
   namedNone: 'None of those yet: check your work and try again.',
   commandSeen: 'Seen in the commands you ran.',
   commandNotYet: 'Not seen in the commands you ran yet.',

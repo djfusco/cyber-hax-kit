@@ -205,7 +205,7 @@ await step('lab runner', async () => {
   if (start) await start.click()
   await frame.waitForFunction(() => /bash-[\d.]+#|System ready/.test(document.body.innerText), { timeout: 180000 })
   await frame.click('.xterm, .xterm-screen, [class*=terminal]')
-  for (const c of ['cd ~', 'mkdir secure-data', 'cd secure-data', 'touch secrets.txt', 'chmod 600 secrets.txt', 'ls -l']) {
+  for (const c of ['cd ~', 'mkdir secure-data', 'cd secure-data', 'touch secrets.txt', 'chmod 600 secrets.txt', 'ls -l secrets.txt']) {
     await page.keyboard.type(`${c}\n`, { delay: 15 })
     await new Promise((r) => setTimeout(r, 600))
   }

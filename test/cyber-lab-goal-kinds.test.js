@@ -8,8 +8,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import { answerHash } from '../labs/shared/hash.js'
-import { parseNeed, readLab, toAssessLab } from '../elements/cyber-lab/lib/model.js'
-import { NAMED_LIMITS, checkLab, namedCount } from '../elements/cyber-lab/lib/check.js'
+import { needIsValid, parseNeed, readLab, toAssessLab } from '../elements/cyber-lab/lib/model.js'
+import { NAMED_LIMITS, checkLab, namedCap, namedCount } from '../elements/cyber-lab/lib/check.js'
 import { restoreResults } from '../elements/cyber-lab/lib/outcome.js'
 import { GOAL_STRINGS, LAB_STRINGS, SETTINGS_STRINGS } from '../elements/cyber-lab/lib/strings.js'
 import { el } from './_dom-fakes.js'
@@ -89,9 +89,53 @@ test('need="1": any one of these, named anywhere in the answer (the old mission 
 test('namedCount is bounded: long or many-item answers stop at the caps', async () => {
   const h = await answerHash('x', 'late')
   const many = Array.from({ length: 300 }, (_, i) => `item${i}`).join(',') + ',late'
-  assert.equal(await namedCount('x', many, [h]), 0, 'items past the cap are not read')
+  assert.deepEqual(await namedCount('x', many, [h], 20), { found: 0, tooMany: true }, 'far past the cap: none read')
   assert.ok(NAMED_LIMITS.items <= 50 && NAMED_LIMITS.candidates <= 200)
-  assert.equal(await namedCount('x', 'late', [h]), 1)
+  assert.deepEqual(await namedCount('x', 'late', [h]), { found: 1, tooMany: false })
+})
+
+test('any N can not be won by pasting guesses: over the cap nothing is checked', async () => {
+  for (const [need, cap] of [[1, 3], [2, 6], [3, 9], [20, 60]]) assert.equal(namedCap(need), cap)
+  const hs = await Promise.all(['web-01', '203.0.113.77', 'db-02'].map((a) => answerHash('x', a)))
+  // at the cap: checked
+  assert.deepEqual(await namedCount('x', 'web-01, guess, 203.0.113.77, nope, other, more', hs, 2), { found: 2, tooMany: false })
+  // one past the cap, right answers included: nothing counts
+  assert.deepEqual(await namedCount('x', 'web-01, guess, 203.0.113.77, nope, other, more, db-02', hs, 2), { found: 0, tooMany: true })
+  // need 1: three answers at most
+  assert.deepEqual(await namedCount('x', 'a, b, web-01', hs, 1), { found: 1, tooMany: false })
+  assert.deepEqual(await namedCount('x', 'a, b, c, web-01', hs, 1), { found: 0, tooMany: true })
+  // a pile of guesses in one item is one answer at most
+  assert.deepEqual(await namedCount('x', 'web-01 203.0.113.77 db-02 and more', hs, 2), { found: 1, tooMany: false })
+  // empty items (",,,") are not answers
+  assert.deepEqual(await namedCount('x', 'web-01,,,,,,,,, 203.0.113.77', hs, 2), { found: 2, tooMany: false })
+  // and the learner is told why
+  const lab = readLab(await anyLab('2'))
+  const r = (await checkLab(lab, { answers: { scope: 'a, b, c, d, e, f, web-01, 203.0.113.77' } })).results.scope
+  assert.equal(r.status, 'not_yet')
+  assert.equal(r.noteKey, 'namedTooMany')
+  assert.match(GOAL_STRINGS.namedTooMany, /Too many answers at once: give your best \{need\}/)
+})
+
+test('property: guesses past the cap never count, whatever they are', async () => {
+  const hs = await Promise.all(['web-01', '203.0.113.77', 'db-02'].map((a) => answerHash('x', a)))
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 4 }), fc.array(fc.constantFrom('web-01', '203.0.113.77', 'db-02', 'g1', 'g2', 'g3 g4'), { minLength: 1, maxLength: 20 }), async (need, items) => {
+    const r = await namedCount('x', items.join(', '), hs, need)
+    if (items.length > namedCap(need)) return r.tooMany && r.found === 0
+    return !r.tooMany && r.found <= Math.min(items.length, 3)
+  }), { numRuns: 200 })
+})
+
+test('need must be a whole number from 1 to 20, or the author is told', async () => {
+  for (const v of ['', '1', '2', '20', ' 3 ']) assert.equal(needIsValid(v), true, v)
+  for (const v of ['abc', '0', '21', '999', '1.5', '-2', 'two', '1e3']) assert.equal(needIsValid(v), false, v)
+  for (const v of ['abc', '0', '1.5']) {
+    const lab = readLab(await anyLab(v))
+    const p = lab.problems.find((x) => x.code === 'goal-need')
+    assert.ok(p, `need="${v}" is reported`)
+    assert.equal(p.reason, 'number')
+    assert.equal(p.was, v)
+  }
+  assert.ok(!readLab(await anyLab('2')).problems.some((x) => x.code === 'goal-need'))
 })
 
 test('property: any N never counts more than N different accepted answers it was given', async () => {
@@ -99,8 +143,11 @@ test('property: any N never counts more than N different accepted answers it was
     const lab = readLab(await anyLab('2'))
     const r = (await checkLab(lab, { answers: { scope: items.join(sep) } })).results.scope
     const real = new Set(items.map((i) => i.toLowerCase()).filter((i) => hosts.includes(i))).size
-    const want = real >= 2 ? 'met' : real === 1 ? 'partly' : 'not_yet'
+    // more answers than the cap (6 for need 2) is guessing: none counted
+    const given = items.filter((i) => i.trim()).length
+    const want = given > namedCap(2) ? 'not_yet' : real >= 2 ? 'met' : real === 1 ? 'partly' : 'not_yet'
     assert.equal(r.status, want, JSON.stringify(items))
+    if (given > namedCap(2)) assert.equal(r.noteKey, 'namedTooMany')
   }), { seed: SEED, numRuns: 150 })
 })
 
