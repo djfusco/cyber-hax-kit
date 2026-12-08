@@ -18,8 +18,10 @@ import { MANIFEST_PATH, validateManifest } from '../../../labs/shared/hax-lab-ma
 
 /** The same sandbox iframe-loader gives a cross-origin frame (docs/hosting.md). */
 export const SANDBOX = 'allow-scripts allow-same-origin'
-/** Copy buttons, and the tool's own AI reaching Ollama on localhost (docs/v2-elements.md, section 1). */
-export const ALLOW = 'clipboard-write; local-network-access'
+/** Copy buttons. */
+export const ALLOW = 'clipboard-write'
+/** Also the tool's own AI reaching Ollama on localhost, only when its manifest says needs.localAI (docs/v2-elements.md, section 1). */
+export const ALLOW_LOCAL_AI = 'clipboard-write; local-network-access'
 export const REFERRER = 'strict-origin-when-cross-origin'
 export const MANIFEST_MAX = 64 * 1024
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/
@@ -40,7 +42,7 @@ export const isManifestUrl = (url) => {
 
 /**
  * Where the tool lives. Never throws. Returns
- *   { ok: true, mode: 'manifest'|'plain', labUrl, labOrigin, name, version, minHeight, note }
+ *   { ok: true, mode: 'manifest'|'plain', labUrl, labOrigin, name, version, minHeight, note, localAI }
  *   { ok: false, error }   error: 'no-tool'|'bad-url'|'same-origin'|'manifest-fetch'|'manifest-invalid'|'version'
  * A manifest's addresses must be on the manifest's own origin
  * (validateManifest), and so must the versioned URL we build from it.
@@ -51,7 +53,7 @@ export async function resolveTool(tool, version = '', { pageOrigin = '', fetchIm
   if (!u || !isOrigin(u.origin)) return { ok: false, error: 'bad-url' }
   if (pageOrigin && u.origin === pageOrigin) return { ok: false, error: 'same-origin' }
   if (!isManifestUrl(tool)) {
-    return { ok: true, mode: 'plain', labUrl: u.href, labOrigin: u.origin, name: '', version: '', minHeight: 0, note: '' }
+    return { ok: true, mode: 'plain', labUrl: u.href, labOrigin: u.origin, name: '', version: '', minHeight: 0, note: '', localAI: false }
   }
   let manifest
   try {
@@ -81,7 +83,8 @@ export async function resolveTool(tool, version = '', { pageOrigin = '', fetchIm
   const lab = parse(labUrl)
   if (!lab || lab.origin !== u.origin) return { ok: false, error: 'manifest-invalid' }
   const minHeight = manifest.size && Number.isInteger(manifest.size.minHeight) ? Math.min(manifest.size.minHeight, 2000) : 0
-  return { ok: true, mode: 'manifest', labUrl: lab.href, labOrigin: lab.origin, name: String(manifest.name).slice(0, 120), version: used, minHeight, note }
+  const localAI = !!(manifest.needs && manifest.needs.localAI === true)
+  return { ok: true, mode: 'manifest', labUrl: lab.href, labOrigin: lab.origin, name: String(manifest.name).slice(0, 120), version: used, minHeight, note, localAI }
 }
 
 /** The lab URL with ?hax-lab-host=<our origin>, so the lab knows whom to talk to. */
@@ -96,12 +99,12 @@ export function withHost(labUrl, hostOrigin) {
  * page (COEP), the way iframe-loader does it: there a frame from another
  * origin is blocked unless it loads credentialless or sends COEP and CORP.
  */
-export function frameAttributes({ labUrl, hostOrigin, title, crossOriginIsolated = false }) {
+export function frameAttributes({ labUrl, hostOrigin, title, crossOriginIsolated = false, localAI = false }) {
   return {
     src: withHost(labUrl, hostOrigin),
     title,
     sandbox: SANDBOX,
-    allow: ALLOW,
+    allow: localAI === true ? ALLOW_LOCAL_AI : ALLOW,
     referrerpolicy: REFERRER,
     loading: 'lazy',
     credentialless: crossOriginIsolated === true,
@@ -116,7 +119,7 @@ export function frameAttributes({ labUrl, hostOrigin, title, crossOriginIsolated
  */
 export function mountLabFrame(container, resolved, { title, context, onReady, win = globalThis, doc = globalThis.document } = {}) {
   const hostOrigin = win.location.origin
-  const a = frameAttributes({ labUrl: resolved.labUrl, hostOrigin, title, crossOriginIsolated: win.crossOriginIsolated === true })
+  const a = frameAttributes({ labUrl: resolved.labUrl, hostOrigin, title, crossOriginIsolated: win.crossOriginIsolated === true, localAI: resolved.localAI === true })
   const iframe = doc.createElement('iframe')
   iframe.setAttribute('title', a.title)
   iframe.setAttribute('sandbox', a.sandbox)

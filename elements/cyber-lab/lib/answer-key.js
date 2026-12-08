@@ -6,6 +6,8 @@
 // commit point (HAX saving the page, the author leaving the block, edit mode
 // ending) it is normalized and hashed with the lab id, and only the hash is
 // added to `match`. The answer itself is never stored in the page.
+// `match-lab` records the lab id the hashes were made with. If it is not the
+// current lab id, the old hashes can never match, so they are replaced.
 //
 // Hashing waits for a commit point because HAX's settings form writes the
 // field on every pause in typing: hashing then would accept half an answer.
@@ -49,8 +51,12 @@ export class AnswerKeyWriter {
     this.#pending = ''
     if (!answer) return { added: false, error: '' }
     try {
-      const match = await addAcceptedAnswer(this.#labId(), answer, this.#host.getAttribute('match') || '')
+      const labId = this.#labId()
+      const was = this.#host.getAttribute('match-lab')
+      const keep = was && was !== labId ? '' : this.#host.getAttribute('match') || ''
+      const match = await addAcceptedAnswer(labId, answer, keep)
       this.#host.setAttribute('match', match)
+      this.#host.setAttribute('match-lab', labId)
       return { added: true, error: '' }
     } catch (e) {
       return { added: false, error: e && e.message === 'lab-id' ? 'lab-id' : 'empty' }

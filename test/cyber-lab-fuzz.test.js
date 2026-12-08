@@ -10,10 +10,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { GOAL_ID, LAB_ID, LIMITS, readLab } from '../elements/cyber-lab/lib/model.js'
-import { checkLab } from '../elements/cyber-lab/lib/check.js'
+import { GOAL_ID, LAB_ID, LIMITS, goalIdOk, readLab } from '../elements/cyber-lab/lib/model.js'
+import { QUOTE_MIN, checkLab, toolEvidence } from '../elements/cyber-lab/lib/check.js'
 import { outcomeStatement, restoreResults } from '../elements/cyber-lab/lib/outcome.js'
 import { cleanEvidence } from '../labs/shared/hax-lab.js'
+import { redactPersonal } from '../labs/shared/assess.js'
 import { validateStatement } from './xapi/xapi-conformance.mjs'
 import { el } from './_dom-fakes.js'
 
@@ -29,7 +30,7 @@ const bigString = fc.oneof(fc.string({ maxLength: 40 }), fc.string({ unit: 'bina
   fc.constantFrom('\u0000\u001b[31m', '\u202eevil', '<img src=x onerror=alert(1)>', '\r\n', '\ud800', '😀'.repeat(3000), '\u200b\u2028'))
 const hex = fc.stringMatching(/^[0-9a-f]{64}$/)
 const matchAttr = fc.oneof(bigString, fc.array(fc.oneof(hex.map((h) => `sha256:${h}`), bigString), { maxLength: 30 }).map((a) => a.join(' ')))
-const attrs = fc.record({ 'goal-id': fc.oneof(nasty, bigString), match: matchAttr, kind: fc.constantFrom('judgement', 'JUDGEMENT', 'answer', '', 'x'), prompt: bigString }, { requiredKeys: [] })
+const attrs = fc.record({ 'goal-id': fc.oneof(nasty, bigString), match: matchAttr, 'match-lab': fc.oneof(fc.constant('linux-perms'), nasty, bigString), kind: fc.constantFrom('judgement', 'JUDGEMENT', 'answer', '', 'x'), prompt: bigString }, { requiredKeys: [] })
 const goalEl = fc.tuple(attrs, bigString).map(([a, t]) => el('cyber-lab-goal', a, t))
 const otherEl = fc.tuple(fc.constantFrom('p', 'div', 'h3', 'details', 'CYBER-LAB-GOAL', 'script', 'iframe'), fc.record({ slot: fc.constantFrom('title', 'hint', ''), 'goal-id': nasty }, { requiredKeys: [] }), bigString).map(([t, a, x]) => el(t, a, x))
 const labEl = fc.tuple(fc.oneof(nasty, bigString, fc.constant('linux-perms')), fc.array(fc.oneof(goalEl, otherEl), { maxLength: 70 })).map(([id, kids]) => el('cyber-lab', { 'lab-id': id }, ...kids))
@@ -41,8 +42,9 @@ test('hostile light DOM: readLab never throws and returns clean goals', () => {
     assert.ok(lab.goals.length <= LIMITS.goals)
     assert.equal(new Set(lab.goals.map((g) => g.id)).size, lab.goals.length)
     for (const g of lab.goals) {
-      assert.ok(GOAL_ID.test(g.id), g.id)
-      assert.ok(['answer', 'judgement', 'none'].includes(g.kind))
+      assert.ok(GOAL_ID.test(g.id) && goalIdOk(g.id), g.id)
+      assert.ok(['answer', 'judgement', 'none', 'stale'].includes(g.kind))
+      if (g.kind === 'stale') assert.equal(g.hashes.length, 0)
       assert.ok(g.text.length <= LIMITS.goalText && !CONTROL.test(g.text))
       assert.ok(g.prompt.length <= LIMITS.prompt && !CONTROL.test(g.prompt))
       assert.ok(g.hashes.length <= LIMITS.hashes && g.hashes.every((h) => /^[0-9a-f]{64}$/.test(h)))
@@ -94,4 +96,22 @@ test('hostile learner records: restoreResults keeps only known goals and real st
     assert.equal(typeof r.done, 'boolean')
     assert.equal(Object.prototype.polluted, undefined)
   }), fuzzConfig(812))
+})
+
+test('property: an AI "met" counts only with a quote of 12+ characters and 3+ words from one item the tool sent', async () => {
+  const lab = readLab(el('cyber-lab', { 'lab-id': 'g' },
+    el('cyber-lab-goal', { 'goal-id': 'typed', match: `sha256:${'b'.repeat(64)}` }, 'Type.'),
+    el('cyber-lab-goal', { 'goal-id': 'a', kind: 'judgement' }, 'Explain.')))
+  const squash = (x) => String(x).toLowerCase().replace(/\s+/g, ' ').trim()
+  await fc.assert(fc.asyncProperty(rawEvidence, bigString, bigString, async (raw, quote, typed) => {
+    const tool = cleanEvidence(raw, { strict: false })
+    let sent = ''
+    const r = await checkLab(lab, { tool, answers: { typed }, complete: async (m) => { sent = JSON.stringify(m); return JSON.stringify({ goals: [{ id: 'a', status: 'met', evidence: quote }] }) } })
+    const q = squash(quote).slice(0, 300).replace(/^(?:\$ |search: )/, '')
+    const ev = toolEvidence(tool)
+    const inOne = [...ev.commands, ...ev.searches.map((x) => x.query), ev.notes].some((i) => i && (squash(i).includes(q) || squash(redactPersonal(i).text).includes(q)))
+    const long = q.length >= QUOTE_MIN.chars && q.split(' ').length >= QUOTE_MIN.words
+    if (r.results.a.status === 'met') assert.ok(long && inOne, `met without a real quote: ${JSON.stringify(quote)}`)
+    if (typed.length >= 8 && !JSON.stringify(tool).includes(typed.slice(0, 8))) assert.ok(!sent.includes(JSON.stringify(typed).slice(1, -1)), 'a typed answer is never sent')
+  }), fuzzConfig(2112))
 })

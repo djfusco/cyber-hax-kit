@@ -12,7 +12,7 @@
 // They are for practice and feedback.
 
 import { buildStatement, choiceResponse, XAPI_EXTENSIONS, XAPI_ITEM_DELIMITER } from '@haxtheweb/user-action/lib/xapi.js'
-import { GOAL_ID } from './model.js'
+import { goalIdOk } from './model.js'
 
 export const TAG = 'cyber-lab'
 
@@ -33,7 +33,7 @@ export const XAPI_VOCABULARY = Object.freeze({
  * (activityId(element, labId) in the element).
  */
 export function outcomeStatement({ objectId, lab, check, timestamp }) {
-  const metIds = lab.goals.filter((g) => check.results[g.id] && check.results[g.id].status === 'met').map((g) => g.id)
+  const metIds = lab.goals.filter((g) => Object.hasOwn(check.results, g.id) && check.results[g.id].status === 'met').map((g) => g.id)
   return buildStatement({
     verb: 'answered',
     object: {
@@ -71,7 +71,7 @@ export function engagementDetail(lab, check, statement) {
 export function metFromResponse(response, lab) {
   if (typeof response !== 'string' || !response) return []
   const known = new Set(lab.goals.map((g) => g.id))
-  return [...new Set(response.split(XAPI_ITEM_DELIMITER))].filter((id) => GOAL_ID.test(id) && known.has(id))
+  return [...new Set(response.split(XAPI_ITEM_DELIMITER))].filter((id) => goalIdOk(id) && known.has(id))
 }
 
 const RANK = { not_yet: 0, partly: 1, met: 2 }
@@ -88,12 +88,12 @@ export function restoreResults(lab, { record = null, local = null } = {}) {
   const known = new Set(lab.goals.map((g) => g.id))
   const put = (id, r) => {
     if (!known.has(id) || !r || !Object.hasOwn(RANK, r.status)) return
-    const old = results[id]
+    const old = Object.hasOwn(results, id) ? results[id] : null
     if (!old || RANK[r.status] > RANK[old.status]) results[id] = { status: r.status, how: r.how === 'answer' ? 'answer' : 'ai', note: typeof r.note === 'string' ? r.note.slice(0, 300) : '' }
   }
   if (local && local.goals && typeof local.goals === 'object') for (const id of Object.keys(local.goals)) put(id, local.goals[id])
   const rec = record && typeof record === 'object' ? record : null
   if (rec) for (const id of metFromResponse(rec.response, lab)) put(id, { status: 'met', how: lab.goals.find((g) => g.id === id).kind === 'answer' ? 'answer' : 'ai' })
-  const allMet = lab.goals.length > 0 && lab.goals.every((g) => results[g.id] && results[g.id].status === 'met')
+  const allMet = lab.goals.length > 0 && lab.goals.every((g) => Object.hasOwn(results, g.id) && results[g.id].status === 'met')
   return { results, done: allMet || !!(rec && rec.done === true) }
 }

@@ -12,8 +12,8 @@ import { DDDStatusTokens } from "@haxtheweb/d-d-d/lib/DDDStatusTokens.js";
 import { I18NMixin } from "@haxtheweb/i18n-manager/lib/I18NMixin.js";
 import { activityId } from "@haxtheweb/user-action/lib/xapi.js";
 import * as aiSettings from "../../labs/shared/ai-settings.js";
-import * as progress from "../../labs/shared/progress.js";
-import * as work from "../../labs/shared/work.js";
+import * as aiStore from "./lib/ai-store.js";
+import * as local from "./lib/local.js";
 import "./lib/cyber-lab-goal.js";
 import { AiError, PART, aiReady, complete } from "./lib/ai-complete.js";
 import { checkLab, needsAi } from "./lib/check.js";
@@ -53,7 +53,8 @@ function haxEditing() {
  * Security rules (tested in test/cyber-lab*.test.js):
  * - No answer is in the page: answer goals hold sha256("<lab id>:<answer>").
  * - AI settings and keys stay on this site's origin. The tool gets only
- *   theme and locale.
+ *   theme and locale. The key is kept in memory unless the learner
+ *   chooses Remember (lib/ai-store.js).
  * - What the tool sends is untrusted and only ever shown as text.
  * - Outcomes are claims made in the learner's browser: practice, not grades.
  *
@@ -83,7 +84,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._editing = false;
     this._directions = false;
     this._toolState = { phase: "none" };
-    this._ai = aiSettings.load(globalThis);
+    this._ai = aiStore.load(globalThis);
     this._aiMessage = "";
     this._record = null;
     this._recordMessage = "";
@@ -179,12 +180,26 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this._syncGoals();
   }
 
+  /**
+   * Hand each goal its state. Only goals readLab kept get any: a goal with a
+   * bad or repeated id is hidden from learners (and listed for authors).
+   */
   _syncGoals() {
+    const kept = new Map(this._lab.goals.map((g) => [g.id, g]));
+    const used = new Set();
     for (const el of this._goalEls()) {
       const id = el.getAttribute("goal-id") || "";
+      const goal = kept.has(id) && !used.has(id) ? kept.get(id) : null;
+      if (goal) used.add(id);
       el.editing = this._editing;
-      el.result = this._editing ? null : this._results[id] || null;
-      el.draft = this._answers[id] || "";
+      el.dropped = !goal;
+      el.stale = !!goal && goal.kind === "stale";
+      el.result =
+        goal && !this._editing && Object.hasOwn(this._results, id)
+          ? this._results[id]
+          : null;
+      el.draft =
+        goal && Object.hasOwn(this._answers, id) ? this._answers[id] : "";
     }
   }
 
@@ -218,27 +233,23 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     globalThis.dispatchEvent(
       new CustomEvent("learner-progress-request", { detail }),
     );
-    const local = progress.load(globalThis).labs[lab.id] || null;
-    const restored = restoreResults(lab, { record: detail.record, local });
+    const restored = restoreResults(lab, {
+      record: detail.record,
+      local: local.loadProgress(lab.id, globalThis),
+    });
     this._results = restored.results;
     this._done = restored.done;
-    const saved = work.loadAll(globalThis)[lab.id];
-    this._answers = saved ? { ...saved.answers } : {};
+    this._answers = local.loadAnswers(lab.id, globalThis);
     this._syncGoals();
   }
 
   _onGoalInput(e) {
     const { goalId, value } = e.detail || {};
     if (this._editing || typeof goalId !== "string") return;
+    if (!this._lab.goals.some((g) => g.id === goalId && g.kind === "answer"))
+      return;
     this._answers = { ...this._answers, [goalId]: String(value || "") };
-    if (this._lab.id) {
-      const prev = work.loadAll(globalThis)[this._lab.id] || {};
-      work.saveLab(
-        this._lab.id,
-        { ...prev, answers: this._answers },
-        globalThis,
-      );
-    }
+    if (this._lab.id) local.saveAnswers(this._lab.id, this._answers, globalThis);
   }
 
   _onGoalSubmit() {
@@ -246,7 +257,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
   }
 
   _onStorage() {
-    this._ai = aiSettings.load(globalThis);
+    this._ai = aiStore.load(globalThis);
   }
 
   // ----------------------------------------------------------------- tool
@@ -325,7 +336,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
         }
       }
       if (this.tool && !tool) lines.push(this.t.toolNoEvidence);
-      const s = aiSettings.forPart(aiSettings.load(globalThis), PART);
+      const s = aiSettings.forPart(aiStore.load(globalThis), PART);
       const ready = aiReady(s);
       let aiError = "";
       const completeFn =
@@ -349,16 +360,13 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
       });
       this._results = r.results;
       this._syncGoals();
-      progress.save(
-        progress.recordCheck(
-          progress.load(globalThis),
-          { id: lab.id, kind: "skill", title: lab.title || lab.id },
-          {
-            results: r.results,
-            complete: r.complete,
-            score: r.total ? Math.round((r.met / r.total) * 100) : 0,
-          },
-        ),
+      local.saveCheck(
+        lab,
+        {
+          results: r.results,
+          complete: r.complete,
+          score: r.total ? Math.round((r.met / r.total) * 100) : 0,
+        },
         globalThis,
       );
       lines.unshift(
@@ -441,27 +449,22 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
   // ------------------------------------------------------------ AI panel
 
   _aiChange(field, value) {
-    let all = aiSettings.load(globalThis);
+    let all = aiStore.load(globalThis);
     if (field === "remember") all = { ...all, remember: !!value };
     else all = aiSettings.updatePart(all, PART, { [field]: value });
-    this._ai = aiSettings.save(all, globalThis);
+    this._ai = aiStore.save(all, globalThis);
     this._aiMessage = this.t.aiSaved;
   }
 
   _aiForget() {
-    this._ai = aiSettings.forgetKey(globalThis);
+    this._ai = aiStore.forget(globalThis);
     this._aiMessage = this.t.aiForgotten;
   }
 
   _clearMine() {
     const lab = this._lab;
     if (!lab.id) return;
-    const rec = progress.load(globalThis);
-    delete rec.labs[lab.id];
-    progress.save(rec, globalThis);
-    const all = work.loadAll(globalThis);
-    delete all[lab.id];
-    work.saveAll(all, globalThis);
+    local.clear(lab.id, globalThis);
     this._results = {};
     this._answers = {};
     this._done = false;
@@ -775,6 +778,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
             html`<li>
               ${fill(this.t[`problem-${p.code}`] || p.code, {
                 goal: p.goal || "",
+                was: p.was || "",
               })}
             </li>`,
         )}

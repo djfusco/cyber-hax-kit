@@ -54,6 +54,8 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
     this.result = null;
     this.draft = "";
     this.editing = false;
+    this.dropped = false;
+    this.stale = false;
     this._authorNote = "";
     this.t = { ...(this.t || {}), ...GOAL_STRINGS };
     this.registerLocalization({
@@ -80,6 +82,10 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
       result: { type: Object, state: true },
       draft: { type: String, state: true },
       editing: { type: Boolean, state: true },
+      // set by the parent: left out of the lab (bad or repeated goal id)
+      dropped: { type: Boolean, state: true },
+      // set by the parent: its hashes were made with another lab id
+      stale: { type: Boolean, state: true },
       _authorNote: { type: String, state: true },
     };
   }
@@ -140,6 +146,9 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
           color: var(--_ink);
           margin: 0 0 var(--ddd-spacing-1);
         }
+        .status[hidden] {
+          display: none;
+        }
         .status simple-icon-lite {
           --simple-icon-height: var(--ddd-icon-4xs);
           --simple-icon-width: var(--ddd-icon-4xs);
@@ -192,6 +201,31 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
         .author {
           font-style: italic;
         }
+        button.discard {
+          margin-block-start: var(--ddd-spacing-2);
+          min-height: var(--ddd-spacing-11);
+          padding: var(--ddd-spacing-2) var(--ddd-spacing-4);
+          font: inherit;
+          font-size: var(--ddd-font-size-4xs);
+          font-weight: var(--ddd-font-weight-bold);
+          border-radius: var(--ddd-radius-sm);
+          cursor: pointer;
+          border: var(--ddd-border-size-sm) solid
+            light-dark(
+              var(--ddd-theme-default-nittanyNavy),
+              var(--ddd-theme-default-linkLight)
+            );
+          color: light-dark(
+            var(--ddd-theme-default-nittanyNavy),
+            var(--ddd-theme-default-linkLight)
+          );
+          background-color: var(--ddd-theme-default-potential0, transparent);
+        }
+        button.discard:focus-visible {
+          outline: var(--ddd-border-size-md) solid
+            var(--ddd-theme-default-keystoneYellow);
+          outline-offset: var(--ddd-spacing-1);
+        }
         @media (forced-colors: active) {
           .goal {
             border-color: CanvasText;
@@ -216,10 +250,18 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
   }
 
   render() {
-    const kind = this.goalKind;
+    // a goal the lab left out is not shown to learners at all
+    if (this.dropped && !this.editing) return nothing;
+    const kind = this.stale ? "stale" : this.goalKind;
     const r = this.editing ? null : this.result;
     const st = r ? STATUS[r.status] : null;
-    const note = r ? (r.noteKey ? this.t[r.noteKey] : r.note) : "";
+    const note = r
+      ? r.noteKey
+        ? this.t[r.noteKey]
+        : r.note
+      : kind === "stale" && !this.editing
+        ? this.t.goalStale
+        : "";
     return html`<div
       class="goal"
       data-status="${st ? r.status : "none"}"
@@ -254,18 +296,36 @@ export class CyberLabGoal extends DDDSuper(I18NMixin(LitElement)) {
   }
 
   renderAuthorNotes(kind) {
-    const what =
-      kind === "answer"
-        ? fill(this.t.editAnswer, { count: this.hashes.length })
-        : kind === "judgement"
-          ? this.t.editJudgement
-          : this.t.editNone;
+    const what = this.dropped
+      ? this.t.editDropped
+      : kind === "stale"
+        ? this.t.editStale
+        : kind === "answer"
+          ? fill(this.t.editAnswer, { count: this.hashes.length })
+          : kind === "judgement"
+            ? this.t.editJudgement
+            : this.t.editNone;
     return html`<p class="author">${what}</p>
       ${this._authorNote
         ? html`<p class="author" role="status">
             ${this.t[this._authorNote]}
           </p>`
+        : nothing}
+      ${this._key.pending
+        ? html`<button
+            class="discard"
+            type="button"
+            @click="${this.discardAnswer}"
+          >
+            ${this.t.editDiscard}
+          </button>`
         : nothing}`;
+  }
+
+  /** Drop a typed accepted answer that has not been hashed yet. */
+  discardAnswer() {
+    this._key.discard();
+    this._authorNote = "editDiscarded";
   }
 
   // the parent hands each goal its state; a goal that upgrades after the

@@ -85,7 +85,7 @@
         "tool": "https://cyber-hax-kit.vercel.app/.well-known/hax-lab.json",
         "toolVersion": "0.1.0"
       },
-      "content": "<h3 slot=\"title\">Look around the SOC console</h3>\n<cyber-lab-goal goal-id=\"opened\" match=\"sha256:99aa0af91988eb5ac90bc8585f5f62682d20068a5664aeb265328727a7689e76\" prompt=\"Type ready when the console is open\">Open the console and run one search.</cyber-lab-goal>\n<cyber-lab-goal goal-id=\"explain\" kind=\"judgement\">Say in your notes what your search looked for.</cyber-lab-goal>\n<details slot=\"hint\"><summary>Hint</summary><p>Try a search for failed logins.</p></details>"
+      "content": "<h3 slot=\"title\">Look around the SOC console</h3>\n<cyber-lab-goal goal-id=\"opened\" match=\"sha256:99aa0af91988eb5ac90bc8585f5f62682d20068a5664aeb265328727a7689e76\" match-lab=\"first-lab\" prompt=\"Type ready when the console is open\">Open the console and run one search.</cyber-lab-goal>\n<cyber-lab-goal goal-id=\"explain\" kind=\"judgement\">Say in your notes what your search looked for.</cyber-lab-goal>\n<details slot=\"hint\"><summary>Hint</summary><p>Try a search for failed logins.</p></details>"
     }
   ]
 }

@@ -6,19 +6,28 @@
 //
 //   <cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-version="1.2.0">
 //     <h3 slot="title">Find the world-writable file</h3>
-//     <cyber-lab-goal goal-id="find-file" match="sha256:...">Find the file anyone can write to.</cyber-lab-goal>
+//     <cyber-lab-goal goal-id="find-file" match="sha256:..." match-lab="linux-file-permissions">Find the file anyone can write to.</cyber-lab-goal>
 //     <cyber-lab-goal goal-id="explain" kind="judgement">Explain why it is a risk.</cyber-lab-goal>
 //     <details slot="hint"><summary>Hint</summary><p>Look at find -perm.</p></details>
 //   </cyber-lab>
 //
 // There is no data-correct anywhere. An answer goal stores only
-// sha256("<lab id>:<normalized answer>") (labs/shared/hash.js).
+// sha256("<lab id>:<normalized answer>") (labs/shared/hash.js), and
+// match-lab says which lab id the hashes were made with. When the lab id
+// changes, those hashes can never match again: the goal is "stale" until the
+// author types its answers again.
 
 import { answerHash, normalizeAnswer } from '../../../labs/shared/hash.js'
 import { plainText } from '../../../labs/shared/hax-lab.js'
 
-export const LAB_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
+// 60, not 64: this browser keeps a lab's progress as "cl--<lab id>" (local.js)
+export const LAB_ID = /^[a-z0-9][a-z0-9-]{0,59}$/
 export const GOAL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
+// ids that are names on every object ("constructor", "toString"...): results
+// and answers are looked up by goal id, so these are refused as goal ids
+const RESERVED = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'])
+/** A goal id that can be used as a key. */
+export const goalIdOk = (id) => typeof id === 'string' && GOAL_ID.test(id) && !RESERVED.has(id)
 const HEX64 = /^[0-9a-f]{64}$/
 
 export const LIMITS = Object.freeze({
@@ -30,7 +39,7 @@ export const LIMITS = Object.freeze({
   answer: 500, // characters of a learner's typed answer (labs/shared/work.js)
 })
 
-export const KINDS = Object.freeze(['answer', 'judgement', 'none'])
+export const KINDS = Object.freeze(['answer', 'judgement', 'none', 'stale'])
 
 const attr = (el, name) => {
   try {
@@ -105,6 +114,7 @@ export function readGoal(el) {
     id,
     kind,
     hashes,
+    matchLab: attr(el, 'match-lab').trim(),
     text: oneLine(textOf(el), LIMITS.goalText),
     prompt: oneLine(attr(el, 'prompt'), LIMITS.prompt),
     both: hashes.length > 0 && asked === 'judgement',
@@ -132,7 +142,7 @@ export function readLab(el) {
       break
     }
     const g = readGoal(c)
-    if (!GOAL_ID.test(g.id)) {
+    if (!goalIdOk(g.id)) {
       problems.push({ code: 'goal-id', goal: oneLine(g.id, 64) })
       continue
     }
@@ -141,9 +151,16 @@ export function readLab(el) {
       continue
     }
     seen.add(g.id)
-    if (g.kind === 'none') problems.push({ code: 'goal-unchecked', goal: g.id })
-    if (g.both) problems.push({ code: 'goal-both', goal: g.id })
-    goals.push({ id: g.id, kind: g.kind, hashes: g.hashes, text: g.text, prompt: g.prompt })
+    let kind = g.kind
+    // hashes made with another lab id never match: say so, don't check them
+    // (no match-lab: hashes from before it existed, or typed by hand; trusted)
+    if (kind === 'answer' && id && g.matchLab && g.matchLab !== id) {
+      kind = 'stale'
+      problems.push({ code: 'goal-stale', goal: g.id, was: oneLine(g.matchLab, 64) })
+    }
+    if (kind === 'none') problems.push({ code: 'goal-unchecked', goal: g.id })
+    if (g.both && kind === 'answer') problems.push({ code: 'goal-both', goal: g.id })
+    goals.push({ id: g.id, kind, hashes: kind === 'stale' ? [] : g.hashes, text: g.text, prompt: g.prompt })
   }
   return {
     id,
@@ -158,8 +175,8 @@ export function readLab(el) {
 /**
  * The lab in the shape labs/shared/assess.js checks. Answer goals compare a
  * hash; judgement goals go to the learner's AI with the goal text as what
- * counts. Goals with nothing to check against are left out (checkLab marks
- * them itself), so they are never sent to an AI.
+ * counts. Goals with nothing to check against, or stale hashes, are left out
+ * (checkLab marks them itself), so they are never sent to an AI.
  */
 export function toAssessLab(lab) {
   return {
@@ -168,7 +185,7 @@ export function toAssessLab(lab) {
     title: lab.title || lab.id,
     pass_score: 100,
     goals: lab.goals
-      .filter((g) => g.kind !== 'none')
+      .filter((g) => g.kind === 'answer' || g.kind === 'judgement')
       .map((g) => (g.kind === 'answer'
         ? { id: g.id, title: g.text, evidence: 'answer', answer_sha256: g.hashes }
         : { id: g.id, title: g.text, demonstration: g.text })),
