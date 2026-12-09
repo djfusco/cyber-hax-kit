@@ -171,7 +171,13 @@ with this same shape; our checks follow its draft (`vendor/lab-schema`).
   most 20 internet origins (the learner's own computer is `needs.localAI`),
   with no repeats. At most 50 goals.
 - **Draft 0** (`"haxLab": 0`, one lab at the top level) is still read, as a
-  one-lab list, so the sites already made with it keep working.
+  one-lab list, so the sites already made with it keep working. It is read
+  with the version 1 rules, so a draft-0 manifest with control characters
+  in its text, or a `license.id` that isn't SPDX, is now refused.
+- **A page without a lab id works only while one lab is listed.** With two
+  or more, a host doesn't guess: the page gets `lab-needed`. The spec says a
+  publisher should not add a lab to a one-lab manifest that is already in
+  use, and asks whether a manifest could name a default lab.
 
 The Kit's own manifest is built by `scripts/hax-lab-manifest.mjs`, checked
 by `labs/shared/hax-lab-manifest.js` (strictly: unknown fields are refused
@@ -180,6 +186,10 @@ build setting: `--origin`, then `LAB_ORIGIN`, then the Vercel address. It
 lists the SOC console only, as `soc`. The Linux terminal and CyberChef are
 left out until phase 5 makes them speak the protocol; until then they are
 plain (Tier 0) embeds.
+
+**Adding a second lab to the Kit's manifest breaks `<cyber-lab>` pages
+saved without `tool-lab`; phase 5 serves new tools from a separate origin
+unless the spec adds a default-lab rule.**
 
 Host your lab on its own registrable domain, and don't rely on forms,
 pop-ups, dialogs or downloads inside the frame (`elements/lab-embed/README.md`,

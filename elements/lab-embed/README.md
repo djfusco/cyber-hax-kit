@@ -92,7 +92,12 @@ or with an id that isn't listed, is refused (or falls back to its plain
 `src`). Every rule below applies to the chosen lab's entry. Lab ids are
 unique, at most 100 labs. A draft-0 manifest (`"haxLab": 0`, one lab at the
 top level) is still read, as a one-lab list, so sites already made with it
-keep working.
+keep working. It is read with the version 1 rules: control characters in its
+text, or a `license.id` that isn't SPDX, are now refused.
+
+Don't add a lab to a one-lab manifest that is already in use: pages saved
+without `lab` get `lab-needed` once a second lab is listed. Serve the new
+lab from a new origin's manifest instead.
 
 What `<lab-embed>` reads from the entry:
 

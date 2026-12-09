@@ -6,6 +6,10 @@
 // are left out until phase 5 makes them speak the hax-lab protocol; until
 // then they are plain (Tier 0) embeds.
 //
+// Adding a second lab to this manifest breaks <cyber-lab> pages saved
+// without tool-lab (they get lab-needed); phase 5 serves new tools from a
+// separate origin unless the spec adds a default-lab rule.
+//
 // Every address that gets loaded (url, versions, icon) is on `origin`, which
 // is a build setting, never hard-coded: see labOrigin() below.
 import { CATALOG } from '../src/data/catalog.js'

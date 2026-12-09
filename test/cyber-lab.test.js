@@ -22,6 +22,7 @@ import { aiReady, complete, OPENROUTER_URL } from '../elements/cyber-lab/lib/ai-
 import { validateStatement } from './xapi/xapi-conformance.mjs'
 import { el } from './_dom-fakes.js'
 import { labManifest } from '../scripts/hax-lab-manifest.mjs'
+import { parseHtml } from './_html.js'
 
 // buildStatement names the page and site from location, as in a browser
 globalThis.location = new URL('https://site.example.edu/course/page')
@@ -450,6 +451,22 @@ test('tool-lab: names the lab in a list manifest; an old page without it works a
   // and the model reads it
   assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M, 'tool-lab': ' soc ' })).toolLab, 'soc')
   assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M })).toolLab, '', 'an old page has none')
+})
+
+test('pinned: a page saved without tool-lab gets lab-needed once the manifest lists two labs', async () => {
+  // why the Kit's manifest keeps listing only the SOC console (docs/hax-lab-protocol.md):
+  // a second lab breaks <cyber-lab> pages saved without tool-lab, and a host never guesses
+  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
+  const kit = labManifest({ origin: 'https://labs.example.edu', version: '1.0.0' })
+  const old = fs.readFileSync(path.join(root, 'catalog/missions/suspicious-account/exercise.html'), 'utf8').replace(/ tool-lab="[^"]*"/, '')
+  const x = readLab(parseHtml(old)[0])
+  assert.equal(x.toolLab, '', 'the old page names no lab')
+  assert.equal((await resolveTool(M, '', { lab: x.toolLab, fetchImpl: fetchJson(kit) })).lab, 'soc', 'one lab listed: it works')
+  const two = { ...kit, labs: [...kit.labs, { ...kit.labs[0], id: 'linux', name: 'Linux terminal', url: 'https://labs.example.edu/labs/linux/' }] }
+  assert.equal((await resolveTool(M, '', { lab: x.toolLab, fetchImpl: fetchJson(two) })).error, 'lab-needed', 'two labs listed: it breaks')
+  assert.equal((await resolveTool(M, '', { lab: 'soc', fetchImpl: fetchJson(two) })).lab, 'soc', 'a page with tool-lab keeps working')
+  // and the Kit's manifest lists one lab, so old pages keep working
+  assert.equal(kit.labs.length, 1)
 })
 
 test('local network access only when the manifest says needs.localAI', async () => {

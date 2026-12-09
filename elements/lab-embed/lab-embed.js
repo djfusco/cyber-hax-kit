@@ -46,8 +46,9 @@ const RESULT_KEYS = { met: "resultMet", partly: "resultPartly", not_yet: "result
  * - A lab on this page's own origin is refused, and so is any address that
  *   is not https (or http on localhost): no blob:, data: or javascript:.
  * - The frame's sandbox is `allow-scripts allow-same-origin`, as
- *   iframe-loader's; `allow` is `clipboard-write`, plus
- *   `local-network-access` only when the manifest says `needs.localAI`.
+ *   iframe-loader's; `allow` is `clipboard-write`, plus `local-network-access;
+ *   local-network; loopback-network` only when the lab's entry says
+ *   `needs.localAI` and it speaks protocol 1.
  *   `credentialless` on a cross-origin isolated page.
  * - The lab gets theme and locale only. No learner id, AI settings, keys,
  *   progress or answers: the protocol has no message that could carry them.
