@@ -159,7 +159,7 @@ test('each part can use a different AI, and the labs start with that choice', ()
   const { files } = buildSite(a, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
   const html = Object.entries(files).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
   assert.ok(html.includes('source="https://k.test/labs/runner/?lab=linux-file-permissions&amp;ai=ollama"'))
-  assert.ok(html.includes('<cyber-lab lab-id="suspicious-account" tool="https://k.test/.well-known/hax-lab.json">'), 'the mission is its exercise, its tool on the Kit')
+  assert.ok(html.includes('<cyber-lab lab-id="suspicious-account" tool="https://k.test/.well-known/hax-lab.json" tool-lab="soc">'), 'the mission is its exercise, its tool on the Kit, naming the SOC lab')
   assert.ok(html.includes('<cyber-lab-settings></cyber-lab-settings>'), 'one AI settings place for the exercises')
   const old = buildSite({ ...a, embedsOnly: true }, { siteId: 's', now: 1, kitUrl: 'https://k.test/' }).files
   const oldHtml = Object.entries(old).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')

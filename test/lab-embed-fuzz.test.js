@@ -126,6 +126,45 @@ test('hostile attributes: any manifest, version and src, on any page origin', as
   }), fuzzConfig(3103))
 })
 
+// list manifests (version 1): good, hostile and duplicate entries, any lab id asked for
+const listEntry = (id) => fc.oneof(
+  fc.constant({ ...goodManifest, haxLab: undefined, id }),
+  fc.tuple(fieldName, value).map(([k, v]) => ({ ...goodManifest, haxLab: undefined, id, [k]: v })),
+  fc.constantFrom(
+    { ...goodManifest, haxLab: undefined, id, url: 'https://evil.example/v/' },
+    { ...goodManifest, haxLab: undefined, id, icon: 'https://cdn.example/i.svg' },
+    { ...goodManifest, haxLab: undefined, id, versions: 'https://evil.example/{version}/' },
+    { ...goodManifest, haxLab: undefined, id, needs: { network: ['self', 'https://ai.example'], localAI: true } },
+    { ...goodManifest, haxLab: undefined, id, license: { id: 'MIT', url: 'https://opensource.org/license/mit' } },
+  ),
+)
+const labIds = fc.constantFrom('a', 'b', 'c', 'lab')
+const hostileList = fc.oneof(
+  fc.array(fc.tuple(labIds, fc.nat()), { maxLength: 6 }).chain((ids) => fc.tuple(...ids.map(([id]) => listEntry(id)))),
+  fc.nat(60).map((n) => Array.from({ length: n }, (_, i) => ({ ...goodManifest, haxLab: undefined, id: `l-${i}` }))),
+).chain((labs) => fc.oneof(
+  fc.constant({ haxLab: 1, publisher: { name: 'P', url: 'https://anywhere.example/' }, labs }),
+  fc.tuple(fc.constantFrom('haxLab', 'publisher', 'labs', '__proto__'), value).map(([k, v]) => ({ haxLab: 1, publisher: { name: 'P' }, labs, [k]: v })),
+)).map((m) => JSON.stringify(m))
+const hostileLab = fc.oneof(labIds, fc.constantFrom('', ' a ', 'l-0', 'l-55', '__proto__', 'constructor', 'A', 'a/b'), bigString)
+
+test('hostile list manifests: the lab asked for, or none; every rule applies to its entry', async () => {
+  await fc.assert(fc.asyncProperty(hostileList, hostileLab, hostileVersion, async (body, lab, version) => {
+    const r = await resolveLab({ manifest: M, lab, version }, { pageOrigin: SITE, fetchImpl: fetchBody(body) })
+    assertSafe(r, { manifest: M })
+    if (!r.ok) return
+    const m = JSON.parse(body)
+    const want = typeof lab === 'string' ? lab.trim() : ''
+    if (want) assert.equal(r.lab, want, 'the lab asked for, never another')
+    else assert.equal(m.labs.length, 1, 'no lab id only with one lab listed')
+    const ids = m.labs.map((l) => l.id)
+    assert.equal(new Set(ids).size, ids.length, 'never from a list with a duplicate id')
+    assert.ok(m.labs.length <= 50)
+    const e = m.labs.find((l) => l.id === r.lab)
+    assert.equal(r.currentVersion, e.version, 'the needs and version are that entry\'s')
+  }), fuzzConfig(3105))
+})
+
 test('hostile frame inputs: the sandbox never widens and allow widens only with protocol and localAI both true', () => {
   fc.assert(fc.property(fc.anything(), fc.anything(), fc.anything(), (localAI, protocol, iso) => {
     const a = frameAttributes({ labUrl: `${LABS}/x/`, hostOrigin: SITE, title: 't', localAI, protocol, crossOriginIsolated: iso })

@@ -292,6 +292,41 @@ else {
           return { status: lab.shadowRoot.textContent.replace(/\s+/g, ' ').match(/\d+ of \d+[^.]*\./) }
         })
         check('static: Check my progress runs in the published copy', !!run.status && /^0 of/.test(run.status[0]), run.status && run.status[0])
+        // the SOC mission's tool: the Kit's version 1 manifest lists the SOC
+        // console as "soc"; the page names it (tool-lab="soc"), Start loads it
+        // from the Kit's origin, and it connects and answers a request
+        const soc = async (dropToolLab) => {
+          await page.goto('http://127.0.0.1:5197/missions/suspicious-account', { waitUntil: 'networkidle0', timeout: 90000 })
+          await page.waitForFunction(() => customElements.get('cyber-lab'), { timeout: 30000 })
+          return page.evaluate(async (drop) => {
+            const lab = document.querySelector('cyber-lab')
+            const toolLab = lab.getAttribute('tool-lab')
+            // a page saved before tool-lab existed
+            if (drop) { lab.removeAttribute('tool-lab'); await lab.updateComplete }
+            const embed = () => lab.shadowRoot.querySelector('lab-embed')
+            for (let i = 0; i < 60 && !(embed() && embed()._state && embed()._state.phase === 'ask'); i++) await new Promise((r) => setTimeout(r, 250))
+            const e = embed()
+            const st = e && e._state
+            if (!st || st.phase !== 'ask') return { toolLab, why: `phase ${st && st.phase} ${st && st.error}` }
+            const r = st.resolved
+            const ready = new Promise((resolve) => e.addEventListener('lab-embed-ready', (ev) => resolve(ev.detail), { once: true }))
+            const started = await e.start()
+            const detail = await Promise.race([ready, new Promise((resolve) => setTimeout(() => resolve(null), 30000))])
+            const f = e.shadowRoot.querySelector('iframe')
+            let evidence = null
+            try { evidence = await e.requestEvidence() } catch (err) { evidence = { error: String(err) } }
+            return { toolLab, lab: e.lab, resolvedLab: r.lab, labUrl: r.labUrl, started, ready: !!detail, goals: detail ? detail.goals.length : 0, allow: f && f.getAttribute('allow'), src: f && f.getAttribute('src'), evidence: evidence && Object.keys(evidence) }
+          }, dropToolLab)
+        }
+        const named = await soc(false)
+        check('static SOC: the exercise names its lab (tool-lab="soc")', named.toolLab === 'soc' && named.lab === 'soc', JSON.stringify({ toolLab: named.toolLab, lab: named.lab, why: named.why }))
+        check('static SOC: resolved from the version 1 manifest, the SOC console on the Kit origin', named.resolvedLab === 'soc' && new URL(named.labUrl || 'x:').href === new URL('labs/soc/', KIT).href, JSON.stringify({ resolvedLab: named.resolvedLab, labUrl: named.labUrl }))
+        check('static SOC: Start loads it, it connects and lists its goals', named.started && named.ready && named.goals > 0, JSON.stringify({ started: named.started, ready: named.ready, goals: named.goals }))
+        check('static SOC: the frame has hax-lab-host and the local network permissions (needs.localAI)', /hax-lab-host=http%3A%2F%2F127\.0\.0\.1%3A5197/.test(named.src || '') && named.allow === 'clipboard-write; local-network-access; local-network; loopback-network', JSON.stringify({ allow: named.allow }))
+        check('static SOC: requestEvidence answers', Array.isArray(named.evidence) && named.evidence.includes('commands'), JSON.stringify(named.evidence))
+        await page.screenshot({ path: path.join(SHOTS, 'static-soc-connected.png') })
+        const old = await soc(true)
+        check('static SOC: a page saved without tool-lab still gets the SOC console (one lab listed)', old.resolvedLab === 'soc' && old.started && old.ready, JSON.stringify({ lab: old.lab, resolvedLab: old.resolvedLab, ready: old.ready, why: old.why }))
         check('static: no page errors', !errors.length, errors.slice(0, 3).join(' | '))
         await page.close()
       } finally {

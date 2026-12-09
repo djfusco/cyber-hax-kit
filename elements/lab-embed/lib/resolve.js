@@ -1,10 +1,14 @@
 // Where a lab lives, what it says it needs, and the iframe's attributes.
 // Pure: no DOM, no element. Tested in Node (test/lab-embed*.test.js).
 //
-//   resolveLab({ manifest, version, src }, { pageOrigin, fetchImpl })
+//   resolveLab({ manifest, lab, version, src }, { pageOrigin, fetchImpl })
 //   needsOf(resolved)                      what the lab says it needs
 //   mayStartWithoutAsking(resolved, flag)  the author's opt-in, if it applies
 //   frameAttributes({ ... })               sandbox, allow, src
+//
+// A manifest lists its origin's labs (version 1); `lab` names one, and may
+// be left out when only one is listed. Every rule below applies to that
+// lab's entry.
 //
 // Tier 1 (a manifest) speaks the hax-lab protocol. Tier 0 (a plain `src`)
 // never does: no `hax-lab-host`, no connectLab (specs/lab-embed.md).
@@ -13,21 +17,24 @@
 // and nothing here sends them.
 
 import { isOrigin } from '../../../labs/shared/hax-lab.js'
-import { MANIFEST_PATH, validateManifest } from '../../../labs/shared/hax-lab-manifest.js'
+import { LAB_ID, MANIFEST_PATH, isVersion, pickLab, validateManifest } from '../../../labs/shared/hax-lab-manifest.js'
 
 /** The same sandbox iframe-loader gives a cross-origin frame (docs/hosting.md). */
 export const SANDBOX = 'allow-scripts allow-same-origin'
 /** Copy buttons. */
 export const ALLOW = 'clipboard-write'
-/** Also the lab's own AI reaching Ollama on this computer, only when its manifest says needs.localAI. */
-export const ALLOW_LOCAL_AI = 'clipboard-write; local-network-access'
+/**
+ * Also the lab's own AI reaching Ollama on this computer, only when its
+ * manifest says needs.localAI: the older permission name and the two newer
+ * ones, as iframe-loader gives them (the lab spec's allow list).
+ */
+export const ALLOW_LOCAL_AI = 'clipboard-write; local-network-access; local-network; loopback-network'
 export const REFERRER = 'strict-origin-when-cross-origin'
-/** The largest manifest we read, in characters. */
+/** The largest manifest we read, in characters (the lab spec's 64 KB cap). */
 export const MANIFEST_MAX = 64 * 1024
 export const FETCH_TIMEOUT = 10000
 /** Frame heights we accept, in pixels. */
 export const HEIGHT = Object.freeze({ min: 240, max: 2000 })
-const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 /** True when an origin's host is this computer. */
@@ -154,7 +161,7 @@ function needsFrom(m) {
   return { known: true, network, localAI: n.localAI === true, camera: n.camera === true }
 }
 
-const TIER0 = { mode: 'plain', protocol: false, name: '', version: '', minHeight: 0, aspect: null, note: '', localAI: false, goals: [], needs: { known: false, network: null, localAI: false, camera: false } }
+const TIER0 = { mode: 'plain', lab: '', protocol: false, name: '', version: '', minHeight: 0, aspect: null, note: '', localAI: false, goals: [], needs: { known: false, network: null, localAI: false, camera: false } }
 
 /** A Tier 0 lab: a plain address, framed but never spoken to. */
 export function resolvePlain(src, { pageOrigin = '' } = {}) {
@@ -166,23 +173,31 @@ export function resolvePlain(src, { pageOrigin = '' } = {}) {
 }
 
 /**
- * A Tier 1 lab, from its manifest. The manifest's addresses must be on the
- * manifest's own origin (validateManifest), and so must the versioned URL
- * built from `versions`: it is checked again after the version goes in.
+ * A Tier 1 lab, from its manifest. `lab` is the lab's id in the manifest's
+ * list; it may be empty when the manifest lists one lab. The entry's
+ * addresses must be on the manifest's own origin (validateManifest), and so
+ * must the versioned URL built from its `versions`: it is checked again
+ * after the version goes in.
  */
-export async function resolveManifest(manifestUrl, version = '', { pageOrigin = '', fetchImpl = globalThis.fetch, timeoutMs } = {}) {
+export async function resolveManifest(manifestUrl, version = '', { lab: labId = '', pageOrigin = '', fetchImpl = globalThis.fetch, timeoutMs } = {}) {
   if (!manifestUrl) return { ok: false, error: 'no-lab' }
   const u = labUrl(manifestUrl, { pageOrigin })
   if (!u) return { ok: false, error: 'bad-url' }
   if (pageOrigin && u.origin === pageOrigin) return { ok: false, error: 'same-origin' }
   if (u.pathname !== MANIFEST_PATH) return { ok: false, error: 'manifest-url' }
   const want = String(version == null ? '' : version).trim()
-  if (want && !VERSION.test(want)) return { ok: false, error: 'version' }
+  // a pinned version must match the spec's version pattern: no v1, latest or +build
+  if (want && !isVersion(want)) return { ok: false, error: 'version' }
+  const wantLab = typeof labId === 'string' ? labId.trim() : ''
+  if (wantLab && !LAB_ID.test(wantLab)) return { ok: false, error: 'lab-unknown' }
   const got = await fetchManifest(u.href, { fetchImpl, timeoutMs })
   if (!got.ok) return got
-  const m = got.manifest
-  const check = validateManifest(m, u.href)
+  const check = validateManifest(got.manifest, u.href)
   if (!check.ok) return { ok: false, error: 'manifest-invalid', details: check.errors.slice(0, 5) }
+  const picked = pickLab(check.labs, wantLab)
+  if (!picked.ok) return { ok: false, error: picked.error }
+  // from here on, every rule is about this one lab's entry
+  const m = picked.lab
   let href = m.url
   let used = m.version
   let note = ''
@@ -201,6 +216,7 @@ export async function resolveManifest(manifestUrl, version = '', { pageOrigin = 
   return {
     ok: true,
     mode: 'manifest',
+    lab: m.id,
     protocol: Array.isArray(m.protocol) && m.protocol.includes(1),
     labUrl: lab.href,
     labOrigin: lab.origin,
@@ -221,21 +237,22 @@ export async function resolveManifest(manifestUrl, version = '', { pageOrigin = 
  * it fails, a plain `src` gives Tier 0, with `fallbackFrom` saying why the
  * manifest was not used. Never throws.
  */
-export async function resolveLab({ manifest = '', version = '', src = '' } = {}, opts = {}) {
+export async function resolveLab({ manifest = '', lab = '', version = '', src = '' } = {}, opts = {}) {
   if (!manifest && !src) return { ok: false, error: 'no-lab' }
   if (!manifest) return resolvePlain(src, opts)
-  const r = await resolveManifest(manifest, version, opts)
+  const r = await resolveManifest(manifest, version, { ...opts, lab })
   if (r.ok || !src) return r
   const plain = resolvePlain(src, opts)
   return plain.ok ? { ...plain, fallbackFrom: r.error } : { ...plain, manifestError: r.error }
 }
 
 /**
- * `<cyber-lab tool="…">`: a manifest address is Tier 1; any other address
- * is Tier 0 (a plain embed that never speaks the protocol).
+ * `<cyber-lab tool="…" tool-lab="…">`: a manifest address is Tier 1, with
+ * `opts.lab` naming the lab in it; any other address is Tier 0 (a plain
+ * embed that never speaks the protocol, so `lab` is not used).
  */
-export const resolveTool = (tool, version = '', opts = {}) =>
-  resolveLab(isManifestUrl(tool) ? { manifest: tool, version } : { src: tool || '' }, opts)
+export const resolveTool = (tool, version = '', { lab = '', ...opts } = {}) =>
+  resolveLab(isManifestUrl(tool) ? { manifest: tool, lab, version } : { src: tool || '' }, opts)
 
 /** What the lab says it needs, for the needs panel. */
 export function needsOf(resolved) {

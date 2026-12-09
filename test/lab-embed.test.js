@@ -61,6 +61,7 @@ test('the manifest is fetched without cookies or redirects', async () => {
   assert.equal(f.calls[0].init.credentials, 'omit')
   assert.equal(f.calls[0].init.redirect, 'error')
   assert.ok(f.calls[0].init.signal, 'with a time limit')
+  assert.equal(f.calls[0].init.referrerPolicy, 'strict-origin-when-cross-origin', 'the lab spec\'s referrer policy')
 })
 
 test('version pinning: through versions, the same version, or a note when there is no versions', async () => {
@@ -75,7 +76,7 @@ test('version pinning: through versions, the same version, or a note when there 
 })
 
 test('version pinning: a bad version is refused before any fetch', async () => {
-  for (const v of ['../../x', '1.0/../../', 'a b', '%2e%2e', '@evil.example', '#x', '?x', 'x'.repeat(41), '.hidden', '1.0.0:80']) {
+  for (const v of ['../../x', '1.0/../../', 'a b', '%2e%2e', '@evil.example', '#x', '?x', 'x'.repeat(41), '.hidden', '1.0.0:80', 'v1', 'latest', '1.0.0+build', '1.0', '1', `1.0.0-${'a'.repeat(35)}`, '1.0.0-']) {
     const r = await resolveManifest(M, v, { pageOrigin: SITE, fetchImpl: noFetch })
     assert.equal(r.error, 'version', v)
   }
@@ -121,7 +122,7 @@ test('the size cap holds while reading: a big Content-Length or a long stream is
   const stream = { getReader: () => ({ read: async () => { reads++; return { done: false, value: chunk } }, cancel: async () => { cancelled = true } }) }
   const r = await fetchManifest(M, { fetchImpl: async () => ({ ok: true, headers: new Map(), body: stream }) })
   assert.equal(r.error, 'manifest-invalid')
-  assert.ok(reads <= 6 && cancelled, `stopped after ${reads} reads`)
+  assert.ok(reads <= Math.ceil(MANIFEST_MAX / chunk.length) + 1 && cancelled, `stopped after ${reads} reads`)
 })
 
 test('a manifest that never answers times out', async () => {
@@ -224,12 +225,101 @@ test('<cyber-lab tool>: a manifest address is Tier 1, any other address Tier 0',
   assert.equal((await resolveTool(`${LABS}/soc/`, '', { pageOrigin: SITE, fetchImpl: noFetch })).mode, 'plain')
 })
 
+// --------------------------------------------- list manifests (version 1)
+
+// one origin, several labs: `lab` picks one, and every rule is about that entry
+const entry = (id, over = {}) => {
+  const { haxLab, ...m } = manifest({ id, name: `Lab ${id}`, url: `${LABS}/v1.2/${id}/`, versions: `${LABS}/{version}/${id}/`, ...over })
+  return m
+}
+const listOf = (labs, over = {}) => ({ haxLab: 1, publisher: { name: 'Example labs', url: 'https://example.edu/' }, labs, ...over })
+const two = (a = {}, b = {}) => listOf([entry('ransomware', a), entry('phishing', b)])
+
+test('a list manifest: lab names the entry; its own url, name, goals and needs are used', async () => {
+  const body = two({}, { name: 'Phishing', needs: { network: ['self', 'https://ai.example'], localAI: true }, goals: [{ id: 'spot', label: 'Spot it' }] })
+  const r = await resolveLab({ manifest: M, lab: 'phishing' }, opts(body))
+  assert.deepEqual([r.ok, r.mode, r.lab, r.labUrl, r.name, r.localAI], [true, 'manifest', 'phishing', `${LABS}/v1.2/phishing/`, 'Phishing', true])
+  assert.deepEqual(r.goals, [{ id: 'spot', label: 'Spot it' }])
+  assert.deepEqual(needsOf(r).others, ['https://ai.example'])
+  const a = await resolveLab({ manifest: M, lab: 'ransomware' }, opts(body))
+  assert.deepEqual([a.lab, a.labUrl, a.localAI], ['ransomware', `${LABS}/v1.2/ransomware/`, false])
+})
+
+test('a list manifest: lab is needed when more than one is listed, and must be listed', async () => {
+  const err = async (lab, body = two()) => (await resolveLab({ manifest: M, lab }, opts(body))).error
+  assert.equal(await err(''), 'lab-needed')
+  assert.equal(await err('   '), 'lab-needed')
+  assert.equal(await err('nope'), 'lab-unknown')
+  assert.equal(await err('__proto__'), 'lab-unknown')
+  assert.equal(await err('Phishing'), 'lab-unknown', 'ids are exact')
+  // with one lab listed, lab may be left out; a wrong one is still refused
+  assert.equal((await resolveLab({ manifest: M }, opts(listOf([entry('only')])))).lab, 'only')
+  assert.equal(await err('other', listOf([entry('only')])), 'lab-unknown')
+  // a malformed id is refused before any fetch
+  assert.equal((await resolveLab({ manifest: M, lab: '../x' }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'lab-unknown')
+  // a duplicate id fails the whole manifest
+  assert.equal(await err('ransomware', listOf([entry('ransomware'), entry('ransomware')])), 'manifest-invalid')
+  // too many labs
+  assert.equal(await err('l-0', listOf(Array.from({ length: 101 }, (_, i) => entry(`l-${i}`, { goals: [] })))), 'manifest-invalid')
+  // and these errors fall back to a plain src, saying why
+  const fb = await resolveLab({ manifest: M, lab: 'nope', src: `${LABS}/plain/` }, opts(two()))
+  assert.deepEqual([fb.mode, fb.fallbackFrom, fb.protocol], ['plain', 'lab-unknown', false])
+  assert.ok(T['error-lab-needed'] && T['error-lab-unknown'])
+})
+
+test('a list manifest: version pinning uses the chosen entry\'s versions', async () => {
+  const body = two({ versions: undefined }, {})
+  const p = await resolveLab({ manifest: M, lab: 'phishing', version: '1.0.0' }, opts(body))
+  assert.deepEqual([p.labUrl, p.version, p.currentVersion, p.note], [`${LABS}/1.0.0/phishing/`, '1.0.0', '1.2.0', ''])
+  const r = await resolveLab({ manifest: M, lab: 'ransomware', version: '1.0.0' }, opts(body))
+  assert.deepEqual([r.labUrl, r.version, r.note], [`${LABS}/v1.2/ransomware/`, '1.2.0', 'version-unavailable'], 'no versions on this entry')
+})
+
+test('a list manifest: any entry off the origin fails the manifest; reference links may be anywhere', async () => {
+  for (const over of [{ url: 'https://evil.example/x/' }, { icon: 'https://cdn.example/i.svg' }, { versions: 'https://evil.example/{version}/' }]) {
+    // even when the page asks for the other, good, lab
+    assert.equal((await resolveLab({ manifest: M, lab: 'ransomware' }, opts(two({}, over)))).error, 'manifest-invalid', JSON.stringify(over))
+  }
+  const refs = two({ license: { id: 'CC-BY-4.0', url: 'https://creativecommons.org/licenses/by/4.0/' }, author: { name: 'Jane', url: 'https://jane.example/' } })
+  assert.equal((await resolveLab({ manifest: M, lab: 'ransomware' }, opts(refs))).ok, true)
+})
+
+test('a list manifest: start without asking and the loopback rule apply to the chosen entry', async () => {
+  const body = two({}, { needs: { network: ['self'], localAI: true } })
+  assert.equal(mayStartWithoutAsking(await resolveLab({ manifest: M, lab: 'ransomware' }, opts(body)), true), true)
+  assert.equal(mayStartWithoutAsking(await resolveLab({ manifest: M, lab: 'phishing' }, opts(body)), true), false)
+  assert.equal(mayStartWithoutAsking(await resolveLab({ manifest: M, lab: 'ransomware', version: '1.0.0' }, opts(body)), true), false, 'a pinned other version asks')
+  const L = 'http://127.0.0.1:5173'
+  const local = listOf([entry('soc', { url: `${L}/labs/soc/`, versions: undefined })])
+  assert.equal((await resolveLab({ manifest: `${L}/.well-known/hax-lab.json`, lab: 'soc' }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'bad-url', 'a published page never reaches this computer')
+  const ok = await resolveLab({ manifest: `${L}/.well-known/hax-lab.json`, lab: 'soc' }, { pageOrigin: 'http://localhost:8130', fetchImpl: fetchJson(local) })
+  assert.deepEqual([ok.ok, ok.labOrigin, ok.lab], [true, L, 'soc'])
+})
+
+test('a draft-0 manifest still resolves, with or without its lab id', async () => {
+  const old = manifest()
+  assert.equal((await resolveLab({ manifest: M }, opts(old))).lab, 'ransomware-triage')
+  assert.equal((await resolveLab({ manifest: M, lab: 'ransomware-triage' }, opts(old))).ok, true)
+  assert.equal((await resolveLab({ manifest: M, lab: 'soc' }, opts(old))).error, 'lab-unknown')
+})
+
+test('the session passes lab through, and <cyber-lab tool-lab> reaches resolveTool', async () => {
+  const pair = makePair()
+  const { s } = session(pair, fetchJson(two()))
+  assert.equal((await s.resolve({ manifest: M, lab: 'phishing' })).resolved.lab, 'phishing')
+  assert.equal((await s.resolve({ manifest: M })).error, 'lab-needed')
+  assert.equal((await resolveTool(M, '', { lab: 'phishing', ...opts(two()) })).lab, 'phishing')
+  assert.equal((await resolveTool(M, '', opts(two()))).error, 'lab-needed')
+  // a plain tool address ignores lab: Tier 0 has no manifest to pick from
+  assert.equal((await resolveTool(`${LABS}/x/`, '', { lab: 'phishing', pageOrigin: SITE, fetchImpl: noFetch })).mode, 'plain')
+})
+
 // ------------------------------------------------------- sandbox and allow
 
 test('the frame: the iframe-loader sandbox, our origin in hax-lab-host, local network only with needs.localAI', async () => {
   assert.equal(SANDBOX, 'allow-scripts allow-same-origin')
   assert.equal(ALLOW, 'clipboard-write')
-  assert.equal(ALLOW_LOCAL_AI, 'clipboard-write; local-network-access')
+  assert.equal(ALLOW_LOCAL_AI, 'clipboard-write; local-network-access; local-network; loopback-network')
   const a = frameAttributes({ labUrl: `${LABS}/soc/?scenario=x&hax-lab-host=https://evil.example`, hostOrigin: SITE, title: 'SOC', protocol: true })
   assert.deepEqual(new URL(a.src).searchParams.getAll('hax-lab-host'), [SITE])
   assert.equal(new URL(a.src).searchParams.get('scenario'), 'x')
@@ -520,7 +610,7 @@ test('outcomes are shown, never counted: <cyber-lab> hides its tool\'s and stops
 
 test('haxProperties: the settings authors need, start without asking off, demoSchema valid', () => {
   const p = JSON.parse(fs.readFileSync(path.join(root, 'elements/lab-embed/lib/lab-embed.haxProperties.json'), 'utf8'))
-  assert.deepEqual(p.settings.configure.map((s) => s.property), ['manifest', 'version', 'src', 'labTitle'])
+  assert.deepEqual(p.settings.configure.map((s) => s.property), ['manifest', 'lab', 'version', 'src', 'labTitle'])
   assert.deepEqual(p.settings.advanced.map((s) => [s.property, s.inputMethod]), [['startWithoutAsking', 'boolean']])
   assert.deepEqual(p.designSystem, { primary: false, accent: false })
   const demo = p.demoSchema[0]

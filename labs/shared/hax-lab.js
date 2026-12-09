@@ -63,6 +63,8 @@ const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/
 // make text read differently than it is; the zero-width characters (ZWSP,
 // ZWNJ, ZWJ, word joiner, BOM); and the Unicode line and paragraph separators.
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g
+// half of a UTF-16 surrogate pair on its own, which no plain text carries (the lab spec strips it)
+const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k)
@@ -83,7 +85,7 @@ function cut(s, n) {
 
 /** Plain text: control characters removed, line ends made \n, cut to max. */
 export function plainText(s, max) {
-  return cut(String(s).replace(/\r\n?/g, '\n').replace(CONTROL, ''), max)
+  return cut(String(s).replace(/\r\n?/g, '\n').replace(CONTROL, '').replace(LONE, ''), max)
 }
 const oneLine = (s, max) => cut(plainText(s, max * 4).replace(/[\n\t]+/g, ' ').trim(), max)
 
@@ -109,10 +111,13 @@ function cleanGoals(v) {
   const seen = new Set()
   for (const g of v) {
     if (!isPlain(g) || typeof g.id !== 'string' || !GOAL_ID.test(g.id) || g.id.length > LIMITS.goalId) return null
-    if (own(g, 'label') && typeof g.label !== 'string') return null
+    // every goal has a label with something in it (the lab spec): like a bad id, a missing one drops the message
+    if (typeof g.label !== 'string') return null
+    const label = oneLine(g.label, LIMITS.goalLabel)
+    if (!label) return null
     if (seen.has(g.id)) continue
     seen.add(g.id)
-    out.push({ id: g.id, label: own(g, 'label') ? oneLine(g.label, LIMITS.goalLabel) : '' })
+    out.push({ id: g.id, label })
   }
   return out
 }

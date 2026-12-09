@@ -25,7 +25,10 @@ Small changes to `iframe-loader` would remove them:
 
 The redesign's `<lab-embed>` (`elements/lab-embed/`) does the first two for
 new pages: `credentialless` on a cross-origin isolated page, and
-`local-network-access` when a lab's manifest says `needs.localAI`. It keeps
+`local-network-access; local-network; loopback-network` when a lab's manifest
+entry says `needs.localAI`. Since then, browser.hax.cloud stopped sending COEP
+and `iframe-loader` makes frames `credentialless` itself; its local network
+and sandbox opt-ins, then lab manifests, are haxtheweb/issues#3496. It keeps
 `iframe-loader`'s sandbox. Pages the wizard writes today still use
 `iframe-loader`.
 

@@ -40,6 +40,8 @@ export const EMBED_STRINGS = Object.freeze({
   'error-manifest-fetch': 'The lab’s description could not be loaded. Check your connection, or try again later.',
   'error-manifest-invalid': 'The lab’s description is not valid, so the lab is not loaded.',
   'error-version': 'The lab version asked for is not valid, so the lab is not loaded.',
+  'error-lab-needed': 'The lab’s description lists more than one lab. Set which one in this block’s settings.',
+  'error-lab-unknown': 'The lab’s description does not list the lab this block asks for, so it is not loaded.',
   // shown to authors while editing
   editing: 'The lab loads here for learners: {where}.',
   editingNone: 'No lab is set. Add the lab’s description address in this block’s settings.',
@@ -53,6 +55,8 @@ export const REASONS = Object.freeze({
   'manifest-fetch': 'it could not be loaded',
   'manifest-invalid': 'it is not valid',
   version: 'the version asked for is not valid',
+  'lab-needed': 'it lists more than one lab and this block does not say which',
+  'lab-unknown': 'it does not list the lab this block asks for',
 })
 
 /** Fill {name} placeholders. Values are shown as text. */

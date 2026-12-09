@@ -29,8 +29,10 @@ const RESULT_KEYS = { met: "resultMet", partly: "resultPartly", not_yet: "result
 /**
  * `lab-embed`: a browser lab from another origin, in a sandboxed iframe.
  *
- * Tier 1: `manifest` is the lab's `/.well-known/hax-lab.json`. The element
- * reads it, pins `version` through `versions`, shows what the lab says it
+ * Tier 1: `manifest` is the lab origin's `/.well-known/hax-lab.json`, which
+ * lists its labs; `lab` is the id of the one to embed (it may be left out
+ * when only one lab is listed). The element reads the manifest, picks that
+ * lab's entry, pins `version` through its `versions`, shows what the lab says it
  * needs, and loads it when the learner presses Start the lab. It then
  * speaks the hax-lab protocol (labs/shared/hax-lab.js).
  * Tier 0: with no manifest, or one that fails, a plain `src` is framed with
@@ -66,6 +68,7 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
   constructor() {
     super();
     this.manifest = "";
+    this.lab = "";
     this.version = "";
     this.src = "";
     this.labTitle = "";
@@ -94,6 +97,7 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
     return {
       ...super.properties,
       manifest: { type: String },
+      lab: { type: String },
       version: { type: String },
       src: { type: String },
       labTitle: { type: String, attribute: "lab-title" },
@@ -124,7 +128,7 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
 
   updated(changed) {
     if (super.updated) super.updated(changed);
-    const settings = ["manifest", "version", "src", "startWithoutAsking"];
+    const settings = ["manifest", "lab", "version", "src", "startWithoutAsking"];
     if (!this._editing && (!this._resolvedOnce || settings.some((k) => changed.has(k)))) {
       this._resolve();
     }
@@ -185,6 +189,7 @@ export class LabEmbed extends DDDSuper(I18NMixin(LitElement)) {
     if (!this.isConnected || this._editing) return;
     const settings = {
       manifest: this.manifest || "",
+      lab: this.lab || "",
       version: this.version || "",
       src: this.src || "",
       startWithoutAsking: this.startWithoutAsking === true,
