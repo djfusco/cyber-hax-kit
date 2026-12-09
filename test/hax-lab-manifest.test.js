@@ -190,14 +190,15 @@ test('needs.network lists internet origins only: never this computer or a privat
   const errs = (network, at = AT, url) => validateManifest(list([entry('a', { needs: { network }, ...(url ? { url } : {}) })]), at).errors.join('; ')
   assert.equal(errs(['self', 'https://openrouter.ai', 'https://api.example.com:8443', 'https://[2001:db8::1]']), '')
   const local = ['http://localhost:11434', 'https://localhost', 'https://app.localhost', 'https://printer.local', 'https://127.0.0.1', 'https://127.8.9.10:4443', 'https://10.0.0.5', 'https://172.16.0.1',
-    'https://172.31.255.255', 'https://192.168.1.10', 'https://169.254.169.254', 'https://100.64.0.1', 'https://0.0.0.0', 'https://[::1]', 'https://[fd00::1]', 'https://[fe80::1]', 'https://[::ffff:c0a8:1]', 'https://[::ffff:7f00:1]']
+    'https://172.31.255.255', 'https://192.168.1.10', 'https://169.254.169.254', 'https://100.64.0.1', 'https://0.0.0.0', 'https://[::1]', 'https://[fd00::1]', 'https://[fe80::1]', 'https://[::ffff:c0a8:1]', 'https://[::ffff:7f00:1]',
+    'https://localhost.', 'https://foo.local.', 'https://[::7f00:1]', 'https://[fec0::]', 'https://[ff02::1]', 'https://224.0.0.1', 'https://255.255.255.255', 'https://[64:ff9b::a00:1]', 'https://[2002:c0a8:101::]', 'https://[::ffff:808:808]']
   for (const o of local) {
     assert.ok(isLocalOrigin(o), o)
     assert.match(errs(['self', o]), /needs\.network must list internet origins/, o)
   }
   // even from a manifest on this computer: reaching the learner's machine is needs.localAI
   assert.match(errs(['self', 'http://localhost:11434'], 'http://127.0.0.1:5173/.well-known/hax-lab.json', 'http://127.0.0.1:5173/a/'), /internet origins/)
-  for (const o of ['https://172.32.0.1', 'https://192.169.0.1', 'https://100.128.0.1', 'https://11.0.0.1', 'https://localhost.example.com', 'https://[2001:db8::1]', 'https://[::ffff:808:808]']) assert.equal(isLocalOrigin(o), false, o)
+  for (const o of ['https://172.32.0.1', 'https://192.169.0.1', 'https://100.128.0.1', 'https://11.0.0.1', 'https://localhost.example.com', 'https://[2001:db8::1]', 'https://[64:ff9b::808:808]', 'https://[2002:808:808::]', 'https://example.com.']) assert.equal(isLocalOrigin(o), false, o)
   assert.equal(isLocalOrigin('not a url'), false)
   // an origin that is not in its serialized form is refused anyway
   assert.match(errs(['self', 'https://[::ffff:192.168.0.1]']), /needs\.network must list/)

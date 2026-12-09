@@ -10,8 +10,8 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import Ajv2020 from 'ajv/dist/2020.js'
-import { manifestProblems } from '../vendor/lab-schema/rules.mjs'
-import { MANIFEST_PATH, validateManifest } from '../labs/shared/hax-lab-manifest.js'
+import { isLocalHost as specLocal, manifestProblems } from '../vendor/lab-schema/rules.mjs'
+import { MANIFEST_PATH, isLocalHost, isLocalOrigin, validateManifest } from '../labs/shared/hax-lab-manifest.js'
 import { labManifest } from '../scripts/hax-lab-manifest.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -82,4 +82,31 @@ test('what the spec refuses, our validator refuses too', () => {
   schemaOk(refs)
   assert.deepEqual(manifestProblems(refs, at), [])
   assert.equal(validateManifest(refs, at).ok, true)
+})
+
+// the same list through our check and the spec's: the same answer for each
+const ADDRESSES = {
+  local: ['https://localhost', 'https://localhost.', 'https://app.localhost', 'https://foo.local', 'https://foo.local.', 'https://127.0.0.1', 'https://10.1.2.3', 'https://172.16.0.1', 'https://192.168.1.1',
+    'https://169.254.169.254', 'https://100.64.0.1', 'https://0.0.0.0', 'https://224.0.0.1', 'https://239.255.255.250', 'https://255.255.255.255', 'https://[::]', 'https://[::1]', 'https://[::7f00:1]',
+    'https://[fc00::1]', 'https://[fd12:3456::1]', 'https://[fe80::1]', 'https://[fec0::]', 'https://[ff02::1]', 'https://[::ffff:7f00:1]', 'https://[::ffff:c0a8:1]', 'https://[64:ff9b::a00:1]', 'https://[64:ff9b::7f00:1]', 'https://[2002:c0a8:101::]', 'https://[2002:7f00:1::1]'],
+  internet: ['https://openrouter.ai', 'https://example.com.', 'https://localhost.example.com', 'https://local.example.com', 'https://8.8.8.8', 'https://172.32.0.1', 'https://192.169.0.1', 'https://100.128.0.1',
+    'https://[2001:db8::1]', 'https://[2606:4700::1111]', 'https://[64:ff9b::808:808]', 'https://[2002:808:808::]'],
+}
+
+test('local addresses: our check and the spec\'s rules give the same answer for each', () => {
+  for (const [kind, list] of Object.entries(ADDRESSES)) {
+    for (const o of list) {
+      const host = new URL(o).hostname
+      assert.equal(isLocalHost(host), kind === 'local', `ours: ${o}`)
+      assert.equal(isLocalOrigin(o), kind === 'local', `ours, as an origin: ${o}`)
+      assert.equal(specLocal(host), kind === 'local', `the spec's: ${o}`)
+      // and both refuse it in needs.network, or neither does
+      const origin = new URL(o).origin
+      const m = { haxLab: 1, publisher: { name: 'P' }, labs: [{ id: 'a', name: 'A', version: '1.0.0', url: 'https://labs.example.edu/a/', protocol: [1], needs: { network: ['self', origin] } }] }
+      const at = `https://labs.example.edu${MANIFEST_PATH}`
+      const spec = manifestProblems(m, at).some((p) => p.includes('needs.network'))
+      const ours = validateManifest(m, at).errors.some((p) => p.includes('needs.network'))
+      assert.equal(ours, spec, `needs.network ${origin}: ours ${ours}, spec ${spec}`)
+    }
+  }
 })

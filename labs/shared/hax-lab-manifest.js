@@ -75,43 +75,64 @@ export function urlsIn(v, at = '') {
 
 const onLoopback = (u) => u.protocol === 'http:' && LOOPBACK.has(u.hostname)
 
+/** An IPv4 address on this computer or a local network: unspecified, private, loopback, shared, link-local, multicast, reserved and broadcast. */
+function localV4(a, b) {
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224
+}
+
+/** The 8 groups of an IPv6 address as the URL parser writes it (lower case hex, :: once), or null. */
+function v6Groups(h) {
+  if (!/^[0-9a-f:]+$/.test(h)) return null
+  const [head, tail, more] = h.split('::')
+  if (more !== undefined) return null
+  const part = (x) => (x ? x.split(':').map((g) => parseInt(g, 16)) : [])
+  const left = part(head)
+  const right = tail === undefined ? [] : part(tail)
+  const fill = tail === undefined ? 0 : 8 - left.length - right.length
+  const groups = [...left, ...Array(Math.max(fill, 0)).fill(0), ...right]
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null
+}
+
+/** The IPv4 address whose first two bytes are this IPv6 group, as local or not (the range checks need only those). */
+const embeddedLocal = (hi) => localV4(hi >> 8, hi & 255)
+
 /**
- * True when an origin is on this computer or a private network: localhost
- * (and *.localhost, *.local), loopback, private, link-local, shared and
- * unspecified IPv4 ranges, and IPv6 loopback, unique-local and link-local
- * (also as IPv4-mapped). needs.network lists internet origins only:
- * reaching the learner's computer is needs.localAI.
+ * True when a host is this computer or a local network: localhost (and
+ * *.localhost, *.local, with or without a trailing dot), the local IPv4
+ * ranges (localV4), and in IPv6: unspecified, loopback, unique-local,
+ * link-local, site-local and multicast, any IPv4-mapped address, and the
+ * IPv4-compatible, NAT64 (64:ff9b::/96) and 6to4 (2002::/16) forms of a
+ * local IPv4 address. needs.network lists internet origins only: reaching
+ * the learner's computer is needs.localAI. Kept in step with isLocalHost in
+ * the lab spec's rules.mjs (test/lab-schema.test.js checks both).
  */
+export function isLocalHost(hostname) {
+  const h = String(hostname).toLowerCase().replace(/\.$/, '')
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
+  if (m) return localV4(Number(m[1]), Number(m[2]))
+  if (!(h.startsWith('[') && h.endsWith(']'))) return false
+  const g = v6Groups(h.slice(1, -1))
+  if (!g) return true // not an address we can read: never an internet origin
+  const zero = (from, to) => g.slice(from, to).every((x) => x === 0)
+  if (zero(0, 8) || (zero(0, 7) && g[7] === 1)) return true // :: and ::1
+  if ((g[0] & 0xfe00) === 0xfc00) return true // unique-local fc00::/7
+  if ((g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return true // link-local, site-local
+  if ((g[0] & 0xff00) === 0xff00) return true // multicast
+  if (zero(0, 5) && g[5] === 0xffff) return true // IPv4-mapped ::ffff:a.b.c.d
+  if (zero(0, 6)) return embeddedLocal(g[6]) // IPv4-compatible ::a.b.c.d
+  if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return embeddedLocal(g[6]) // NAT64
+  if (g[0] === 0x2002) return embeddedLocal(g[1]) // 6to4
+  return false
+}
+
+/** isLocalHost for an origin. False for anything that is not a URL. */
 export function isLocalOrigin(origin) {
-  let host
   try {
-    host = new URL(origin).hostname.toLowerCase()
+    return isLocalHost(new URL(origin).hostname)
   } catch {
     return false
   }
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true
-  const v4 = (h) => {
-    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
-    if (!m) return null
-    const [a, b] = [Number(m[1]), Number(m[2])]
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
-  }
-  const four = v4(host)
-  if (four !== null) return four
-  if (host.startsWith('[') && host.endsWith(']')) {
-    const h = host.slice(1, -1)
-    if (h === '::' || h === '::1') return true
-    // the URL parser writes an IPv4-mapped address as ::ffff:7f00:1
-    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h)
-    if (mapped) {
-      const hi = parseInt(mapped[1], 16)
-      const lo = parseInt(mapped[2], 16)
-      return v4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`) === true
-    }
-    const first = parseInt(h.split(':')[0] || '0', 16)
-    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80
-  }
-  return false
 }
 
 /**

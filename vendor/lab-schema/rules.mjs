@@ -57,36 +57,75 @@ const isLoopback = (u) => u.protocol === "http:" && LOOPBACK.has(u.hostname);
 const LONE =
   /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
+/** True for an IPv4 address that is this computer, a local network or not unicast. */
+function localV4(a, b) {
+  return (
+    a === 0 || // this network
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) || // shared (carrier-grade NAT)
+    (a === 169 && b === 254) || // link-local
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224 // multicast, reserved and 255.255.255.255
+  );
+}
+
+/** An IPv6 address as eight 16-bit groups, or null. */
+function groupsV6(v6) {
+  let s = v6;
+  // a dotted IPv4 tail, in case a URL parser left one
+  const tail = s.match(/^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (tail) {
+    const [a, b, c, d] = tail.slice(2).map(Number);
+    s = `${tail[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = s.split("::");
+  if (halves.length > 2) return null;
+  const part = (x) => (x ? x.split(":") : []);
+  const head = part(halves[0]);
+  const rest = halves.length === 2 ? part(halves[1]) : [];
+  const fill = 8 - head.length - rest.length;
+  if (halves.length === 2 ? fill < 1 : fill !== 0) return null;
+  const all = [
+    ...head,
+    ...Array(halves.length === 2 ? fill : 0).fill("0"),
+    ...rest,
+  ];
+  if (!all.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return null;
+  return all.map((g) => parseInt(g, 16));
+}
+
 /**
- * True when a host name is this computer or a local network: localhost and
- * *.localhost, *.local, and the loopback, private, link-local, shared and
- * unspecified IPv4 and IPv6 ranges. needs.network never lists these; reaching
- * them is only needs.localAI.
+ * True when a host name is this computer or a local network:
+ * localhost and *.localhost, *.local (a trailing dot is ignored); IPv4
+ * loopback, private, link-local, shared, multicast and broadcast; IPv6
+ * unspecified, loopback, IPv4-compatible and IPv4-mapped, unique local,
+ * link-local, site-local and multicast; and NAT64 (64:ff9b::/96) or 6to4
+ * (2002::/16) addresses that carry a local IPv4 address. needs.network
+ * never lists these; reaching them is only needs.localAI.
  */
 export function isLocalHost(hostname) {
-  const h = String(hostname).toLowerCase().replace(/\.$/, "");
+  const h = String(hostname).toLowerCase().replace(/\.+$/, "");
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) {
     return true;
   }
   const v4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    );
-  }
-  if (h.startsWith("[")) {
-    const v6 = h.slice(1, -1);
-    if (v6 === "::" || v6 === "::1") return true;
-    if (/^f[cd]/.test(v6) || /^fe[89ab]/.test(v6)) return true;
-    // an IPv4 address inside IPv6 (::ffff:a.b.c.d, which URL writes as hex)
-    if (v6.startsWith("::ffff:")) return true;
+  if (v4) return localV4(Number(v4[1]), Number(v4[2]));
+  if (h.startsWith("[") && h.endsWith("]")) {
+    const g = groupsV6(h.slice(1, -1));
+    if (!g) return true; // can't read it, so don't trust it
+    const zero = (from, to) => g.slice(from, to).every((x) => x === 0);
+    // ::/96 (unspecified, loopback, IPv4-compatible) and ::ffff:0:0/96 (IPv4-mapped)
+    if (zero(0, 6) || (zero(0, 5) && g[5] === 0xffff)) return true;
+    if ((g[0] & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
+    if ((g[0] & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+    if ((g[0] & 0xffc0) === 0xfec0) return true; // site-local fec0::/10
+    if ((g[0] & 0xff00) === 0xff00) return true; // multicast ff00::/8
+    if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) {
+      return localV4(g[6] >> 8, g[6] & 0xff); // NAT64
+    }
+    if (g[0] === 0x2002) return localV4(g[1] >> 8, g[1] & 0xff); // 6to4
   }
   return false;
 }
