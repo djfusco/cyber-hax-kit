@@ -21,7 +21,7 @@
 import { esc } from './html.js'
 import { KIT } from './data/facts.js'
 
-/** Where the tools are, until the HAX team runs a lab origin (QUESTIONS 33). */
+/** Where the tools are, until the HAX team hosts the default lab origin on its own registrable domain (haxtheweb/issues#3494; name to follow). */
 export const DEFAULT_LAB_ORIGIN = new URL(KIT.defaultUrl).origin
 
 /**
@@ -35,6 +35,12 @@ export const TOOL_PATHS = Object.freeze({
   cyberchef: `/${KIT.labs.cyberchef}`,
   none: '',
 })
+
+/**
+ * The tool's lab id in its manifest's list (version 1 manifests list every
+ * lab on the origin). Only tools with a manifest have one.
+ */
+export const TOOL_LABS = Object.freeze({ soc: 'soc' })
 
 /** Which tools can send what the goals need: commands and notes need the protocol. */
 export const TOOL_SENDS_EVIDENCE = Object.freeze({ soc: true, terminal: false, cyberchef: false, none: false })
@@ -83,7 +89,8 @@ export function goalAttributes(lab, goal) {
 export function labToExercise(lab, { labOrigin = DEFAULT_LAB_ORIGIN } = {}) {
   const goals = goalsOf(lab)
   const titleOf = (id) => (goals.find((g) => g.id === id) || { title: id }).title
-  const out = [`<cyber-lab${attrs({ 'lab-id': lab.id, tool: toolAddress(lab, labOrigin) })}>`]
+  const tool = toolAddress(lab, labOrigin)
+  const out = [`<cyber-lab${attrs({ 'lab-id': lab.id, tool, 'tool-lab': tool && Object.hasOwn(TOOL_LABS, lab.tool) ? TOOL_LABS[lab.tool] : '' })}>`]
   out.push(`  <h3 slot="title">${esc(line(lab.title))}</h3>`)
   for (const g of goals) out.push(`  <cyber-lab-goal${attrs(goalAttributes(lab, g))}>${esc(line(g.title))}</cyber-lab-goal>`)
   for (const hint of lab.hints || []) out.push(`  <details slot="hint"><summary>Hint: ${esc(line(titleOf(hint.goal)))}</summary><p>${esc(line(hint.text))}</p></details>`)

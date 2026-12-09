@@ -269,7 +269,27 @@ test('parseMessage: strict envelope and types', () => {
   for (const m of [env('context', { theme: 'blue' }), env('context', { locale: 'en_US<' }), env('context', { learner: 'a b' }), env('context', { learner: 'x'.repeat(200) })]) {
     assert.equal(parseMessage(m, 'host'), null, JSON.stringify(m))
   }
-  assert.equal(parseMessage(env('ready', { goals: Array.from({ length: LIMITS.goals + 1 }, (_, i) => ({ id: `g${i}` })) }), 'lab'), null)
+  assert.equal(parseMessage(env('ready', { goals: Array.from({ length: LIMITS.goals + 1 }, (_, i) => ({ id: `g${i}`, label: `G ${i}` })) }), 'lab'), null)
+})
+
+test('every goal in ready has a label with something in it, or the message is dropped', () => {
+  assert.deepEqual(parseMessage(env('ready', { goals: [{ id: 'g', label: ' Find it ' }] }), 'lab').goals, [{ id: 'g', label: 'Find it' }])
+  for (const label of [undefined, '', '   ', '\u200b\u202e', '\t\n', '\ud800']) {
+    const goal = label === undefined ? { id: 'g' } : { id: 'g', label }
+    assert.equal(parseMessage(env('ready', { goals: [{ id: 'ok', label: 'OK' }, goal] }), 'lab'), null, JSON.stringify(goal))
+  }
+  // a ready with no goals at all is still fine
+  assert.deepEqual(parseMessage(env('ready', {}), 'lab').goals, undefined)
+  assert.deepEqual(parseMessage(env('ready', { goals: [] }), 'lab').goals, [])
+  // the lab side refuses to start with a goal that has no label
+  const p = makePair()
+  assert.throws(() => createLab({ hostOrigin: HOST, goals: [{ id: 'g' }], win: p.lab }), /goals must be/)
+})
+
+test('lone surrogates are stripped from text; whole pairs stay', () => {
+  assert.equal(parseMessage(env('ready', { goals: [{ id: 'g', label: 'a\ud800b\udc00c😀' }] }), 'lab').goals[0].label, 'abc😀')
+  const ev = cleanEvidence({ commands: ['ls\udfff'], queries: [], notes: 'n\ud83d' })
+  assert.deepEqual([ev.commands, ev.notes], [['ls'], 'n'])
 })
 
 test('evidence caps: per item, per list, notes and total, and the cut is counted', () => {

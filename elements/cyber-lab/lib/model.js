@@ -4,7 +4,7 @@
 // getAttribute, children and textContent, so the tests can feed them hostile
 // markup. Authored content stays in light DOM and is never rewritten here.
 //
-//   <cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-version="1.2.0">
+//   <cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-lab="linux" tool-version="1.2.0">
 //     <h3 slot="title">Find the world-writable file</h3>
 //     <cyber-lab-goal goal-id="find-file" match="sha256:..." match-lab="linux-file-permissions">Find the file anyone can write to.</cyber-lab-goal>
 //     <cyber-lab-goal goal-id="name-two" match="sha256:... sha256:... sha256:..." need="2">Name two of the three hosts.</cyber-lab-goal>
@@ -223,6 +223,7 @@ export function readLab(el) {
     id,
     title: oneLine(titleEl ? textOf(titleEl) : '', LIMITS.title),
     tool: attr(el, 'tool').trim(),
+    toolLab: attr(el, 'tool-lab').trim(),
     toolVersion: attr(el, 'tool-version').trim(),
     goals,
     problems,

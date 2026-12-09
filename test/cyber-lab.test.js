@@ -17,10 +17,12 @@ import { QUOTE_MIN, answerEvidence, checkLab, groundIn, needsAi, toolEvidence } 
 import { AnswerKeyWriter } from '../elements/cyber-lab/lib/answer-key.js'
 import { XAPI_VOCABULARY, metFromResponse, outcomeStatement, restoreResults, engagementDetail } from '../elements/cyber-lab/lib/outcome.js'
 // the tool frame moved into <lab-embed> (phase 3); <cyber-lab> maps `tool` to it with resolveTool
-import { ALLOW, ALLOW_LOCAL_AI, SANDBOX, frameAttributes, isManifestUrl, resolveTool, withHost } from '../elements/lab-embed/lib/resolve.js'
+import { ALLOW, ALLOW_LOCAL_AI, MANIFEST_MAX, SANDBOX, frameAttributes, isManifestUrl, resolveTool, withHost } from '../elements/lab-embed/lib/resolve.js'
 import { aiReady, complete, OPENROUTER_URL } from '../elements/cyber-lab/lib/ai-complete.js'
 import { validateStatement } from './xapi/xapi-conformance.mjs'
 import { el } from './_dom-fakes.js'
+import { labManifest } from '../scripts/hax-lab-manifest.mjs'
+import { parseHtml } from './_html.js'
 
 // buildStatement names the page and site from location, as in a browser
 globalThis.location = new URL('https://site.example.edu/course/page')
@@ -425,6 +427,48 @@ test('resolveTool: a manifest, a pinned version, and a plain URL fallback', asyn
   assert.ok(isManifestUrl(M) && !isManifestUrl('https://labs.example.edu/x'))
 })
 
+test('tool-lab: names the lab in a list manifest; an old page without it works against a one-lab manifest', async () => {
+  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
+  const { haxLab, ...linux } = manifest()
+  const one = { haxLab: 1, publisher: { name: 'Labs' }, labs: [linux] }
+  const two = { ...one, labs: [linux, { ...linux, id: 'soc', name: 'SOC', url: 'https://labs.example.edu/soc/', versions: undefined }] }
+  // saved before tool-lab existed: no lab id
+  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(one) })).lab, 'linux')
+  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest()) })).lab, 'linux', 'and against a draft-0 manifest')
+  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(two) })).error, 'lab-needed')
+  const soc = await resolveTool(M, '', { lab: 'soc', fetchImpl: fetchJson(two) })
+  assert.deepEqual([soc.lab, soc.labUrl, soc.name], ['soc', 'https://labs.example.edu/soc/', 'SOC'])
+  assert.equal((await resolveTool(M, '1.0.0', { lab: 'linux', fetchImpl: fetchJson(two) })).labUrl, 'https://labs.example.edu/v1.0.0/linux/')
+  assert.equal((await resolveTool(M, '', { lab: 'nope', fetchImpl: fetchJson(two) })).error, 'lab-unknown')
+  // the Kit's own manifest, as built: tool-lab="soc", or none, both reach the SOC console
+  const kit = labManifest({ origin: 'https://labs.example.edu', version: '1.0.0' })
+  for (const lab of ['soc', '']) assert.equal((await resolveTool(M, '', { lab, fetchImpl: fetchJson(kit) })).labUrl, 'https://labs.example.edu/labs/soc/', lab || 'no tool-lab')
+  // the element passes tool-lab to <lab-embed> as lab, for a manifest tool only
+  const src = fs.readFileSync(path.join(root, 'elements/cyber-lab/cyber-lab.js'), 'utf8')
+  assert.match(src, /toolLab: \{ type: String, attribute: "tool-lab" \}/)
+  assert.match(src, /\.lab="\$\{isManifestUrl\(this\.tool\) \? this\.toolLab \|\| "" : ""\}"/)
+  assert.match(src, /changed\.has\("toolLab"\)/)
+  // and the model reads it
+  assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M, 'tool-lab': ' soc ' })).toolLab, 'soc')
+  assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M })).toolLab, '', 'an old page has none')
+})
+
+test('pinned: a page saved without tool-lab gets lab-needed once the manifest lists two labs', async () => {
+  // why the Kit's manifest keeps listing only the SOC console (docs/hax-lab-protocol.md):
+  // a second lab breaks <cyber-lab> pages saved without tool-lab, and a host never guesses
+  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
+  const kit = labManifest({ origin: 'https://labs.example.edu', version: '1.0.0' })
+  const old = fs.readFileSync(path.join(root, 'catalog/missions/suspicious-account/exercise.html'), 'utf8').replace(/ tool-lab="[^"]*"/, '')
+  const x = readLab(parseHtml(old)[0])
+  assert.equal(x.toolLab, '', 'the old page names no lab')
+  assert.equal((await resolveTool(M, '', { lab: x.toolLab, fetchImpl: fetchJson(kit) })).lab, 'soc', 'one lab listed: it works')
+  const two = { ...kit, labs: [...kit.labs, { ...kit.labs[0], id: 'linux', name: 'Linux terminal', url: 'https://labs.example.edu/labs/linux/' }] }
+  assert.equal((await resolveTool(M, '', { lab: x.toolLab, fetchImpl: fetchJson(two) })).error, 'lab-needed', 'two labs listed: it breaks')
+  assert.equal((await resolveTool(M, '', { lab: 'soc', fetchImpl: fetchJson(two) })).lab, 'soc', 'a page with tool-lab keeps working')
+  // and the Kit's manifest lists one lab, so old pages keep working
+  assert.equal(kit.labs.length, 1)
+})
+
 test('local network access only when the manifest says needs.localAI', async () => {
   const M = 'https://labs.example.edu/.well-known/hax-lab.json'
   assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest()) })).localAI, false)
@@ -441,7 +485,7 @@ test('resolveTool refuses the site origin, insecure or bad URLs, and bad manifes
   assert.equal(await err('javascript:alert(1)'), 'bad-url')
   assert.equal(await err('https://site.example.edu/labs/x', '', { pageOrigin: 'https://site.example.edu' }), 'same-origin')
   assert.equal(await err(M, '', { fetchImpl: fetchJson(manifest({ url: 'https://evil.example/' })) }), 'manifest-invalid')
-  assert.equal(await err(M, '', { fetchImpl: fetchJson('x'.repeat(70000)) }), 'manifest-invalid')
+  assert.equal(await err(M, '', { fetchImpl: fetchJson('x'.repeat(MANIFEST_MAX + 1)) }), 'manifest-invalid')
   assert.equal(await err(M, '', { fetchImpl: fetchJson('not json') }), 'manifest-fetch')
   assert.equal(await err(M, '', { fetchImpl: fetchJson({}, 404) }), 'manifest-fetch')
   assert.equal(await err(M, '../../x', { fetchImpl: fetchJson(manifest()) }), 'version')
@@ -454,7 +498,7 @@ test('the frame: iframe-loader sandbox, credentialless only when isolated, our o
   assert.equal(a.allow, ALLOW)
   assert.equal(ALLOW, 'clipboard-write', 'no local network access unless the manifest asks')
   assert.equal(frameAttributes({ labUrl: 'https://l.example/', hostOrigin: 'https://s.example', title: '', localAI: true, protocol: true }).allow, ALLOW_LOCAL_AI)
-  assert.equal(ALLOW_LOCAL_AI, 'clipboard-write; local-network-access')
+  assert.equal(ALLOW_LOCAL_AI, 'clipboard-write; local-network-access; local-network; loopback-network')
   assert.equal(a.credentialless, false)
   assert.equal(frameAttributes({ labUrl: 'https://l.example/', hostOrigin: 'https://s.example', title: '', crossOriginIsolated: true }).credentialless, true)
   assert.equal(new URL(a.src).searchParams.get('hax-lab-host'), 'https://site.example.edu')
@@ -513,7 +557,7 @@ test('the tool frame (<lab-embed>) knows nothing of AI settings, keys, progress 
 test('haxProperties: settings in place, answer is write-only and never saved, demoSchema works', async () => {
   const lab = JSON.parse(fs.readFileSync(path.join(root, 'elements/cyber-lab/lib/cyber-lab.haxProperties.json'), 'utf8'))
   const goal = JSON.parse(fs.readFileSync(path.join(root, 'elements/cyber-lab/lib/cyber-lab-goal.haxProperties.json'), 'utf8'))
-  assert.deepEqual(lab.settings.configure.filter((s) => s.property).map((s) => s.property), ['labId', 'tool', 'toolVersion'])
+  assert.deepEqual(lab.settings.configure.filter((s) => s.property).map((s) => s.property), ['labId', 'tool', 'toolLab', 'toolVersion'])
   assert.deepEqual(lab.designSystem, { primary: false, accent: false })
   assert.equal(goal.gizmo.requiresParent, 'cyber-lab')
   assert.ok(goal.settings.configure.some((s) => s.property === 'answer'))

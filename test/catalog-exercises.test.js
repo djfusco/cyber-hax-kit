@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CATALOG } from '../src/data/catalog.js'
-import { DEFAULT_LAB_ORIGIN, TOOL_PATHS, labToExercise } from '../src/convert-lab.js'
+import { DEFAULT_LAB_ORIGIN, TOOL_LABS, TOOL_PATHS, labToExercise } from '../src/convert-lab.js'
 import { readLab } from '../elements/cyber-lab/lib/model.js'
 import { checkLab } from '../elements/cyber-lab/lib/check.js'
 import { compilePattern } from '../elements/cyber-lab/lib/pattern.js'
@@ -44,6 +44,8 @@ test('every exercise reads cleanly as a <cyber-lab>, with the same lab id and go
     assert.deepEqual(x.goals.map((g) => g.id), goalsOf(lab).map((g) => g.id))
     const p = TOOL_PATHS[lab.tool]
     assert.equal(x.tool, p ? `${DEFAULT_LAB_ORIGIN}${p}` : '', `${lab.id}: the tool is on the default lab origin`)
+    // a manifest tool names its lab in the manifest's list; plain tools name none
+    assert.equal(x.toolLab, TOOL_LABS[lab.tool] || '', `${lab.id}: tool-lab`)
   }
 })
 

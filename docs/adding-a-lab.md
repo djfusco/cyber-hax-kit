@@ -93,8 +93,17 @@ The leak test scans every value of the committed fixtures as stored.
 
 A tool is a web page on a lab origin that speaks the hax-lab protocol
 ([hax-lab-protocol.md](hax-lab-protocol.md)) and serves a manifest
-(`/.well-known/hax-lab.json`). Set the lab's **Tool address** to the
-manifest. A tool that doesn't speak the protocol can still be embedded by its
+(`/.well-known/hax-lab.json`), which lists every lab on its origin. Set the
+lab's **Tool address** to the manifest and its **Tool lab** to the tool's id
+in that list (`soc` for the SOC console), and add it to `TOOL_LABS` in
+`src/convert-lab.js`.
+
+**Adding a second lab to the Kit's manifest breaks `<cyber-lab>` pages
+saved without `tool-lab`; phase 5 serves new tools from a separate origin
+unless the spec adds a default-lab rule.** The Kit's manifest (`scripts/hax-lab-manifest.mjs`) keeps listing only
+the SOC console, and pages saved before `tool-lab` existed keep working
+(`test/cyber-lab.test.js` pins this: such a page gets `lab-needed` from a
+two-lab manifest). A tool that doesn't speak the protocol can still be embedded by its
 own address, but it can't send the learner's commands, so only typed answers
 can be checked.
 

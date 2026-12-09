@@ -76,6 +76,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     super();
     this.labId = "";
     this.tool = "";
+    this.toolLab = "";
     this.toolVersion = "";
     this._lab = readLab(null);
     this._results = {};
@@ -110,6 +111,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
       ...super.properties,
       labId: { type: String, attribute: "lab-id" },
       tool: { type: String },
+      toolLab: { type: String, attribute: "tool-lab" },
       toolVersion: { type: String, attribute: "tool-version" },
       _lab: { type: Object, state: true },
       _results: { type: Object, state: true },
@@ -159,7 +161,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
 
   willUpdate(changed) {
     if (super.willUpdate) super.willUpdate(changed);
-    if (changed.has("tool") || changed.has("toolVersion")) {
+    if (changed.has("tool") || changed.has("toolLab") || changed.has("toolVersion")) {
       this._toolState = { phase: this.tool ? "waiting" : "none" };
     }
   }
@@ -260,7 +262,9 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
   // ----------------------------------------------------------------- tool
   //
   // The tool is a <lab-embed> that this element renders in its own shadow
-  // DOM, from its `tool` and `tool-version` attributes. It is runtime, not
+  // DOM, from its `tool`, `tool-lab` and `tool-version` attributes. `tool-lab`
+  // names the lab in the manifest's list; a page saved before it existed
+  // has none, which works while the manifest lists one lab. It is runtime, not
   // content: nothing about it is saved, and HAX never sees it as a block.
   // A manifest address is Tier 1 (it speaks the hax-lab protocol); any other
   // address is Tier 0, a plain embed that can't send evidence.
@@ -695,6 +699,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
               : html`<lab-embed
                   .manifest="${isManifestUrl(this.tool) ? this.tool : ""}"
                   .src="${isManifestUrl(this.tool) ? "" : this.tool}"
+                  .lab="${isManifestUrl(this.tool) ? this.toolLab || "" : ""}"
                   .version="${this.toolVersion || ""}"
                   .hideOutcomes="${true}"
                   @lab-embed-outcome="${this._onToolOutcome}"

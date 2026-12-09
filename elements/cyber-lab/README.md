@@ -24,6 +24,11 @@ results are feedback for the learner, not proof for anyone else.
      answers are checked. Before phase 3 a plain address still tried the
      protocol; if a page of yours relied on that, give it the tool's
      `/.well-known/hax-lab.json` address instead.
+   - **Tool lab**: which lab in the tool's description, by its id, such as
+     `soc` for the SOC console. One description lists every lab on its
+     site. Leave it empty when it lists only one. Pages saved before this
+     setting existed have none, and keep working while their tool's
+     description lists one lab.
    - **Tool version**: such as `1.2.0`, so the lab keeps working the same
      way. Leave it empty for the tool's current version.
    - **Title**: shown at the top of the lab.
@@ -104,7 +109,7 @@ trying each one. That is fine for practice. Don't use these labs for grades.
 ## How it is built (for developers)
 
 ```html
-<cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-version="1.2.0">
+<cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-lab="linux" tool-version="1.2.0">
   <h3 slot="title">Find the world-writable file</h3>
   <cyber-lab-goal goal-id="find-file" match="sha256:…" match-lab="linux-file-permissions" prompt="Which file?">Find the file anyone can write to.</cyber-lab-goal>
   <cyber-lab-goal goal-id="explain" kind="judgement">Explain why it is a risk.</cyber-lab-goal>
@@ -117,13 +122,14 @@ scaffold makes. Content stays in light DOM, so it reads as plain HTML
 without HAX. Checking needs the element's JavaScript.
 
 **The tool is a `<lab-embed>`** (`elements/lab-embed/`) that `<cyber-lab>`
-renders in its own shadow DOM from `tool` and `tool-version`. It is not
+renders in its own shadow DOM from `tool`, `tool-lab` and `tool-version`. It is not
 nested in light DOM, because it is runtime, not content: saved pages keep
 exactly the markup they had, HAX never offers it as a separate block that
 could be moved or deleted, and `tool` stays the one place the address is
 set. An address ending in `/.well-known/hax-lab.json` becomes
-`manifest`; any other address becomes `src`, a Tier 0 plain embed that
-never speaks the protocol. `<cyber-lab>` listens for `lab-embed-ready`, and
+`manifest`, with `tool-lab` as its `lab`; any other address becomes `src`,
+a Tier 0 plain embed that never speaks the protocol (and `tool-lab` is not
+used). The catalog's SOC mission names its lab: `tool-lab="soc"`. `<cyber-lab>` listens for `lab-embed-ready`, and
 on Check my progress calls the embed's `requestEvidence()`. It ignores
 `lab-embed-outcome`: what the tool says about itself is shown under the
 tool, never counted.
@@ -144,9 +150,16 @@ tool, never counted.
 | `lib/strings.js` | English chrome for `this.t`. |
 | `lib/*.haxProperties.json` | HAX settings, slots and `demoSchema`. |
 
-The element imports `labs/shared/` by relative path. Packaging it for Make
-(a build that bundles those, or the element moving into HAX core) is still
-open: QUESTIONS 11 and 12 in hax-cyber-platform.
+The element imports `labs/shared/` by relative path. A site carries it in
+`custom/build/custom.es6.js` (`docs/packaging-elements.md`).
+
+**Not going into HAX core yet** (Bryan, haxtheweb/issues#3494). In core,
+HAX would ship a bring-your-own-key store: "Remember my key" keeps the key
+where anything on the site's address can read it, and on Make every site
+shares that address. It would also ship its own xAPI recording. Both need
+deciding first. And it imports `labs/shared/` from outside its folder, so it
+needs packaging as a normal element. Lab manifests go into `iframe-loader`
+instead (haxtheweb/issues#3496).
 
 ### Security rules
 
@@ -213,7 +226,8 @@ open: QUESTIONS 11 and 12 in hax-cyber-platform.
   allow-same-origin`, as `iframe-loader` does, and `credentialless` on a
   cross-origin isolated page. A tool on the site's own origin is refused,
   and so are `blob:` and other non-web addresses. `allow` is
-  `clipboard-write`, plus `local-network-access` only when the manifest says
+  `clipboard-write`, plus `local-network-access; local-network;
+  loopback-network` only when the tool's entry in its manifest says
   `needs.localAI: true`. The learner sees what the tool says it needs and
   presses Start the lab before it loads. See `elements/lab-embed/README.md`.
 - **Goal ids are keys.** Results and answers are looked up with

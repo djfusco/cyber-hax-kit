@@ -3,8 +3,10 @@
 A lab tool (a terminal, a log console, any browser app) runs in an iframe on
 its own origin. The page around it is the student's site, on a different
 origin. The two talk over `postMessage`, using `labs/shared/hax-lab.js`. The
-contract is `specs/lab-embed.md` in hax-cyber-platform. This page covers the
-lab side, which is the part you write.
+contract is moving to a public spec, haxtheweb/lab-schema, being drafted now
+with the manifest shape below (we follow its draft, pinned in
+`vendor/lab-schema`). This page covers the lab side, which is the part you
+write.
 
 ## What the protocol is for
 
@@ -86,7 +88,7 @@ From `LIMITS` in `hax-lab.js`, in characters:
 | notes | 20,000 |
 | all evidence together | 60,000 |
 | outcome evidence | 1,000 |
-| goals in `ready` | 50, with labels up to 200 |
+| goals in `ready` | 50, each with a label (required, up to 200) |
 
 Text past a cap is left out, and the page is told how much (`cut`), so it can
 say so. Keep your evidence well inside the caps: the newest work matters most.
@@ -97,7 +99,9 @@ say so. Keep your evidence well inside the caps: the newest work matters most.
 - It ignores every message whose origin or source window is not the expected
   one.
 - It strips control characters, bidi marks and overrides, zero-width
-  characters and the Unicode line separators from all text.
+  characters, the Unicode line separators and lone surrogates from all
+  text. Caps count UTF-16 code units (JavaScript's `length`).
+- A `ready` with a goal that has no label, or an empty one, is dropped.
 - It checks every incoming message strictly. Unknown types are dropped.
   Unknown fields are left out. A known field with the wrong type drops the
   whole message.
@@ -109,7 +113,11 @@ In a HAX page the host side is `<lab-embed>` (`elements/lab-embed/`): it
 reads your manifest, shows the learner what your lab says it needs, frames
 it when they press Start the lab, and calls `connectLab` for you.
 `<cyber-lab>` uses it for its tool. Read its README for what it takes from
-your manifest (`size`, `needs`, `versions`, `protocol`).
+your lab's entry in the manifest (`size`, `needs`, `versions`, `protocol`).
+
+HAX itself will read lab manifests in `iframe-loader`, the block that already
+embeds pages (haxtheweb/issues#3496). Until that lands, `<lab-embed>` is our
+reference implementation of the host side.
 
 `connectLab(iframe, { labOrigin, context, onOutcome })` is for the page. It
 waits for `ready`, sends `context`, and gives you `requestEvidence()`, which
@@ -131,14 +139,60 @@ untrusted text and show it with `textContent`, never `innerHTML`.
 
 ## The manifest (Tier 1)
 
-Each tool also serves `/.well-known/hax-lab.json`, as `application/json` with
-`Access-Control-Allow-Origin: *`. The SOC console's is built by
-`scripts/hax-lab-manifest.mjs`, checked by `labs/shared/hax-lab-manifest.js`,
-and written by `scripts/build-pages.mjs`. Its origin is a build setting:
-`--origin`, then `LAB_ORIGIN`, then the Vercel address. The lab's own
-addresses (`url`, `versions`, `icon`) must be on the manifest's origin.
-`<lab-embed>` checks the pinned version's address again, after the version
-goes into `versions`. `needs` describes the current `version`, and
-`needs.network` lists at most 20 entries. Host your lab on its own
-registrable domain, and don't rely on forms, pop-ups, dialogs or downloads
-inside the frame (`elements/lab-embed/README.md`, "For lab developers").
+Each lab origin serves one manifest at `/.well-known/hax-lab.json`, as
+`application/json` with `Access-Control-Allow-Origin: *`. **It lists the
+origin's labs** (Bryan, haxtheweb/issues#3494), the way `kit-supplier.json`
+lists many Kits. The public spec, haxtheweb/lab-schema, is being drafted
+with this same shape; our checks follow its draft (`vendor/lab-schema`).
+
+```json
+{ "haxLab": 1,
+  "publisher": { "name": "Cyber HAX Kit", "url": "https://github.com/djfusco/cyber-hax-kit" },
+  "labs": [ { "id": "soc", "name": "SOC console", "version": "0.1.0",
+              "url": "https://<lab origin>/labs/soc/", "protocol": [1], "…": "…" } ] }
+```
+
+- **Each lab entry** has `id`, `name`, `description`, `icon`, `author`,
+  `license`, `cost`, `version`, `url`, `versions`, `size`, `needs`,
+  `protocol` and `goals`. At most 100 labs, each `id` unique.
+- **A page names its lab** by the manifest's address and the lab's `id`
+  (`<lab-embed lab="soc">`, `<cyber-lab tool-lab="soc">`). With only one lab
+  listed, the id may be left out.
+- **What gets loaded stays on the origin.** `url`, `versions` (after the
+  version goes in) and `icon` must be on the manifest's origin.
+  `<lab-embed>` checks the pinned version's address again.
+- **Reference links may point anywhere.** `publisher.url`, `author.url` and
+  `license.url` are links people read, so any https address will do.
+- **Other rules.** `cost` is `free`, `free-with-upgrades` or `paid`.
+  `version` is like `1.2.0` or `2.0.0-beta.1`, at most 40 characters, and a
+  pinned version must match that pattern too. Text is one line of plain
+  text, with no control, bidi or zero-width characters. `license.id` is an
+  SPDX id. `needs` describes the current `version`; `needs.network` lists at
+  most 20 internet origins (the learner's own computer is `needs.localAI`),
+  with no repeats. At most 50 goals.
+- **Draft 0** (`"haxLab": 0`, one lab at the top level) is still read, as a
+  one-lab list, so the sites already made with it keep working. It is read
+  with the version 1 rules, so a draft-0 manifest with control characters
+  in its text, or a `license.id` that isn't SPDX, is now refused.
+- **A page without a lab id works only while one lab is listed.** With two
+  or more, a host doesn't guess: the page gets `lab-needed`. The spec says a
+  publisher should not add a lab to a one-lab manifest that is already in
+  use, and asks whether a manifest could name a default lab.
+
+The Kit's own manifest is built by `scripts/hax-lab-manifest.mjs`, checked
+by `labs/shared/hax-lab-manifest.js` (strictly: unknown fields are refused
+for our own), and written by `scripts/build-pages.mjs`. Its origin is a
+build setting: `--origin`, then `LAB_ORIGIN`, then the Vercel address. It
+lists the SOC console only, as `soc`. The Linux terminal and CyberChef are
+left out until phase 5 makes them speak the protocol; until then they are
+plain (Tier 0) embeds.
+
+**Adding a second lab to the Kit's manifest breaks `<cyber-lab>` pages
+saved without `tool-lab`; phase 5 serves new tools from a separate origin
+unless the spec adds a default-lab rule.**
+
+Host your lab on its own registrable domain, and don't rely on forms,
+pop-ups, dialogs or downloads inside the frame (`elements/lab-embed/README.md`,
+"For lab developers"). The HAX team will host the default lab origin on its
+own registrable domain (name to follow); until then the tools stay on
+`cyber-hax-kit.vercel.app`.

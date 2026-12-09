@@ -14,7 +14,7 @@
 //   labs/linux/                           the browser Linux terminal (static export)
 //   labs/cyberchef/                       CyberChef (pinned release, checksum checked)
 //   labs/soc-docker/local-ai-cyberlab.zip the real Docker lab, to download
-//   .well-known/hax-lab.json              the SOC console's lab manifest (Tier 1)
+//   .well-known/hax-lab.json              the lab manifest (Tier 1, version 1): lists the SOC console
 //   .well-known/kit-supplier.json         the Kit supplier definition (kit-schema), and kit-icon.svg
 import fs from 'node:fs'
 import os from 'node:os'
@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { unzipSync, zipSync } from '../vendor/fflate.js'
 import { SCENARIOS } from '../src/data/facts.js'
-import { labOrigin, socManifest } from './hax-lab-manifest.mjs'
+import { labOrigin, labManifest } from './hax-lab-manifest.mjs'
 import { ICON_PATH, KIT_ICON_SVG, SUPPLIER_PATH, kitSupplier } from '../src/kit-supplier.js'
 import { MANIFEST_PATH, validateManifest } from '../labs/shared/hax-lab-manifest.js'
 
@@ -121,13 +121,13 @@ if (keepLinux) {
 
 copy('labs/linux/SOURCES.md', 'labs/linux/SOURCES.md')
 
-// 6. the SOC console's lab manifest, checked before it is written. It lives at
+// 6. the lab manifest (version 1, the SOC console only), checked before it is written. It lives at
 //    the origin's root; with --base the host must serve it from there.
 {
   const origin = labOrigin({ flag: opt('--origin', '') })
   const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-  const manifest = socManifest({ origin, base, version })
-  const check = validateManifest(manifest, `${origin}${MANIFEST_PATH}`)
+  const manifest = labManifest({ origin, base, version })
+  const check = validateManifest(manifest, `${origin}${MANIFEST_PATH}`, { strict: true })
   if (!check.ok) throw new Error(`hax-lab.json: ${check.errors.join('; ')}`)
   fs.mkdirSync(path.join(dist, '.well-known'), { recursive: true })
   fs.writeFileSync(path.join(dist, '.well-known/hax-lab.json'), `${JSON.stringify(manifest, null, 2)}\n`)

@@ -53,7 +53,7 @@ test('exerciseHtml moves only the tool attribute, and only from the default lab 
   const p = (url) => ({ kit: kitLinks(url) })
   assert.equal(exerciseHtml(p(), 'crypto-basics'), EXERCISES['crypto-basics'].html.trim(), 'default Kit: unchanged')
   const local = exerciseHtml(p('http://127.0.0.1:5173/'), 'suspicious-account')
-  assert.match(local, /^<cyber-lab lab-id="suspicious-account" tool="http:\/\/127\.0\.0\.1:5173\/\.well-known\/hax-lab\.json">/)
+  assert.match(local, /^<cyber-lab lab-id="suspicious-account" tool="http:\/\/127\.0\.0\.1:5173\/\.well-known\/hax-lab\.json" tool-lab="soc">/)
   assert.equal(local.replace(/tool="[^"]*"/, ''), EXERCISES['suspicious-account'].html.trim().replace(/tool="[^"]*"/, ''), 'everything else as authored')
   // an author who points a lab at another tool keeps it
   const other = { kit: kitLinks('https://k.example/') }

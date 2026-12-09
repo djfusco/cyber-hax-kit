@@ -120,7 +120,7 @@ export class LabSession {
    * Resolve the lab. Returns the new state. `autoStart` is true when the
    * author's opt-in applies (mayStartWithoutAsking); the caller then mounts.
    */
-  async resolve({ manifest = '', version = '', src = '', startWithoutAsking = false } = {}) {
+  async resolve({ manifest = '', lab = '', version = '', src = '', startWithoutAsking = false } = {}) {
     this.close()
     const gen = ++this._gen
     this.outcomes = {}
@@ -130,7 +130,7 @@ export class LabSession {
     }
     this._set({ phase: 'resolving' })
     const r = await resolveLab(
-      { manifest, version, src },
+      { manifest, lab, version, src },
       { pageOrigin: this.win.location.origin, ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}) },
     )
     if (gen !== this._gen) return this.state
