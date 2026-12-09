@@ -253,7 +253,7 @@ else {
       try {
         const page = await browser.newPage()
         const errors = []
-        page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))
+        page.on('pageerror', (e) => errors.push(`${e.message.slice(0, 160)} (${page.url().replace(/^https?:\/\/[^/]+/, '')})`))
         for (const [slug, id] of Object.entries(EXERCISES)) {
           for (const scheme of ['light', 'dark']) {
             for (const width of [360, 1280]) {
@@ -304,7 +304,8 @@ else {
             // a page saved before tool-lab existed
             if (drop) { lab.removeAttribute('tool-lab'); await lab.updateComplete }
             const embed = () => lab.shadowRoot.querySelector('lab-embed')
-            for (let i = 0; i < 60 && !(embed() && embed()._state && embed()._state.phase === 'ask'); i++) await new Promise((r) => setTimeout(r, 250))
+            const want = drop ? '' : toolLab
+            for (let i = 0; i < 60 && !(embed() && embed().lab === want && embed()._state && embed()._state.phase === 'ask' && embed()._key && JSON.parse(embed()._key).lab === want); i++) await new Promise((r) => setTimeout(r, 250))
             const e = embed()
             const st = e && e._state
             if (!st || st.phase !== 'ask') return { toolLab, why: `phase ${st && st.phase} ${st && st.error}` }
