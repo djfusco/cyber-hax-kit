@@ -107,7 +107,7 @@ const embeddedLocal = (hi) => localV4(hi >> 8, hi & 255)
  * the lab spec's rules.mjs (test/lab-schema.test.js checks both).
  */
 export function isLocalHost(hostname) {
-  const h = String(hostname).toLowerCase().replace(/\.$/, '')
+  const h = String(hostname).toLowerCase().replace(/\.+$/, '')
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
   if (m) return localV4(Number(m[1]), Number(m[2]))

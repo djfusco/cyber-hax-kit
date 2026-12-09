@@ -86,7 +86,7 @@ test('what the spec refuses, our validator refuses too', () => {
 
 // the same list through our check and the spec's: the same answer for each
 const ADDRESSES = {
-  local: ['https://localhost', 'https://localhost.', 'https://app.localhost', 'https://foo.local', 'https://foo.local.', 'https://127.0.0.1', 'https://10.1.2.3', 'https://172.16.0.1', 'https://192.168.1.1',
+  local: ['https://localhost', 'https://localhost.', 'https://localhost..', 'https://127.0.0.1..', 'https://app.localhost', 'https://foo.local', 'https://foo.local.', 'https://127.0.0.1', 'https://10.1.2.3', 'https://172.16.0.1', 'https://192.168.1.1',
     'https://169.254.169.254', 'https://100.64.0.1', 'https://0.0.0.0', 'https://224.0.0.1', 'https://239.255.255.250', 'https://255.255.255.255', 'https://[::]', 'https://[::1]', 'https://[::7f00:1]',
     'https://[fc00::1]', 'https://[fd12:3456::1]', 'https://[fe80::1]', 'https://[fec0::]', 'https://[ff02::1]', 'https://[::ffff:7f00:1]', 'https://[::ffff:c0a8:1]', 'https://[64:ff9b::a00:1]', 'https://[64:ff9b::7f00:1]', 'https://[2002:c0a8:101::]', 'https://[2002:7f00:1::1]'],
   internet: ['https://openrouter.ai', 'https://example.com.', 'https://localhost.example.com', 'https://local.example.com', 'https://8.8.8.8', 'https://172.32.0.1', 'https://192.169.0.1', 'https://100.128.0.1',
