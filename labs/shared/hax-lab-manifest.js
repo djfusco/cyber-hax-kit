@@ -4,8 +4,8 @@
 // Version 1: one manifest per origin lists its labs (Bryan, haxtheweb/issues#3494),
 // the way kit-supplier.json lists many Kits:
 //   { "haxLab": 1, "publisher": { "name", "url" }, "labs": [ { "id", "name", ... } ] }
-// The public spec, haxtheweb/lab-schema, is being drafted with this shape;
-// these rules follow its draft (vendor/lab-schema, PINNED.json), and
+// The public spec, haxtheweb/lab-schema, has this shape; these rules
+// follow it (vendor/lab-schema, PINNED.json), and
 // test/lab-schema.test.js checks our own manifest against its schema and rules.
 //
 // validateManifest(manifest, manifestUrl, { strict }) returns

@@ -2,7 +2,7 @@
   "repo": "https://github.com/haxtheweb/lab-schema",
   "commit": "8765ef4887426c02b1dd1a8c6f05c25b8e0a7c5a",
   "draft": true,
-  "note": "A draft of haxtheweb/lab-schema (branch spec/v1), not yet public. Re-pin once the repository is public.",
+  "note": "haxtheweb/lab-schema is public. Pinned to the head of its PR #1 (spec/v1), not yet merged. Re-pin to main once Bryan merges it.",
   "license": "Apache-2.0",
   "files": {
     "hax-lab.schema.json": "28028990ccbcc7d8416695d846579c111b2870d5ae2265c9a897caa348f80d89",

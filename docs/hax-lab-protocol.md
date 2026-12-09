@@ -3,9 +3,9 @@
 A lab tool (a terminal, a log console, any browser app) runs in an iframe on
 its own origin. The page around it is the student's site, on a different
 origin. The two talk over `postMessage`, using `labs/shared/hax-lab.js`. The
-contract is moving to a public spec, haxtheweb/lab-schema, being drafted now
-with the manifest shape below (we follow its draft, pinned in
-`vendor/lab-schema`). This page covers the lab side, which is the part you
+contract is the public spec [haxtheweb/lab-schema](https://github.com/haxtheweb/lab-schema)
+(version 1, in review in its PR #1), with the manifest shape below. We pin it in
+`vendor/lab-schema`. This page covers the lab side, which is the part you
 write.
 
 ## What the protocol is for
@@ -142,8 +142,8 @@ untrusted text and show it with `textContent`, never `innerHTML`.
 Each lab origin serves one manifest at `/.well-known/hax-lab.json`, as
 `application/json` with `Access-Control-Allow-Origin: *`. **It lists the
 origin's labs** (Bryan, haxtheweb/issues#3494), the way `kit-supplier.json`
-lists many Kits. The public spec, haxtheweb/lab-schema, is being drafted
-with this same shape; our checks follow its draft (`vendor/lab-schema`).
+lists many Kits. The public spec, haxtheweb/lab-schema, has this same shape,
+and our checks follow it (`vendor/lab-schema`).
 
 ```json
 { "haxLab": 1,
