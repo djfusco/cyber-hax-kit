@@ -106,7 +106,11 @@ function groupsV6(v6) {
  * never lists these; reaching them is only needs.localAI.
  */
 export function isLocalHost(hostname) {
-  const h = String(hostname).toLowerCase().replace(/\.+$/, "");
+  // trailing dots trimmed without a regex, so a long run of dots stays linear
+  let h = String(hostname).toLowerCase();
+  let end = h.length;
+  while (end > 0 && h[end - 1] === ".") end--;
+  h = h.slice(0, end);
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) {
     return true;
   }

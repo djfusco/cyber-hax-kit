@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Host names are checked in linear time.** `isLocalHost` trimmed a host
+  name's trailing dots with `/\.+$/`, which is quadratic on a long run of dots
+  that isn't at the end. A host name comes from a manifest another site wrote,
+  so it now trims with a loop, as Bryan did in the spec (haxtheweb/lab-schema
+  4a6b03a, found by CodeQL). `vendor/lab-schema` is re-pinned to that commit,
+  and a test checks both copies on 50,000 dots.
 - **Lab manifest version 1** (cyber-hax-kit#13, haxtheweb/issues#3494). One
   manifest per origin lists its labs: `{ "haxLab": 1, "publisher", "labs" }`.
   Pages name a lab with `<lab-embed lab>` or `<cyber-lab tool-lab>`; the id

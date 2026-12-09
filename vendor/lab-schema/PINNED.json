@@ -1,11 +1,11 @@
 {
   "repo": "https://github.com/haxtheweb/lab-schema",
-  "commit": "8765ef4887426c02b1dd1a8c6f05c25b8e0a7c5a",
+  "commit": "4a6b03ab8535e8513f7f302af682a4547d1d93ea",
   "draft": true,
-  "note": "haxtheweb/lab-schema is public. Pinned to the head of its PR #1 (spec/v1), not yet merged. Re-pin to main once Bryan merges it.",
+  "note": "haxtheweb/lab-schema is public. Pinned to the head of its PR #1 (spec/v1), not yet merged; Bryan's 4a6b03a trims trailing dots without a regex. Re-pin to main once he merges it.",
   "license": "Apache-2.0",
   "files": {
     "hax-lab.schema.json": "28028990ccbcc7d8416695d846579c111b2870d5ae2265c9a897caa348f80d89",
-    "rules.mjs": "e96e605963040342732333c174bd5a1da8e9066b21a237c80e8ef1f4481dea5f"
+    "rules.mjs": "f0d01e1c1e302e300d4d2bf0e70b1a5a1b3ac173ff94596143a98decd962ac39"
   }
 }

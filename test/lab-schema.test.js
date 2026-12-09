@@ -110,3 +110,19 @@ test('local addresses: our check and the spec\'s rules give the same answer for 
     }
   }
 })
+
+// A host name comes from a manifest another site wrote. Trimming its trailing
+// dots must stay linear: /\.+$/ is quadratic on a long run of dots that isn't
+// at the end (CodeQL, fixed in lab-schema 4a6b03a). Both checks, same input.
+test('a long run of dots in a host name is checked in linear time, ours and the spec\'s', () => {
+  const dots = '.'.repeat(50000)
+  for (const host of [`a${dots}b`, `x${dots}`, `${dots}localhost`]) {
+    for (const [who, check] of [['ours', isLocalHost], ['the spec\'s', specLocal]]) {
+      const t = performance.now()
+      check(host)
+      assert.ok(performance.now() - t < 500, `${who} took too long on ${host.length} characters`)
+    }
+  }
+  assert.equal(isLocalHost(`localhost${dots}`), true)
+  assert.equal(specLocal(`localhost${dots}`), true)
+})
