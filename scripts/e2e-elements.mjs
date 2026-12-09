@@ -4,7 +4,9 @@
 //   node scripts/e2e-elements.mjs           Make (browser.hax.cloud) and, with
 //                                           HAXCMS_BOILERPLATE, a static published copy
 //   HAXCMS_BOILERPLATE=<haxcms-nodejs>/src/boilerplate/site  the boilerplate the
-//                                           static copy is built from (ghpages.html)
+//                                           static copy is built from (ghpages.html);
+//                                           haxcms-nodejs v26.12.0 or later, whose
+//                                           ghpages.html says HAXCMSContext="published"
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ SHOTS=screenshots/wizard-elements
 //   CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks   lets Make (https) reach a local Kit
 //
@@ -224,6 +226,14 @@ await step('Make', async () => {
 if (!BOILERPLATE) console.log('SKIP  static copy: set HAXCMS_BOILERPLATE to haxcms-nodejs src/boilerplate/site')
 else {
   await step('static', async () => {
+    // Before haxcms-nodejs v26.12.0 (7a0de886f), ghpages.html said
+    // HAXCMSContext="php". Every page of the static copy then loaded
+    // ../../system/api/v1/session/connection-settings as a script, which a
+    // static host answers with a 404 or, on a host that serves index.html for
+    // a route, an HTML page: "Unexpected token '<'" on every page.
+    const shell = fs.readFileSync(path.join(BOILERPLATE, 'ghpages.html'), 'utf8')
+    const context = (shell.match(/HAXCMSContext\s*=\s*["']([^"']*)["']/) || [])[1]
+    check('static: the boilerplate\'s ghpages.html says HAXCMSContext="published"', context === 'published', context === 'published' ? '' : `it says "${context}"; HAXCMS_BOILERPLATE is older than haxcms-nodejs v26.12.0, update it`)
     const { buildSite } = await import('../src/build-site.js')
     const out = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'kit-static-'))
     try {
@@ -233,7 +243,7 @@ else {
         fs.mkdirSync(path.dirname(path.join(out, p)), { recursive: true })
         fs.writeFileSync(path.join(out, p), v)
       }
-      const gh = fs.readFileSync(path.join(BOILERPLATE, 'ghpages.html'), 'utf8').replaceAll('{{ title }}', siteJson.title).replaceAll('{{ hexCode }}', '#001e44').replaceAll('{{ metaDescription }}', '').replaceAll('{{ socialImage }}', '').replace(/\{%[^%]*%\}/g, '')
+      const gh = shell.replaceAll('{{ title }}', siteJson.title).replaceAll('{{ hexCode }}', '#001e44').replaceAll('{{ metaDescription }}', '').replaceAll('{{ socialImage }}', '').replace(/\{%[^%]*%\}/g, '')
       fs.writeFileSync(path.join(out, 'index.html'), gh)
       fs.writeFileSync(path.join(out, '404.html'), gh)
       const types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.png': 'image/png', '.css': 'text/css', '.svg': 'image/svg+xml' }
@@ -254,6 +264,11 @@ else {
         const page = await browser.newPage()
         const errors = []
         page.on('pageerror', (e) => errors.push(`${e.message.slice(0, 160)} (${page.url().replace(/^https?:\/\/[^/]+/, '')})`))
+        // a script answered with a page (a 404 page, or index.html for a route)
+        const htmlScripts = new Set()
+        page.on('response', (r) => {
+          if (r.request().resourceType() === 'script' && /html/.test(r.headers()['content-type'] || '')) htmlScripts.add(`${r.url().replace(/^https?:\/\/127\.0\.0\.1:5197/, '')} (on ${page.url().replace(/^https?:\/\/[^/]+/, '')})`)
+        })
         for (const [slug, id] of Object.entries(EXERCISES)) {
           for (const scheme of ['light', 'dark']) {
             for (const width of [360, 1280]) {
@@ -328,6 +343,7 @@ else {
         await page.screenshot({ path: path.join(SHOTS, 'static-soc-connected.png') })
         const old = await soc(true)
         check('static SOC: a page saved without tool-lab still gets the SOC console (one lab listed)', old.resolvedLab === 'soc' && old.started && old.ready, JSON.stringify({ lab: old.lab, resolvedLab: old.resolvedLab, ready: old.ready, why: old.why }))
+        check('static: no script is answered with an HTML page', !htmlScripts.size, [...htmlScripts].slice(0, 3).join(' | '))
         check('static: no page errors', !errors.length, errors.slice(0, 3).join(' | '))
         await page.close()
       } finally {

@@ -245,12 +245,17 @@ code" badge.
 
 **A published static copy**
 - The haxcms-nodejs boilerplate `ghpages.html` as `index.html`, build/ from
-  cdn.hax.cloud.
+  cdn.hax.cloud. It must be v26.12.0 or later. Before that, `ghpages.html`
+  said `HAXCMSContext="php"`, so every page of a static copy loaded
+  `system/api/v1/session/connection-settings` as a script. A static host
+  answers that with a 404, or with a page ("Unexpected token '<'"). The check
+  names an older boilerplate instead of failing on that page error.
 - Each exercise renders with its goals in light and dark, at 360px and
   1280px, with one lit and no sideways scroll at 360px.
 - axe-core 4.10.2 (WCAG 2.0 and 2.1 A/AA) finds no violations inside
   `<cyber-lab>`.
-- Check my progress runs, and there are no page errors.
+- Check my progress runs, no script is answered with an HTML page, and there
+  are no page errors.
 
 **Open in HAX with `kit`**
 - Make fetched `/.well-known/kit-supplier.json` and showed it in the dialog
