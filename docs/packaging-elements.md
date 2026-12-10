@@ -174,8 +174,8 @@ carries them.
 
 ## Open in HAX, the Kit, and lineage
 
-- **Our own sender.** Make's `open-in-hax.js` forwards `kit` but not
-  `lineage`, so the wizard uses its own hax-handoff v1 sender,
+- **Our own sender.** The wizard uses its own hax-handoff v1 sender rather
+  than load Make's `open-in-hax.js` into its page at run time,
   `src/handoff.js`. It follows the spec's sender rules, and
   `test/kit-spec.test.js` checks them with a fake window and validates each
   message against the pinned kit-schema (`vendor/kit-schema`, `PINNED.json`).
@@ -263,7 +263,11 @@ code" badge.
   the description, the badges "Built in your browser", "Asked you questions",
   "Carries its own code" and "Not certified", and "This site comes with its
   own code (a custom theme)" (`screenshots/wizard-elements/make-consent.png`).
-- Make doesn't show `lineage` yet; its `handoff.js` doesn't read it.
+- Make reads `lineage` since haxtheweb/haxcms-browser#65 (Dec 9). Its
+  dialog shows "Made by Cyber HAX Kit, licensed Apache-2.0", and the new
+  site keeps the lineage in `_config/lineage.json`. Our entry passes Make's
+  checks: its `source` is on the Kit's origin, `license.url` is set, and
+  Apache-2.0 allows derivatives.
 - Locally this needs `CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks`.
   Chrome blocks an https page from reaching `http://127.0.0.1`, and that
   blocks the supplier fetch and the Kit's lab frames. The deployed Kit is
