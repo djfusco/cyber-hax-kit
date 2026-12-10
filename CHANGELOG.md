@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Make shows the Kit's lineage.** Since haxtheweb/haxcms-browser#65, Make
+  reads `lineage` from an offer, shows "Made by …, licensed …" and keeps it
+  in the new site. The Kit already sent it, so only the docs change. The
+  Kit keeps its own sender rather than load Make's `open-in-hax.js` at run
+  time.
 - **Host names are checked in linear time.** `isLocalHost` trimmed a host
   name's trailing dots with `/\.+$/`, which is quadratic on a long run of dots
   that isn't at the end. A host name comes from a manifest another site wrote,

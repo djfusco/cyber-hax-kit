@@ -1,7 +1,7 @@
 // Open in HAX, the Kit's own sender (hax-handoff v1, kit-schema SPEC.md).
 //
-// Make's open-in-hax.js forwards `kit` but not `lineage`, so the Kit sends
-// the messages itself, following the same rules:
+// The Kit sends the messages itself rather than load Make's open-in-hax.js
+// into its page at run time. It follows the same rules:
 // - post only to the Workbench's origin, never "*";
 // - take messages only from the tab it opened, and only from that origin;
 // - send the zip only after consent with allowed: true, and only once;
