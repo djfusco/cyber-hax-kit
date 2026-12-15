@@ -1,0 +1,8 @@
+{
+  "repo": "https://github.com/haxtheweb/webcomponents",
+  "commit": "c29b3350af4db03f25c3b078068db79c0fd895ae",
+  "license": "Apache-2.0",
+  "files": {
+    "wc-registry.json": "4a5adb8b16c7242cf43503d0fdae76b83fc690e99ab3e3f164b5b3233659c42d"
+  }
+}

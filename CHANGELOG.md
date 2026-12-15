@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **The no-code output is now also a file Kit.** `packs/cyber-lab-site-embeds/`
+  is a `kind: pack` plugin with one skeleton: the site the wizard builds with
+  its default answers (every lab embedded, no code of its own).
+  `npm run build:pack` writes it from the wizard's builder (`src/pack.js`),
+  and a test fails if the committed pack drifts. The About page's picture is
+  text there, because a skeleton has no agreed way to carry files yet.
+- **Kit checks** (`tools/kit-check`, `npm run check:kit`): HAX's own
+  hax-plugin-check (manifest, targets, frontend), pinned to a commit of
+  haxtheweb/haxcms-plugins, plus what a Kit adds from haxtheweb/issues#3463:
+  declarative only, only plugins, elements and themes HAX ships, a licence
+  that allows derivatives (ShareAlike warns), lineage, no keys or personal
+  details, a valid skeleton and choices, and a structural test site through
+  hax-site-check. Content accessibility is still a TODO (hax-a11y-audit).
+  CI runs the tests and the checks on every pull request.
 - **Make shows the Kit's lineage.** Since haxtheweb/haxcms-browser#65, Make
   reads `lineage` from an offer, shows "Made by …, licensed …" and keeps it
   in the new site. The Kit already sent it, so only the docs change. The

@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "name": "good-pack",
+    "machineName": "good-pack",
+    "description": "A two-page starter.",
+    "version": "0.1.0",
+    "type": "skeleton",
+    "useCaseTitle": "Good pack",
+    "category": ["Course"],
+    "tags": [],
+    "attributes": []
+  },
+  "choices": [
+    { "id": "courseName", "label": "Course name", "type": "text", "default": "My course" },
+    { "id": "extras", "label": "Pages", "type": "pages", "options": [{ "value": "item-more", "label": "More" }], "default": ["item-more"] }
+  ],
+  "site": {
+    "name": "good-pack",
+    "description": "A two-page starter.",
+    "theme": "clean-one",
+    "license": "by-nd",
+    "settings": { "lang": "en-US", "publishPagesOn": true }
+  },
+  "build": {
+    "type": "skeleton",
+    "structure": "from-skeleton",
+    "items": [
+      {
+        "id": "item-start",
+        "title": "Start here",
+        "slug": "start-here",
+        "order": 0,
+        "parent": null,
+        "indent": 0,
+        "content": "<h2>Welcome to {{choices.courseName}}</h2><p>Read <a href=\"more\">more</a>.</p><stop-note status=\"info\" title=\"Tip\"><p slot=\"message\">Try every button.</p></stop-note>",
+        "metadata": { "published": true, "hideInMenu": false, "tags": [] }
+      },
+      {
+        "id": "item-more",
+        "title": "More",
+        "slug": "more",
+        "order": 1,
+        "parent": null,
+        "indent": 0,
+        "content": "<p>More to read.</p>",
+        "metadata": { "published": true, "hideInMenu": false, "tags": [] }
+      }
+    ],
+    "files": []
+  }
+}

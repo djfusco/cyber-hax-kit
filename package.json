@@ -20,9 +20,13 @@
     "sync:labs": "node scripts/sync-labs.mjs",
     "check:checker": "node scripts/check-checker.mjs",
     "diagrams": "node scripts/render-diagrams.mjs",
-    "precheck": "node scripts/build-catalog.mjs && node scripts/build-elements.mjs --check && npm test && node scripts/build-zips.mjs --check"
+    "build:pack": "node scripts/build-pack.mjs",
+    "check:kit": "node tools/kit-check/kit-check.mjs",
+    "precheck": "node scripts/build-catalog.mjs && node scripts/build-elements.mjs --check && node scripts/build-pack.mjs --check && npm test && node tools/kit-check/kit-check.mjs && node scripts/build-zips.mjs --check"
   },
   "devDependencies": {
+    "@haxtheweb/haxcms-plugin-spec": "github:haxtheweb/haxcms-plugins#06e657c277ae1fe0edb4500d16de7001db3b27a0",
+    "@haxtheweb/json-outline-schema-spec": "github:haxtheweb/json-outline-schema#e06cfbdf264b12d292158a4fec935b65f495a45d",
     "@haxtheweb/user-action": "26.11.0",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",

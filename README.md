@@ -62,6 +62,8 @@ npm install
 npm start             # builds dist/ and serves it at http://127.0.0.1:5173/
 npm test              # builds the catalog, then unit tests: no network, no model calls
 npm run build:zips    # every preset through HAX's own hax-site-check
+npm run build:pack    # the default site as a file Kit, in packs/
+npm run check:kit     # the Kit checks on every pack (tools/kit-check)
 node scripts/e2e.mjs --hax   # real Chrome: the labs, and a site in HAX
 ```
 
@@ -76,7 +78,10 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 | `src/` | The pure builders (answers in, site and config out), the content, the facts |
 | `catalog/` | The skills and missions (`exercise.html`, `lineage.json`, fixtures; `lab.yaml` is retired), compiled by `npm run build:catalog` |
 | `elements/` | `<cyber-lab>` and `<lab-embed>`, and `site-build/`, which `npm run build:elements` bundles into the site's own code |
+| `packs/cyber-lab-site-embeds/` | The no-code output as a file Kit (`kind: pack`), built from the wizard's builder by `npm run build:pack` |
+| `tools/kit-check/` | The Kit checks: hax-plugin-check plus what a Kit adds (haxtheweb/issues#3463) |
 | `vendor/kit-schema/` | The Kit spec's schemas, pinned (`PINNED.json`), for the tests |
+| `vendor/hax-registry/` | HAX's element registry (`wc-registry.json`), pinned, for the Kit checks |
 | `labs/runner/`, `labs/progress/`, `labs/shared/` | The lab runner, My progress, and the shared modules (hashing, assessment, progress, AI settings, the catalog validator) |
 | `labs/soc/` | The in-browser SOC console: `engine.js` (SPL subset), `guardrails.js` (port of `security.py`), `tools.js` (the five MCP tools), `ai.js` (tool loop), the UI, and `data/` |
 | `labs/linux/` | The terminal, copied from ai-polylab, plus the Kit's patch and the GPL source offer (`SOURCES.md`) |
