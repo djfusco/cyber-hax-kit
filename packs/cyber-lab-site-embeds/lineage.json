@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Cyber HAX Kit: Cyber lab site",
+    "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/packs/cyber-lab-site-embeds",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "modified": false,
+    "date": "2026-12-15",
+    "generator": {
+      "name": "Cyber HAX Kit (scripts/build-pack.mjs)",
+      "url": "https://github.com/djfusco/cyber-hax-kit"
+    }
+  }
+]

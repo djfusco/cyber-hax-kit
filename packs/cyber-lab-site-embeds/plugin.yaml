@@ -1,0 +1,19 @@
+# The Cyber HAX Kit's no-code output as a file Kit. Written by
+# scripts/build-pack.mjs from the wizard's own builder; do not edit by hand.
+specVersion: "0.1.0"
+id: cyber-lab-site-embeds
+uuid: 5c518712-d99d-4bc8-aee1-69b15292f622
+title: "Cyber lab site"
+description: "Hands-on cyber labs: skills and missions, each embedded in its page from the Cyber HAX Kit. The site carries no code of its own."
+version: 26.12.0
+kind: pack
+category: content
+tags: [cyber, labs, course]
+icon: icons:verified-user
+license: Apache-2.0
+redistribution: allowed
+staticCapable: true
+docs:
+  readme: README.md
+  agents: AGENTS.md
+  help: https://github.com/djfusco/cyber-hax-kit
