@@ -4,7 +4,7 @@
 // takes the site. Pure, so the tests validate it against the pinned schema.
 
 import { HAX, KIT } from './data/facts.js'
-import { LAB_KIT_ID, LAB_KIT_LISTED_NAME, LAB_KIT_PATH } from './lab-kit/lab-kit.js'
+import { LAB_KIT_ID, LAB_KIT_LISTED_NAME, LAB_KIT_PATH, LAB_KIT_THEME } from './lab-kit/lab-kit.js'
 
 /**
  * The Kits this supplier offers. The first two are the Cyber Kit Generator's,
@@ -77,7 +77,7 @@ export function kitSupplier(kitBase = KIT.defaultUrl) {
       description: 'A course site of hands-on cyber labs for a range of levels. Pick the levels, labs and weeks; every lab is an embedded page from this Kit, and every lab comes along as a template to add later. The site carries no code of its own.',
       kind: 'hosted',
       url: new URL(LAB_KIT_PATH, base).href,
-      includes: { theme: HAX.theme.element, customCode: false, plugins: [], choices: true },
+      includes: { theme: LAB_KIT_THEME.element, customCode: false, plugins: [], choices: true },
     }],
   }
 }

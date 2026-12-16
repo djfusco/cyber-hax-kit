@@ -12,7 +12,7 @@ import fc from 'fast-check'
 import Ajv2020 from 'ajv/dist/2020.js'
 import { KIT_IDS, KIT_ICON_SVG, kitIdFor, kitSupplier, supplierAddress } from '../src/kit-supplier.js'
 import { offerMessage, openInHax, siteLineage } from '../src/handoff.js'
-import { LAB_KIT_ID, LAB_KIT_NAME, LAB_KIT_PATH } from '../src/lab-kit/lab-kit.js'
+import { LAB_KIT_ID, LAB_KIT_NAME, LAB_KIT_PATH, LAB_KIT_THEME } from '../src/lab-kit/lab-kit.js'
 import { EXERCISES } from '../src/data/exercises.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { HAX } from '../src/data/facts.js'
@@ -55,7 +55,7 @@ test('the supplier definition is valid and honest', () => {
     assert.equal(new URL(def.identity.icon).origin, origin, 'the icon is on the supplier origin')
     assert.deepEqual(def.kits.map((k) => k.id).sort(), Object.values(KIT_IDS).sort(), 'every Kit')
     for (const kit of def.kits) {
-      assert.equal(kit.includes.theme, HAX.theme.element)
+      assert.equal(kit.includes.theme, kit.id === LAB_KIT_ID ? LAB_KIT_THEME.element : HAX.theme.element)
       // a Kit must not use more than its supplier declares
       for (const cap of ['customCode', 'choices']) if (kit.includes[cap]) assert.equal(def.capabilities[cap].available, true, cap)
       if (kit.includes.plugins.length) assert.equal(def.capabilities.plugins.available, true)

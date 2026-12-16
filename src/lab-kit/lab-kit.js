@@ -13,6 +13,12 @@ export const LAB_KIT_ID = 'cybersecurity-lab-kit'
 export const LAB_KIT_NAME = 'Cybersecurity Lab Kit'
 // its name in the supplier definition: Make shows a Kit's name followed by "Kit"
 export const LAB_KIT_LISTED_NAME = 'Cybersecurity Lab'
+/**
+ * The theme its sites use: Clean One, HAX's course theme (and the one HAX's
+ * own Online Course skeleton uses). Its menu runs down the left, so a course
+ * with many pages and labs fits; a top-bar theme breaks the titles apart.
+ */
+export const LAB_KIT_THEME = Object.freeze({ element: 'clean-one', path: '@haxtheweb/clean-one/clean-one.js', name: 'Clean One' })
 /** Where the Kit's page lives, under the Kit's base. */
 export const LAB_KIT_PATH = 'lab-kit/'
 

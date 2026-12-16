@@ -26,6 +26,12 @@ starting points and the HAX connector.
 
 ## What a site holds
 
+The theme is **Clean One**, HAX's course theme: the menu runs down the left,
+with previous and next arrows. A top-bar theme breaks a course's many page
+titles apart (Dave, 2026-12-16). The orientation pages sit under Start here,
+so the top level stays at eight items.
+
+
 - **Core pages:** Start here (with a note for the instructor), How the labs
   work, Rules of engagement, Syllabus and schedule.
 - **Labs:** the ones at the chosen levels, less any the instructor unticks.

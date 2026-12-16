@@ -87,6 +87,8 @@ test('every site passes HAX\'s own site checker, and its pages and parents line 
       if (item.parent) assert.ok(ids.has(item.parent), `${item.slug}'s parent exists`)
     }
     assert.equal(siteJson.metadata.generator.name, LAB_KIT_NAME)
+    assert.equal(siteJson.metadata.theme.element, 'clean-one', 'a side-menu course theme')
+    assert.ok(siteJson.items.filter((i) => !i.parent).length <= 8, 'a short top-level menu')
     assert.ok(LICENSES.some((l) => l.id === siteJson.license))
   }
 })

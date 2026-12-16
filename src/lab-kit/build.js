@@ -11,7 +11,7 @@ import { itemId, siteName } from '../build-site.js'
 import { labPage, myProgressPage, sectionPage } from '../content/catalog-pages.js'
 import { aiPage, aiSettingsPage } from '../content/know.js'
 import { licensesPage, notebookPage } from '../content/notebook.js'
-import { LAB_KIT_NAME, plan as makePlan } from './lab-kit.js'
+import { LAB_KIT_NAME, LAB_KIT_THEME, plan as makePlan } from './lab-kit.js'
 import { helpIndexPage, howLabsWorkPage, rulesPage, startPage, syllabusPage } from './pages.js'
 import { templateFiles, templates } from './templates.js'
 
@@ -24,9 +24,11 @@ export function outline(plan) {
   const missions = plan.labs.filter((id) => LAB_INFO[id].kind === 'mission')
   const ai = plan.parts.terminal || plan.parts.soc
   const tree = [
-    page('start-here', 'Start here', 'What this course is, and where to begin.', startPage(plan)),
-    page('how-the-labs-work', 'How the labs work', 'What a lab is, how it is checked, and what to do when stuck.', howLabsWorkPage(plan)),
-    page('rules-of-engagement', 'Rules of engagement', 'Practise only on these labs, never on real systems.', rulesPage(plan)),
+    // the orientation pages sit under Start here, so the menu stays short
+    page('start-here', 'Start here', 'What this course is, and where to begin.', startPage(plan), [
+      page('how-the-labs-work', 'How the labs work', 'What a lab is, how it is checked, and what to do when stuck.', howLabsWorkPage(plan)),
+      page('rules-of-engagement', 'Rules of engagement', 'Practise only on these labs, never on real systems.', rulesPage(plan)),
+    ]),
     page('syllabus', 'Syllabus and schedule', 'Which lab is in which week.', syllabusPage(plan)),
   ]
   if (skills.length) tree.push(page('skills', 'Skills', 'Guided labs that teach one tool or technique.', sectionPage(plan, 'skill'), skills.map((id) => labPage(plan, id, page))))
@@ -86,7 +88,7 @@ export function buildLabKitSite(answers, options = {}) {
         created: now,
         updated: now,
       },
-      theme: { element: HAX.theme.element, path: HAX.theme.path, name: HAX.theme.name, variables: {} },
+      theme: { ...LAB_KIT_THEME, variables: {} },
       node: { fields: {} },
       build: { version: HAX.buildVersion, structure: 'course', type: 'own' },
       generator: { ...GENERATOR },
