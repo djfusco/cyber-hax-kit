@@ -9,7 +9,7 @@ import { checker, HAX_ELEMENTS, HTML_ELEMENTS, tagsIn } from './_helpers.js'
 import { zipFiles } from '../src/zip.js'
 import { siteName } from '../src/build-site.js'
 import { ALL_LAB_IDS as LAB_IDS, LAB_INFO, labSlug } from '../src/kit.js'
-import { DEFAULTS, LABS_BY_LEVEL, LAB_KIT_ID, LAB_KIT_NAME, LAB_KIT_PATH, LEVELS, LICENSES, MAX_WEEKS, labsForLevels, normalizeAnswers, plan, schedule } from '../src/lab-kit/lab-kit.js'
+import { DEFAULTS, LABS_BY_LEVEL, LAB_KIT_ID, LAB_KIT_LISTED_NAME, LAB_KIT_NAME, LAB_KIT_PATH, LEVELS, LICENSES, MAX_WEEKS, labsForLevels, normalizeAnswers, plan, schedule } from '../src/lab-kit/lab-kit.js'
 import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { TEMPLATE_ID, TEMPLATE_INDEX, templateLocation } from '../src/lab-kit/templates.js'
 import { KIT_IDS, kitSupplier } from '../src/kit-supplier.js'
@@ -162,7 +162,7 @@ test('the supplier lists the Lab Kit, with no code, at its own page on the Kit o
   for (const base of ['https://cyber-hax-kit.vercel.app/', 'http://127.0.0.1:5173/', 'https://example.github.io/kit/']) {
     const kit = kitSupplier(base).kits.find((k) => k.id === KIT_IDS.labKit)
     assert.equal(kit.id, LAB_KIT_ID)
-    assert.equal(kit.name, LAB_KIT_NAME)
+    assert.equal(kit.name, LAB_KIT_LISTED_NAME, 'Make shows it as "Cybersecurity Lab Kit"')
     assert.equal(kit.includes.customCode, false)
     assert.equal(kit.url, new URL(LAB_KIT_PATH, base).href)
   }

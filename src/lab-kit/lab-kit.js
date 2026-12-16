@@ -11,6 +11,8 @@ import { ALL_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
 
 export const LAB_KIT_ID = 'cybersecurity-lab-kit'
 export const LAB_KIT_NAME = 'Cybersecurity Lab Kit'
+// its name in the supplier definition: Make shows a Kit's name followed by "Kit"
+export const LAB_KIT_LISTED_NAME = 'Cybersecurity Lab'
 /** Where the Kit's page lives, under the Kit's base. */
 export const LAB_KIT_PATH = 'lab-kit/'
 
