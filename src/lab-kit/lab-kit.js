@@ -7,7 +7,7 @@
 // Kit, so a site it makes carries no code of its own. Every lab also comes
 // along as a template, so an instructor can add one later in the editor.
 
-import { LAB_IDS, LAB_INFO } from '../kit.js'
+import { ALL_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
 
 export const LAB_KIT_ID = 'cybersecurity-lab-kit'
 export const LAB_KIT_NAME = 'Cybersecurity Lab Kit'

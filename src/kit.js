@@ -34,8 +34,15 @@ export const AI_CHOICES = [
 const RUNS = { terminal: 'In your site: a Linux terminal in the page', soc: 'In your site: a SOC console in the page', cyberchef: 'In your site, with CyberChef in the page', none: 'In your site' }
 const sorted = [...CATALOG].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'skill' ? -1 : 1) || (a.order || 999) - (b.order || 999) || a.title.localeCompare(b.title))
 
+// Which Kits a lab is in: lab.yaml `kits:` lists them; a lab without it is
+// in both. The Cyber Kit Generator (this file's wizard) offers LAB_IDS; the
+// Cybersecurity Lab Kit (src/lab-kit) offers ALL_LAB_IDS.
+export const CATALOG_KITS = Object.freeze({ generator: 'cyber-kit-generator', labKit: 'cybersecurity-lab-kit' })
+const inKit = (lab, kit) => !Array.isArray(lab.kits) || lab.kits.includes(kit)
+
 // Lab order is the order they appear in a site: skills, then missions.
-export const LAB_IDS = sorted.map((l) => l.id)
+export const ALL_LAB_IDS = sorted.map((l) => l.id)
+export const LAB_IDS = sorted.filter((l) => inKit(l, CATALOG_KITS.generator)).map((l) => l.id)
 
 export const LAB_INFO = Object.fromEntries(sorted.map((l) => [l.id, {
   kind: l.kind,

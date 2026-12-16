@@ -6,6 +6,7 @@
 // unlimited attempts, and feedback that says what to do next.
 
 import { AI } from '../data/facts.js'
+import { incidentTabletop, passwordsAndHashing, spottingPhishing } from './lab-kit-labs.js'
 import { LOG_LINES, NORMAL } from '../data/log-extract.js'
 import { PRACTICE_LINES, PRACTICE_NOTE } from '../data/practice-extract.js'
 import { choice, code, collapse, h, h2, inline, markWords, note, ol, p, practiceNote, raw, selfCheck, shortAnswer, sorting, table, ul } from '../html.js'
@@ -306,6 +307,9 @@ export const socAi = {
 }
 
 export const LABS = {
+  phishing: spottingPhishing,
+  passwords: passwordsAndHashing,
+  tabletop: incidentTabletop,
   'linux-files': linuxFiles,
   'log-reading': logReading,
   'crypto-basics': cryptoBasics,

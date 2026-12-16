@@ -52,6 +52,25 @@ export const EXERCISES = {
       }
     ]
   },
+  "incident-response-tabletop": {
+    "html": "<cyber-lab lab-id=\"incident-response-tabletop\">\n  <h3 slot=\"title\">Incident response tabletop</h3>\n  <cyber-lab-goal goal-id=\"patient_zero\" match=\"sha256:851c7da8c069e280f6a07e5053110c7c3442ef307bddecbdb4a53ff8653de5f9\" match-lab=\"incident-response-tabletop\" prompt=\"Which computer did the attack start on?\">Where it started</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"next_phase\" match=\"sha256:8f08d1293912030d3f1811813fa0579598f2f611aef1f409253c4dc94314d102 sha256:5a79b9b2e1f7c5850c23f353633d40ddcfa2792fb847f236f3af3bb274195877 sha256:6018b8f4673157ce71fa37eeb9d05eb80daa3c3ec0853db571c78daceb5027ab\" match-lab=\"incident-response-tabletop\" prompt=\"You know which computers are affected. Before you remove the malware, which phase of incident response comes next? (one word)\">What comes next</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"first_call\" match=\"sha256:b201d02ef357f23734b6017d93a7d98822b93432baee65ce9cb58cbcf656a56e sha256:2546d252bc54b789ff8a71df9525e573cd649b694173a1729ff188b9c7b31e57 sha256:883bd532b8bb4ee5a8cec11d5c25e2fa792035ec9d48370a1dd932af667381ae sha256:b7045bca1932587f3bd01d0093f427a8f7446d5ea184d8f205d709b3e46e6e74 sha256:af679dfaa195cd3221e6f1fed0cfbae583574b20ca845d31a41437a902855855 sha256:02db24f10ef7d9449b0a8eb24e1b320b577438eb4da924d0152930c151ffcdea\" match-lab=\"incident-response-tabletop\" prompt=\"Who does the clinic&#39;s call list say to call first?\">Who to call first</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"notify_by\" match=\"sha256:32969db2507450bfd320ba89f00e441cd4b407c66cb36c486e756f5540f58a33 sha256:9d3c85580cf570ad60b4fbd5dfe78e690d277546fa3fdb2e8b90577805c9714f sha256:e46277a2ee3ba71deb08c8fa03d332a7bbe9e0470e7450c01230104219418922 sha256:014addd8a69686138a0a6f131ba1a98182f42bfd3b00d492d3c917df46137df4 sha256:0337289b5b9488512b27378cc7c85aecad354cfaa9111823c378c3f76d64aa40 sha256:d1d3a3011c25b7b6d7a87457b532687ab177c53f0d956a79c7827468e769d406\" match-lab=\"incident-response-tabletop\" prompt=\"By which day must the clinic tell the affected patients?\">The notification deadline</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: Where it started</summary><p>Which update describes the very first thing that went wrong, and on which computer?</p></details>\n  <details slot=\"hint\"><summary>Hint: What comes next</summary><p>The cycle goes: get ready, spot and understand it, stop it spreading, clean up and recover, then learn from it. Name the third step in one word.</p></details>\n  <details slot=\"hint\"><summary>Hint: Who to call first</summary><p>Decide what kind of incident this is first, then read the call list.</p></details>\n  <details slot=\"hint\"><summary>Hint: The notification deadline</summary><p>Find when the breach was confirmed, and count 72 hours on from it.</p></details>\n</cyber-lab>\n",
+    "lineage": [
+      {
+        "title": "Incident response tabletop",
+        "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/incident-response-tabletop/exercise.html",
+        "author": {
+          "name": "djfusco",
+          "url": "https://github.com/djfusco"
+        },
+        "license": {
+          "id": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        },
+        "date": "2026-12-16",
+        "modified": false
+      }
+    ]
+  },
   "linux-file-permissions": {
     "html": "<cyber-lab lab-id=\"linux-file-permissions\" tool=\"https://cyber-hax-kit.vercel.app/labs/linux/\">\n  <h3 slot=\"title\">Secure a file with Linux permissions</h3>\n  <cyber-lab-goal goal-id=\"directory_created\" kind=\"command\" pattern=\"\\bmkdir\\b[^\\n]*secure-data\">Create the secure-data directory</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"file_created\" kind=\"command\" pattern=\"(\\btouch\\b|&gt;\\s*\\S*|\\b(vi|nano|cat\\s*&gt;)\\b)[^\\n]*secrets\\.txt\">Create secrets.txt inside it</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"permissions_correct\" kind=\"command\" pattern=\"(^|\\n)[ \\t]*chmod[ \\t]+(0?[46]00|u=rw?,go=|u=rw?,g=,o=)[ \\t]+\\S*secrets\\.txt[ \\t]*(\\n|$)\">Make it readable and writable by the owner only</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"permissions_verified\" kind=\"command\" pattern=\"\\b(ls[ \\t]+-[a-zA-Z]*l[a-zA-Z]*|stat)\\b[^\\n]*secrets\\.txt\">Check the permissions</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: Create the secure-data directory</summary><p>The command that makes a directory is short for &quot;make directory&quot;.</p></details>\n  <details slot=\"hint\"><summary>Hint: Create secrets.txt inside it</summary><p>touch creates an empty file if it does not exist yet.</p></details>\n  <details slot=\"hint\"><summary>Hint: Make it readable and writable by the owner only</summary><p>chmod changes the mode. In number form, 6 means read and write, and 0 means nothing.</p></details>\n  <details slot=\"hint\"><summary>Hint: Check the permissions</summary><p>The long-format listing of the file, ls -l secrets.txt, shows its permission string at the start of the line.</p></details>\n</cyber-lab>\n",
     "lineage": [
@@ -86,6 +105,44 @@ export const EXERCISES = {
           "url": "https://www.apache.org/licenses/LICENSE-2.0"
         },
         "date": "2026-12-08",
+        "modified": false
+      }
+    ]
+  },
+  "passwords-and-hashing": {
+    "html": "<cyber-lab lab-id=\"passwords-and-hashing\" tool=\"https://cyber-hax-kit.vercel.app/labs/cyberchef/\">\n  <h3 slot=\"title\">Passwords and hashing</h3>\n  <cyber-lab-goal goal-id=\"wordlist_match\" match=\"sha256:b345de8bff3e92b3125f5a42f85ed84d24bce9218c83b25d66a34c4ae5e2f251\" match-lab=\"passwords-and-hashing\" prompt=\"H1 is the MD5 hash of one word in the wordlist. Which word?\">Crack H1 with the wordlist</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"h2_algorithm\" match=\"sha256:8c309b8b8b2e2a39f12f14b711963a1adb04c856b831cd33f53746b47576e064 sha256:26fe918b183856f08619abd14b9ae49fe31d1fe7ac43d6e4f7a4c3c13c4c49cb sha256:449e1f51ea6ac6c8e76571c579d0b1f3a1ec1d64ddb437710c40afb655ea0187\" match-lab=\"passwords-and-hashing\" prompt=\"H2 is the same word, hashed another way. Which algorithm made it?\">Name the algorithm behind H2</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"plain_sha256\" match=\"sha256:07e691729f8c00e60a5ad418c000418e9f6d0f858b14e52c9748a9f7abb110f9\" match-lab=\"passwords-and-hashing\" prompt=\"The first 8 characters of SHA-256 of sunshine\">Hash a password</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"salted_sha256\" match=\"sha256:99dac620be35afcbbc4b33342adb90c8c88db96f94f957543627a3fd670748bc\" match-lab=\"passwords-and-hashing\" prompt=\"The first 8 characters of SHA-256 of x7sunshine (the salt x7, then the password)\">Hash it with a salt</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: Crack H1 with the wordlist</summary><p>Put each word in CyberChef&#39;s input with the MD5 operation, and compare the output with H1.</p></details>\n  <details slot=\"hint\"><summary>Hint: Name the algorithm behind H2</summary><p>Count the characters in each hash. Every algorithm always gives the same length, whatever the input.</p></details>\n  <details slot=\"hint\"><summary>Hint: Hash a password</summary><p>Use SHA2 with size 256. Make sure the input has no space or new line after it.</p></details>\n  <details slot=\"hint\"><summary>Hint: Hash it with a salt</summary><p>Same recipe as before; only the input changes. Compare the two outputs.</p></details>\n</cyber-lab>\n",
+    "lineage": [
+      {
+        "title": "Passwords and hashing",
+        "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/passwords-and-hashing/exercise.html",
+        "author": {
+          "name": "djfusco",
+          "url": "https://github.com/djfusco"
+        },
+        "license": {
+          "id": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        },
+        "date": "2026-12-16",
+        "modified": false
+      }
+    ]
+  },
+  "spotting-phishing": {
+    "html": "<cyber-lab lab-id=\"spotting-phishing\">\n  <h3 slot=\"title\">Spotting phishing</h3>\n  <cyber-lab-goal goal-id=\"lookalike_domain\" match=\"sha256:7b6b831c2785c04caf4f611f3838e0e996992d26affd3dc372ffc270616a838e sha256:c456effd585ae16cad94fbeca7a29b8d4915c87ed465775a67c2faa52156fe83\" match-lab=\"spotting-phishing\" prompt=\"Email B looks like it is from the college. Which domain does it really come from?\">The look-alike sender</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"real_link\" match=\"sha256:6eb311b9e9cc2e08b8d3514b42a3b11a6ca1e5d9f2397c8c8786cd92b1decf60 sha256:0f606e9d567e89d23823812c6d490ec23fa4c0b166d1bd90cd92b36a72c3f657 sha256:08d3ab35ddd33598b3fa925fbb0d85037b054744faeaf9d40e9edb07ca08e3f1\" match-lab=\"spotting-phishing\" prompt=\"Which domain does Email B&#39;s button really take you to?\">Where the button really goes</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"reply_to\" match=\"sha256:c226506f12f567a8928619b8327b9e9b8b2407defcb64a8b51b391763be2f1fe\" match-lab=\"spotting-phishing\" prompt=\"If you reply to Email C, which address gets your reply?\">Where a reply would go</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"genuine\" match=\"sha256:ff4e8dddf4cb1c28fc2638a28c9c65b211c0d6b3842d1b977fc42303aa25235d sha256:cc4bc5d168eb62a8aa4abda85fd4ec83a3a0b93ea3e074c73b9bd9e74bfbab06 sha256:29ff1f28585d997d23331c42ef94fbc900b8429309d93e362588da009297c5b5 sha256:5ef68bc96ea3c13bcb0ae6cfa8392208f62412b45c36985c0d97cd8c18fdb5fd sha256:0f23772261ee441c385ccaa0d3a6cf399b128b36be91efe7d8fc34ce567d8f71 sha256:3edab58a6e992a2957bc440be09127ee9c8ff7718a219fdb1fc7ea5eb3181731 sha256:46e8f1e713c295d6b64dbb517385488550830a333cb663992aa6efac5772473b sha256:cbf7455a0eb53449fee50f077472200067f41af819f90398ca478e0d7d259059 sha256:9e53250540d75559fe92d555e6c99d033f9cd9626ddf95498ba2c9487314335b\" match-lab=\"spotting-phishing\" prompt=\"Two of the four emails are genuine. Type their letters, for example X and Y.\">The genuine emails</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: The look-alike sender</summary><p>Read the sender&#39;s address one character at a time, and compare it with the college&#39;s own address in Email A.</p></details>\n  <details slot=\"hint\"><summary>Hint: Where the button really goes</summary><p>The words on a button can say anything. Look at the address shown when you hover over it.</p></details>\n  <details slot=\"hint\"><summary>Hint: Where a reply would go</summary><p>Look at the lines above the subject. Is there one besides From?</p></details>\n  <details slot=\"hint\"><summary>Hint: The genuine emails</summary><p>A genuine email comes from the real domain, asks for nothing secret, and does not rush you.</p></details>\n</cyber-lab>\n",
+    "lineage": [
+      {
+        "title": "Spotting phishing",
+        "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/spotting-phishing/exercise.html",
+        "author": {
+          "name": "djfusco",
+          "url": "https://github.com/djfusco"
+        },
+        "license": {
+          "id": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        },
+        "date": "2026-12-16",
         "modified": false
       }
     ]

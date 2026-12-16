@@ -5,7 +5,7 @@
 // and its HTML in _config/templates/<id>.html. A site zip import keeps them
 // ("Importing a site zip carries its site config"). They carry no files.
 
-import { LAB_IDS, LAB_INFO } from '../kit.js'
+import { ALL_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
 import { labPage } from '../content/catalog-pages.js'
 import { choice, collapse, h, h2, h3, note, p, practiceNote, selfCheck, table, ul } from '../html.js'
 

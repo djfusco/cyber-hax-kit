@@ -1,0 +1,19 @@
+{
+  "note": "Wrong answers are rejected (each is a plausible mistake).",
+  "evidence": {
+    "answers": {
+      "wordlist_match": "letmein",
+      "h2_algorithm": "md5",
+      "plain_sha256": "sunshine",
+      "salted_sha256": "x7sunshine"
+    }
+  },
+  "expect": {
+    "not_met": [
+      "wordlist_match",
+      "h2_algorithm",
+      "plain_sha256",
+      "salted_sha256"
+    ]
+  }
+}

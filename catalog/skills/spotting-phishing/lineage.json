@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Spotting phishing",
+    "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/spotting-phishing/exercise.html",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "date": "2026-12-16",
+    "modified": false
+  }
+]

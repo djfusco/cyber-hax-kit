@@ -1,0 +1,11 @@
+<cyber-lab lab-id="passwords-and-hashing" tool="https://cyber-hax-kit.vercel.app/labs/cyberchef/">
+  <h3 slot="title">Passwords and hashing</h3>
+  <cyber-lab-goal goal-id="wordlist_match" match="sha256:b345de8bff3e92b3125f5a42f85ed84d24bce9218c83b25d66a34c4ae5e2f251" match-lab="passwords-and-hashing" prompt="H1 is the MD5 hash of one word in the wordlist. Which word?">Crack H1 with the wordlist</cyber-lab-goal>
+  <cyber-lab-goal goal-id="h2_algorithm" match="sha256:8c309b8b8b2e2a39f12f14b711963a1adb04c856b831cd33f53746b47576e064 sha256:26fe918b183856f08619abd14b9ae49fe31d1fe7ac43d6e4f7a4c3c13c4c49cb sha256:449e1f51ea6ac6c8e76571c579d0b1f3a1ec1d64ddb437710c40afb655ea0187" match-lab="passwords-and-hashing" prompt="H2 is the same word, hashed another way. Which algorithm made it?">Name the algorithm behind H2</cyber-lab-goal>
+  <cyber-lab-goal goal-id="plain_sha256" match="sha256:07e691729f8c00e60a5ad418c000418e9f6d0f858b14e52c9748a9f7abb110f9" match-lab="passwords-and-hashing" prompt="The first 8 characters of SHA-256 of sunshine">Hash a password</cyber-lab-goal>
+  <cyber-lab-goal goal-id="salted_sha256" match="sha256:99dac620be35afcbbc4b33342adb90c8c88db96f94f957543627a3fd670748bc" match-lab="passwords-and-hashing" prompt="The first 8 characters of SHA-256 of x7sunshine (the salt x7, then the password)">Hash it with a salt</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: Crack H1 with the wordlist</summary><p>Put each word in CyberChef&#39;s input with the MD5 operation, and compare the output with H1.</p></details>
+  <details slot="hint"><summary>Hint: Name the algorithm behind H2</summary><p>Count the characters in each hash. Every algorithm always gives the same length, whatever the input.</p></details>
+  <details slot="hint"><summary>Hint: Hash a password</summary><p>Use SHA2 with size 256. Make sure the input has no space or new line after it.</p></details>
+  <details slot="hint"><summary>Hint: Hash it with a salt</summary><p>Same recipe as before; only the input changes. Compare the two outputs.</p></details>
+</cyber-lab>

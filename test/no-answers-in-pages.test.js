@@ -31,6 +31,7 @@ import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { LEVELS } from '../src/lab-kit/lab-kit.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
+import { HASHES_TEXT, INJECTS_TEXT, PHISHING_EMAILS, TABLETOP_BRIEFING, WORDLIST_TEXT } from '../src/data/lab-kit-evidence.js'
 import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
 import { decodeFixture } from '../labs/shared/fixture.js'
 
@@ -44,7 +45,10 @@ const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
 // Text a reader (or view-source) sees: tags removed, attribute values kept,
 // because answers have leaked through attributes (value=, data-*) before.
 const visible = (html) => decode(html.replace(/<[^>]*?\s([a-z-]+)="([^"]*)"[^>]*>/gi, (m) => ` ${[...m.matchAll(/="([^"]*)"/g)].map((x) => x[1]).join(' ')} `).replace(/<[^>]+>/g, ' '))
-const EVIDENCE = [...LOG_LINES.map((l) => `${l.id}  ${l.line}`), NORMAL]
+// and the evidence in the Cybersecurity Lab Kit's written labs (the emails,
+// the leaked hashes and wordlist, the incident briefing and updates), for the
+// same reason: the learner finds the answers in it
+const EVIDENCE = [...LOG_LINES.map((l) => `${l.id}  ${l.line}`), NORMAL, ...PHISHING_EMAILS.map((m) => m.text), HASHES_TEXT, WORDLIST_TEXT, TABLETOP_BRIEFING, ...INJECTS_TEXT]
 const withoutEvidence = (text) => EVIDENCE.reduce((t, e) => t.split(e).join(' '), text)
 
 /** Every generated file, for both outputs, every goal and AI choice, with all labs, keyed by path, plus which lab page it is. */

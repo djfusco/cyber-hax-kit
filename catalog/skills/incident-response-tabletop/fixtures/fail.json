@@ -1,0 +1,19 @@
+{
+  "note": "Wrong answers are rejected (each is a plausible mistake).",
+  "evidence": {
+    "answers": {
+      "patient_zero": "FS-01",
+      "next_phase": "eradication",
+      "first_call": "IT on-call",
+      "notify_by": "thursday"
+    }
+  },
+  "expect": {
+    "not_met": [
+      "patient_zero",
+      "next_phase",
+      "first_call",
+      "notify_by"
+    ]
+  }
+}
