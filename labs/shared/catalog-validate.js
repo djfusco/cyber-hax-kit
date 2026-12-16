@@ -8,6 +8,7 @@ export const TOOLS = ['terminal', 'soc', 'cyberchef', 'none']
 export const AI_PARTS = ['terminal', 'soc']
 export const LEVELS = ['beginner', 'intermediate', 'advanced']
 export const EVIDENCE = ['terminal', 'soc', 'answer']
+export const KITS = ['cyber-kit-generator', 'cybersecurity-lab-kit']
 const HEX = /^[0-9a-f]{64}$/
 const FORBIDDEN_KEYS = ['answer', 'answers', 'truth', 'solution', 'solutions', 'ground_truth', 'expected_answer']
 
@@ -46,6 +47,8 @@ export async function validateCatalog(labs, known) {
     if (!Number.isInteger(lab.minutes) || lab.minutes < 1) bad(lab, 'minutes must be a whole number of minutes')
     if (!TOOLS.includes(lab.tool)) bad(lab, `tool must be one of ${TOOLS.join(', ')}`)
     if (!(lab.pages === 'generated' || (typeof lab.pages === 'string' && lab.pages.startsWith('builtin:') && known.builtinPages.includes(lab.pages.slice(8))))) bad(lab, 'pages must be "generated" or builtin:<known page set>')
+    // kits: which Kits offer the lab (src/kit.js CATALOG_KITS); missing means every Kit
+    if (lab.kits !== undefined && (!Array.isArray(lab.kits) || !lab.kits.length || lab.kits.some((k) => !KITS.includes(k)))) bad(lab, `kits must be a list of ${KITS.join(', ')}`)
     const forbidden = []
     walkKeys(lab, '', forbidden)
     if (forbidden.length) bad(lab, `plain answers are not allowed (found ${forbidden.join(', ')}); store answer_sha256 instead`)

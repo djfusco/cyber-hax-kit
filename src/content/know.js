@@ -186,7 +186,7 @@ export function aiPage(plan) {
       raw(`Ollama: browse ${ext(AI.ollama.library, 'models with tools')}, then check with <code>ollama show &lt;model&gt;</code>: <em>Capabilities</em> must list <code>tools</code>. Pull it with <code>ollama pull &lt;model&gt;</code>.`),
       raw(`OpenRouter: browse ${ext(AI.openrouter.modelsUrl, 'models that support tools')} and copy the exact model id, such as <code>${AI.openrouter.model}</code>.`),
     ]),
-    p('The **Real Splunk lab** pages show where to put the model name.'),
+    plan.docker ? p('The **Real Splunk lab** pages show where to put the model name.') : '',
     plan.uses.ollama || plan.parts.terminal || plan.parts.soc ? h(
       h2('Using Ollama from a web page'),
       p(`The labs in your site (the terminal's hints and the SOC analyst) ask your local Ollama from the browser. Two one-time fixes make that work:`),

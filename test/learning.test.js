@@ -8,7 +8,7 @@ import { EVIDENCE_LIMIT, assessmentMessages, checkProgress, commandsOf, decideDe
 import { validateCatalog } from '../labs/shared/catalog-validate.js'
 import * as progress from '../labs/shared/progress.js'
 
-const KNOWN = { builtinPages: ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai'], datasets: ['suspicious-account'] }
+const KNOWN = { builtinPages: ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai', 'phishing', 'passwords', 'tabletop'], datasets: ['suspicious-account'] }
 const lab = (id) => structuredClone(CATALOG.find((l) => l.id === id))
 const cmds = (...cs) => cs.map((command) => ({ command, timestamp: '2026-12-02T10:00:00Z' }))
 

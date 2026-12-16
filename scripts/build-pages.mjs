@@ -10,6 +10,7 @@
 //
 // dist/
 //   index.html, wizard/, src/, vendor/   the wizard
+//   lab-kit/                              the Cybersecurity Lab Kit (src/lab-kit)
 //   labs/soc/                             in-browser SOC console + data/*.jsonl.gz
 //   labs/linux/                           the browser Linux terminal (static export)
 //   labs/cyberchef/                       CyberChef (pinned release, checksum checked)
@@ -46,9 +47,9 @@ fs.rmSync(dist, { recursive: true, force: true })
 fs.mkdirSync(dist, { recursive: true })
 
 // 1. the wizard
-for (const p of ['index.html', 'wizard', 'src', 'vendor']) copy(p, p)
+for (const p of ['index.html', 'wizard', 'lab-kit', 'src', 'vendor']) copy(p, p)
 fs.writeFileSync(path.join(dist, '.nojekyll'), '')
-log('wizard')
+log('wizard and the Cybersecurity Lab Kit')
 
 // 2. SOC console + its data, generated from the synced lab's own generator
 for (const f of ['index.html', 'app.js', 'soc.css', 'engine.js', 'guardrails.js', 'tools.js', 'ai.js', 'evidence.js']) copy(`labs/soc/${f}`, `labs/soc/${f}`)

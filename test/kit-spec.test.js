@@ -12,6 +12,7 @@ import fc from 'fast-check'
 import Ajv2020 from 'ajv/dist/2020.js'
 import { KIT_IDS, KIT_ICON_SVG, kitIdFor, kitSupplier, supplierAddress } from '../src/kit-supplier.js'
 import { offerMessage, openInHax, siteLineage } from '../src/handoff.js'
+import { LAB_KIT_ID, LAB_KIT_NAME, LAB_KIT_PATH, LAB_KIT_THEME } from '../src/lab-kit/lab-kit.js'
 import { EXERCISES } from '../src/data/exercises.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { HAX } from '../src/data/facts.js'
@@ -52,9 +53,9 @@ test('the supplier definition is valid and honest', () => {
     ok('kit-supplier', def)
     const origin = new URL(base).origin
     assert.equal(new URL(def.identity.icon).origin, origin, 'the icon is on the supplier origin')
-    assert.deepEqual(def.kits.map((k) => k.id).sort(), Object.values(KIT_IDS).sort(), 'two Kits')
+    assert.deepEqual(def.kits.map((k) => k.id).sort(), Object.values(KIT_IDS).sort(), 'every Kit')
     for (const kit of def.kits) {
-      assert.equal(kit.includes.theme, HAX.theme.element)
+      assert.equal(kit.includes.theme, kit.id === LAB_KIT_ID ? LAB_KIT_THEME.element : HAX.theme.element)
       // a Kit must not use more than its supplier declares
       for (const cap of ['customCode', 'choices']) if (kit.includes[cap]) assert.equal(def.capabilities[cap].available, true, cap)
       if (kit.includes.plugins.length) assert.equal(def.capabilities.plugins.available, true)
@@ -93,6 +94,15 @@ test('the offer carries kit and lineage, both on the sender origin, and validate
   assert.equal(new URL(offer.lineage.at(-1).source).origin, new URL(kitBase).origin, 'the last entry is on the sender origin')
   assert.equal(offer.lineage.at(-1).date, '2026-12-08')
   assert.equal(offer.lineage.at(-1).license.id, 'Apache-2.0')
+})
+
+test('the Cybersecurity Lab Kit\'s offer validates, and names a Kit the supplier lists with no code', () => {
+  const kit = { id: LAB_KIT_ID, name: LAB_KIT_NAME, url: new URL(LAB_KIT_PATH, kitBase).href }
+  const offer = offerMessage({ title: 'Intro to Cybersecurity', size: 4321, kitBase, generator: { name: LAB_KIT_NAME, url: kit.url }, date: Date.UTC(2026, 11, 16), customCode: false, kit })
+  ok('handoff-message', offer)
+  ok('lineage', offer.lineage)
+  lineageRules(offer.lineage)
+  assert.ok(kitSupplier(kitBase).kits.some((k) => k.id === offer.kit.id && k.includes.customCode === false && k.url === kit.url))
 })
 
 test('property: any title, size and Kit address still give a valid offer', () => {

@@ -1,0 +1,61 @@
+# A Cybersecurity Lab Kit lab (docs/cybersecurity-lab-kit.md). Only that Kit offers it.
+id: incident-response-tabletop
+kind: skill
+order: 60
+title: "Incident response tabletop"
+summary: "Lead the response to a ransomware attack at a small clinic, one update at a time: find where it started, decide what comes next, and meet the deadlines."
+level: advanced
+minutes: 45
+tool: none
+pass_score: 100
+builds_on: []
+pages: builtin:tabletop
+topics: [incident-response]
+kits: [cybersecurity-lab-kit]
+
+instructions: |
+  Read the briefing and the four updates on this lab's page, in order. Answer each question below, then talk through the discussion questions with your group.
+
+goals:
+  - id: patient_zero
+    title: "Where it started"
+    demonstration: "The learner typed the computer the attack started on."
+    weight: 25
+    evidence: answer
+    prompt: "Which computer did the attack start on?"
+    answer_sha256: ['851c7da8c069e280f6a07e5053110c7c3442ef307bddecbdb4a53ff8653de5f9']
+  - id: next_phase
+    title: "What comes next"
+    demonstration: "The learner typed the phase that follows detection and analysis."
+    weight: 25
+    evidence: answer
+    prompt: "You know which computers are affected. Before you remove the malware, which phase of incident response comes next? (one word)"
+    answer_sha256: ['8f08d1293912030d3f1811813fa0579598f2f611aef1f409253c4dc94314d102', '5a79b9b2e1f7c5850c23f353633d40ddcfa2792fb847f236f3af3bb274195877', '6018b8f4673157ce71fa37eeb9d05eb80daa3c3ec0853db571c78daceb5027ab']
+  - id: first_call
+    title: "Who to call first"
+    demonstration: "The learner typed who the call list says to call first for ransomware."
+    weight: 25
+    evidence: answer
+    prompt: "Who does the clinic's call list say to call first?"
+    answer_sha256: ['b201d02ef357f23734b6017d93a7d98822b93432baee65ce9cb58cbcf656a56e', '2546d252bc54b789ff8a71df9525e573cd649b694173a1729ff188b9c7b31e57', '883bd532b8bb4ee5a8cec11d5c25e2fa792035ec9d48370a1dd932af667381ae', 'b7045bca1932587f3bd01d0093f427a8f7446d5ea184d8f205d709b3e46e6e74', 'af679dfaa195cd3221e6f1fed0cfbae583574b20ca845d31a41437a902855855', '02db24f10ef7d9449b0a8eb24e1b320b577438eb4da924d0152930c151ffcdea']
+  - id: notify_by
+    title: "The notification deadline"
+    demonstration: "The learner typed the day the clinic must tell patients by."
+    weight: 25
+    evidence: answer
+    prompt: "By which day must the clinic tell the affected patients?"
+    answer_sha256: ['32969db2507450bfd320ba89f00e441cd4b407c66cb36c486e756f5540f58a33', '9d3c85580cf570ad60b4fbd5dfe78e690d277546fa3fdb2e8b90577805c9714f', 'e46277a2ee3ba71deb08c8fa03d332a7bbe9e0470e7450c01230104219418922', '014addd8a69686138a0a6f131ba1a98182f42bfd3b00d492d3c917df46137df4', '0337289b5b9488512b27378cc7c85aecad354cfaa9111823c378c3f76d64aa40', 'd1d3a3011c25b7b6d7a87457b532687ab177c53f0d956a79c7827468e769d406']
+
+hints:
+  - goal: patient_zero
+    text: "Which update describes the very first thing that went wrong, and on which computer?"
+  - goal: next_phase
+    text: "The cycle goes: get ready, spot and understand it, stop it spreading, clean up and recover, then learn from it. Name the third step in one word."
+  - goal: first_call
+    text: "Decide what kind of incident this is first, then read the call list."
+  - goal: notify_by
+    text: "Find when the breach was confirmed, and count 72 hours on from it."
+
+mentor:
+  help_level: 2
+  reveal_answer: false

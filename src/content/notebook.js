@@ -54,7 +54,7 @@ function portfolioPage(plan) {
 
 export function licensesPage(plan) {
   const rows = [
-    ['This site', 'Made by the Cyber Kit (Apache-2.0) as a HAX site. Your own writing is yours.', 'Shipped to you'],
+    ['This site', `Made by the ${plan.kitName || 'Cyber Kit'} (Apache-2.0) as a HAX site. Your own writing is yours.`, 'Shipped to you'],
     ['HAX', 'Apache-2.0. The editor and themes load from HAX itself.', 'Used to edit and view'],
   ]
   // the editable exercises: the site carries the lab elements as its own code

@@ -1,0 +1,19 @@
+{
+  "note": "Wrong answers are rejected (each is a plausible mistake).",
+  "evidence": {
+    "answers": {
+      "lookalike_domain": "maplevalley.example",
+      "real_link": "Keep my mailbox",
+      "reply_to": "payroll@maplevalley.example",
+      "genuine": "b and c"
+    }
+  },
+  "expect": {
+    "not_met": [
+      "lookalike_domain",
+      "real_link",
+      "reply_to",
+      "genuine"
+    ]
+  }
+}

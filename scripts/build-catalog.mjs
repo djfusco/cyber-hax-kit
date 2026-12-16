@@ -12,7 +12,7 @@ import { decodeFixture } from '../labs/shared/fixture.js'
 import { SCENARIOS } from '../src/data/facts.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const BUILTIN_PAGES = ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai']
+const BUILTIN_PAGES = ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai', 'phishing', 'passwords', 'tabletop']
 const ORDER = ['skills', 'missions']
 
 const labs = []

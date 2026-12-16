@@ -1,0 +1,61 @@
+# A Cybersecurity Lab Kit lab (docs/cybersecurity-lab-kit.md). Only that Kit offers it.
+id: passwords-and-hashing
+kind: skill
+order: 45
+title: "Passwords and hashing"
+summary: "Crack a leaked password hash with a wordlist, tell hash types apart by length, and see what a salt changes, with CyberChef."
+level: intermediate
+minutes: 30
+tool: cyberchef
+pass_score: 100
+builds_on: []
+pages: builtin:passwords
+topics: [passwords, hashing, crypto]
+kits: [cybersecurity-lab-kit]
+
+instructions: |
+  Use CyberChef and the leaked hashes on this lab's page, then type your answer for each goal below.
+
+goals:
+  - id: wordlist_match
+    title: "Crack H1 with the wordlist"
+    demonstration: "The learner typed the wordlist word whose MD5 hash is H1."
+    weight: 25
+    evidence: answer
+    prompt: "H1 is the MD5 hash of one word in the wordlist. Which word?"
+    answer_sha256: ['b345de8bff3e92b3125f5a42f85ed84d24bce9218c83b25d66a34c4ae5e2f251']
+  - id: h2_algorithm
+    title: "Name the algorithm behind H2"
+    demonstration: "The learner typed the hash algorithm that made H2."
+    weight: 25
+    evidence: answer
+    prompt: "H2 is the same word, hashed another way. Which algorithm made it?"
+    answer_sha256: ['8c309b8b8b2e2a39f12f14b711963a1adb04c856b831cd33f53746b47576e064', '26fe918b183856f08619abd14b9ae49fe31d1fe7ac43d6e4f7a4c3c13c4c49cb', '449e1f51ea6ac6c8e76571c579d0b1f3a1ec1d64ddb437710c40afb655ea0187']
+  - id: plain_sha256
+    title: "Hash a password"
+    demonstration: "The learner typed the first 8 characters of SHA-256 of sunshine."
+    weight: 25
+    evidence: answer
+    prompt: "The first 8 characters of SHA-256 of sunshine"
+    answer_sha256: ['07e691729f8c00e60a5ad418c000418e9f6d0f858b14e52c9748a9f7abb110f9']
+  - id: salted_sha256
+    title: "Hash it with a salt"
+    demonstration: "The learner typed the first 8 characters of SHA-256 of x7sunshine."
+    weight: 25
+    evidence: answer
+    prompt: "The first 8 characters of SHA-256 of x7sunshine (the salt x7, then the password)"
+    answer_sha256: ['99dac620be35afcbbc4b33342adb90c8c88db96f94f957543627a3fd670748bc']
+
+hints:
+  - goal: wordlist_match
+    text: "Put each word in CyberChef's input with the MD5 operation, and compare the output with H1."
+  - goal: h2_algorithm
+    text: "Count the characters in each hash. Every algorithm always gives the same length, whatever the input."
+  - goal: plain_sha256
+    text: "Use SHA2 with size 256. Make sure the input has no space or new line after it."
+  - goal: salted_sha256
+    text: "Same recipe as before; only the input changes. Compare the two outputs."
+
+mentor:
+  help_level: 2
+  reveal_answer: false

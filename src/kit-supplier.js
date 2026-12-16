@@ -4,9 +4,14 @@
 // takes the site. Pure, so the tests validate it against the pinned schema.
 
 import { HAX, KIT } from './data/facts.js'
+import { LAB_KIT_ID, LAB_KIT_LISTED_NAME, LAB_KIT_PATH, LAB_KIT_THEME } from './lab-kit/lab-kit.js'
 
-/** Two Kits, so the offer says honestly whether the site carries code. */
-export const KIT_IDS = Object.freeze({ exercises: 'cyber-lab-site', embeds: 'cyber-lab-site-embeds' })
+/**
+ * The Kits this supplier offers. The first two are the Cyber Kit Generator's,
+ * so its offer says honestly whether the site carries code. The third is the
+ * Cybersecurity Lab Kit (src/lab-kit), whose sites never carry code.
+ */
+export const KIT_IDS = Object.freeze({ exercises: 'cyber-lab-site', embeds: 'cyber-lab-site-embeds', labKit: LAB_KIT_ID })
 /**
  * The Kit id for a site. The no-code Kit only when the caller says false:
  * never claim less code than the zip may carry.
@@ -35,7 +40,7 @@ export function kitSupplier(kitBase = KIT.defaultUrl) {
     identity: {
       name: KIT_NAME,
       machineName: base.hostname,
-      description: 'Builds a HAX site of hands-on cyber labs in your browser: skills and missions, as embedded pages or as exercises you can edit in HAX.',
+      description: 'Builds HAX sites of hands-on cyber labs in your browser: a lab site, or a course for a range of levels.',
       icon: new URL(ICON_PATH, base).href,
       owner: 'djfusco',
       author: 'djfusco',
@@ -66,6 +71,13 @@ export function kitSupplier(kitBase = KIT.defaultUrl) {
       kind: 'hosted',
       url: base.href,
       includes: { theme: HAX.theme.element, customCode: true, plugins: [], choices: true },
+    }, {
+      id: KIT_IDS.labKit,
+      name: LAB_KIT_LISTED_NAME,
+      description: 'A course site of hands-on cyber labs for a range of levels. Pick the levels, labs and weeks; every lab is an embedded page from this Kit, and every lab comes along as a template to add later. The site carries no code of its own.',
+      kind: 'hosted',
+      url: new URL(LAB_KIT_PATH, base).href,
+      includes: { theme: LAB_KIT_THEME.element, customCode: false, plugins: [], choices: true },
     }],
   }
 }

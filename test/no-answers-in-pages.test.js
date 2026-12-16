@@ -27,8 +27,11 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { GOALS, LAB_IDS, labSlug } from '../src/kit.js'
 import { buildSite } from '../src/build-site.js'
+import { buildLabKitSite } from '../src/lab-kit/build.js'
+import { LEVELS } from '../src/lab-kit/lab-kit.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
+import { HASHES_TEXT, INJECTS_TEXT, PHISHING_EMAILS, TABLETOP_BRIEFING, WORDLIST_TEXT } from '../src/data/lab-kit-evidence.js'
 import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
 import { decodeFixture } from '../labs/shared/fixture.js'
 
@@ -42,7 +45,10 @@ const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
 // Text a reader (or view-source) sees: tags removed, attribute values kept,
 // because answers have leaked through attributes (value=, data-*) before.
 const visible = (html) => decode(html.replace(/<[^>]*?\s([a-z-]+)="([^"]*)"[^>]*>/gi, (m) => ` ${[...m.matchAll(/="([^"]*)"/g)].map((x) => x[1]).join(' ')} `).replace(/<[^>]+>/g, ' '))
-const EVIDENCE = [...LOG_LINES.map((l) => `${l.id}  ${l.line}`), NORMAL]
+// and the evidence in the Cybersecurity Lab Kit's written labs (the emails,
+// the leaked hashes and wordlist, the incident briefing and updates), for the
+// same reason: the learner finds the answers in it
+const EVIDENCE = [...LOG_LINES.map((l) => `${l.id}  ${l.line}`), NORMAL, ...PHISHING_EMAILS.map((m) => m.text), HASHES_TEXT, WORDLIST_TEXT, TABLETOP_BRIEFING, ...INJECTS_TEXT]
 const withoutEvidence = (text) => EVIDENCE.reduce((t, e) => t.split(e).join(' '), text)
 
 /** Every generated file, for both outputs, every goal and AI choice, with all labs, keyed by path, plus which lab page it is. */
@@ -63,6 +69,22 @@ function generated() {
         const text = withoutEvidence(file.endsWith('.html') ? visible(body) : body)
         pages.set(key, { file, lab: owner[file] || null, text })
       }
+    }
+  }
+  // the Cybersecurity Lab Kit's sites, every level, with every lab; its
+  // lab templates (_config/templates/cyber-lab-<id>.html) are lab pages too
+  for (const levels of [['beginner'], ['intermediate'], LEVELS.map((l) => l.id)]) {
+    const { files, siteJson } = buildLabKitSite({ title: 'Scan', levels }, { siteId: 'scan', now: 1796000000 })
+    const owner = {}
+    for (const item of siteJson.items) {
+      const lab = CATALOG.find((l) => item.slug === labSlug(l.id) || item.slug.startsWith(`${labSlug(l.id)}/`))
+      if (lab) owner[item.location] = lab.id
+    }
+    for (const lab of CATALOG) owner[`_config/templates/cyber-lab-${lab.id}.html`] = lab.id
+    for (const [file, body] of Object.entries(files)) {
+      const key = `lab-kit/${levels.join('+')}/${file}`
+      const text = withoutEvidence(file.endsWith('.html') ? visible(body) : body)
+      pages.set(key, { file, lab: owner[file] || null, text })
     }
   }
   return pages

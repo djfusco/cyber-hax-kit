@@ -26,7 +26,18 @@ const day = (date) => new Date(date).toISOString().slice(0, 10)
  * The Kit a site came from: the supplier definition on the Kit's origin, and
  * the Kit id, which says whether the site carries its own code.
  */
-export const kitRef = (kitBase, customCode) => ({ supplier: supplierAddress(kitBase), id: kitIdFor(customCode) })
+export const kitRef = (kitBase, customCode, kitId) => ({ supplier: supplierAddress(kitBase), id: kitId || kitIdFor(customCode) })
+
+/**
+ * Which Kit an offer is from: { id, name, url }. Missing means the Cyber Kit
+ * Generator at the Kit's base, whose id says whether the site carries code.
+ * A named Kit must be on the Kit's origin, like everything an offer names.
+ */
+function kitOf(kit, kitBase) {
+  if (!kit) return { id: null, name: KIT_NAME, url: kitBase }
+  if (new URL(kit.url).origin !== new URL(kitBase).origin) throw new Error('a Kit must be on the Kit\'s own origin')
+  return { id: kit.id, name: kit.name, url: kit.url }
+}
 
 /**
  * The lineage of a site the Kit builds: one entry, the site itself. It is a
@@ -34,38 +45,42 @@ export const kitRef = (kitBase, customCode) => ({ supplier: supplierAddress(kitB
  * is the Kit's own address, on the sender's origin. Where each exercise came
  * from is in catalog/**\/lineage.json and on the site's Licences page.
  */
-export function siteLineage({ title, kitBase, date, generator, customCode }) {
+export function siteLineage({ title, kitBase, date, generator, customCode, kit }) {
+  const k = kitOf(kit, kitBase)
   return [{
-    title: String(title).slice(0, 200) || KIT_NAME,
-    source: kitBase,
-    author: { name: KIT_NAME, url: kitBase },
+    title: String(title).slice(0, 200) || k.name,
+    source: k.url,
+    author: { name: k.name, url: k.url },
     license: { ...KIT_LICENSE },
     modified: false,
     date: day(date),
-    kit: kitRef(kitBase, customCode),
+    kit: kitRef(kitBase, customCode, k.id),
     generator: { name: generator.name, url: generator.url },
   }]
 }
 
-/** The offer message. customCode: whether the zip carries custom/build/custom.es6.js. */
-export function offerMessage({ title, size, kitBase, generator, date, customCode }) {
+/**
+ * The offer message. customCode: whether the zip carries custom/build/custom.es6.js.
+ * kit: { id, name, url } for a Kit other than the Cyber Kit Generator.
+ */
+export function offerMessage({ title, size, kitBase, generator, date, customCode, kit }) {
   const gen = { name: String(generator.name || '').slice(0, 100), url: String(generator.url || '') }
   return message('offer', {
     generator: gen,
     title: String(title || '').slice(0, 200),
     format: 'haxcms-zip',
     size,
-    kit: kitRef(kitBase, customCode),
-    lineage: siteLineage({ title, kitBase, date, generator: gen, customCode }),
+    kit: kitRef(kitBase, customCode, kitOf(kit, kitBase).id),
+    lineage: siteLineage({ title, kitBase, date, generator: gen, customCode, kit }),
   })
 }
 
 /**
  * Open the Workbench in a new tab and hand it the site. Call it from a click.
- * @param {{ zip: Blob, title: string, target: string, kitBase: string, generator: {name, url}, customCode: boolean, win?: Window }} o
+ * @param {{ zip: Blob, title: string, target: string, kitBase: string, generator: {name, url}, customCode: boolean, kit?: {id, name, url}, win?: Window }} o
  * @returns {Promise<{ok: boolean, name?: string, error?: string}>}
  */
-export function openInHax({ zip, title, target, kitBase, generator, customCode, win = globalThis }) {
+export function openInHax({ zip, title, target, kitBase, generator, customCode, kit, win = globalThis }) {
   const url = new URL(target)
   if (!url.searchParams.has('handoff')) url.searchParams.set('handoff', '1')
   const tab = win.open(url.href, '_blank')
@@ -91,7 +106,7 @@ export function openInHax({ zip, title, target, kitBase, generator, customCode, 
       if (isMessage(data, 'ready') && !offered) {
         if (!Array.isArray(data.versions) || !data.versions.includes(VERSION)) return end({ ok: false, error: 'import-failed' })
         offered = true
-        send(offerMessage({ title, size: zip.size, kitBase, generator, date: Date.now(), customCode }))
+        send(offerMessage({ title, size: zip.size, kitBase, generator, date: Date.now(), customCode, kit }))
       } else if (isMessage(data, 'consent') && offered && !sent) {
         // one answer per offer: a later consent can't send the zip again
         if (data.allowed === true) {

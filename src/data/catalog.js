@@ -223,6 +223,106 @@ export const CATALOG = [
     }
   },
   {
+    "id": "incident-response-tabletop",
+    "kind": "skill",
+    "order": 60,
+    "title": "Incident response tabletop",
+    "summary": "Lead the response to a ransomware attack at a small clinic, one update at a time: find where it started, decide what comes next, and meet the deadlines.",
+    "level": "advanced",
+    "minutes": 45,
+    "tool": "none",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:tabletop",
+    "topics": [
+      "incident-response"
+    ],
+    "kits": [
+      "cybersecurity-lab-kit"
+    ],
+    "instructions": "Read the briefing and the four updates on this lab's page, in order. Answer each question below, then talk through the discussion questions with your group.\n",
+    "goals": [
+      {
+        "id": "patient_zero",
+        "title": "Where it started",
+        "demonstration": "The learner typed the computer the attack started on.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which computer did the attack start on?",
+        "answer_sha256": [
+          "851c7da8c069e280f6a07e5053110c7c3442ef307bddecbdb4a53ff8653de5f9"
+        ]
+      },
+      {
+        "id": "next_phase",
+        "title": "What comes next",
+        "demonstration": "The learner typed the phase that follows detection and analysis.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "You know which computers are affected. Before you remove the malware, which phase of incident response comes next? (one word)",
+        "answer_sha256": [
+          "8f08d1293912030d3f1811813fa0579598f2f611aef1f409253c4dc94314d102",
+          "5a79b9b2e1f7c5850c23f353633d40ddcfa2792fb847f236f3af3bb274195877",
+          "6018b8f4673157ce71fa37eeb9d05eb80daa3c3ec0853db571c78daceb5027ab"
+        ]
+      },
+      {
+        "id": "first_call",
+        "title": "Who to call first",
+        "demonstration": "The learner typed who the call list says to call first for ransomware.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Who does the clinic's call list say to call first?",
+        "answer_sha256": [
+          "b201d02ef357f23734b6017d93a7d98822b93432baee65ce9cb58cbcf656a56e",
+          "2546d252bc54b789ff8a71df9525e573cd649b694173a1729ff188b9c7b31e57",
+          "883bd532b8bb4ee5a8cec11d5c25e2fa792035ec9d48370a1dd932af667381ae",
+          "b7045bca1932587f3bd01d0093f427a8f7446d5ea184d8f205d709b3e46e6e74",
+          "af679dfaa195cd3221e6f1fed0cfbae583574b20ca845d31a41437a902855855",
+          "02db24f10ef7d9449b0a8eb24e1b320b577438eb4da924d0152930c151ffcdea"
+        ]
+      },
+      {
+        "id": "notify_by",
+        "title": "The notification deadline",
+        "demonstration": "The learner typed the day the clinic must tell patients by.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "By which day must the clinic tell the affected patients?",
+        "answer_sha256": [
+          "32969db2507450bfd320ba89f00e441cd4b407c66cb36c486e756f5540f58a33",
+          "9d3c85580cf570ad60b4fbd5dfe78e690d277546fa3fdb2e8b90577805c9714f",
+          "e46277a2ee3ba71deb08c8fa03d332a7bbe9e0470e7450c01230104219418922",
+          "014addd8a69686138a0a6f131ba1a98182f42bfd3b00d492d3c917df46137df4",
+          "0337289b5b9488512b27378cc7c85aecad354cfaa9111823c378c3f76d64aa40",
+          "d1d3a3011c25b7b6d7a87457b532687ab177c53f0d956a79c7827468e769d406"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "patient_zero",
+        "text": "Which update describes the very first thing that went wrong, and on which computer?"
+      },
+      {
+        "goal": "next_phase",
+        "text": "The cycle goes: get ready, spot and understand it, stop it spreading, clean up and recover, then learn from it. Name the third step in one word."
+      },
+      {
+        "goal": "first_call",
+        "text": "Decide what kind of incident this is first, then read the call list."
+      },
+      {
+        "goal": "notify_by",
+        "text": "Find when the breach was confirmed, and count 72 hours on from it."
+      }
+    ],
+    "mentor": {
+      "help_level": 2,
+      "reveal_answer": false
+    }
+  },
+  {
     "id": "linux-file-permissions",
     "kind": "skill",
     "order": 20,
@@ -384,6 +484,198 @@ export const CATALOG = [
       {
         "goal": "exfil_destination",
         "text": "Look at the firewall line with the biggest bytes_out."
+      }
+    ],
+    "mentor": {
+      "help_level": 2,
+      "reveal_answer": false
+    }
+  },
+  {
+    "id": "passwords-and-hashing",
+    "kind": "skill",
+    "order": 45,
+    "title": "Passwords and hashing",
+    "summary": "Crack a leaked password hash with a wordlist, tell hash types apart by length, and see what a salt changes, with CyberChef.",
+    "level": "intermediate",
+    "minutes": 30,
+    "tool": "cyberchef",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:passwords",
+    "topics": [
+      "passwords",
+      "hashing",
+      "crypto"
+    ],
+    "kits": [
+      "cybersecurity-lab-kit"
+    ],
+    "instructions": "Use CyberChef and the leaked hashes on this lab's page, then type your answer for each goal below.\n",
+    "goals": [
+      {
+        "id": "wordlist_match",
+        "title": "Crack H1 with the wordlist",
+        "demonstration": "The learner typed the wordlist word whose MD5 hash is H1.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "H1 is the MD5 hash of one word in the wordlist. Which word?",
+        "answer_sha256": [
+          "b345de8bff3e92b3125f5a42f85ed84d24bce9218c83b25d66a34c4ae5e2f251"
+        ]
+      },
+      {
+        "id": "h2_algorithm",
+        "title": "Name the algorithm behind H2",
+        "demonstration": "The learner typed the hash algorithm that made H2.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "H2 is the same word, hashed another way. Which algorithm made it?",
+        "answer_sha256": [
+          "8c309b8b8b2e2a39f12f14b711963a1adb04c856b831cd33f53746b47576e064",
+          "26fe918b183856f08619abd14b9ae49fe31d1fe7ac43d6e4f7a4c3c13c4c49cb",
+          "449e1f51ea6ac6c8e76571c579d0b1f3a1ec1d64ddb437710c40afb655ea0187"
+        ]
+      },
+      {
+        "id": "plain_sha256",
+        "title": "Hash a password",
+        "demonstration": "The learner typed the first 8 characters of SHA-256 of sunshine.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "The first 8 characters of SHA-256 of sunshine",
+        "answer_sha256": [
+          "07e691729f8c00e60a5ad418c000418e9f6d0f858b14e52c9748a9f7abb110f9"
+        ]
+      },
+      {
+        "id": "salted_sha256",
+        "title": "Hash it with a salt",
+        "demonstration": "The learner typed the first 8 characters of SHA-256 of x7sunshine.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "The first 8 characters of SHA-256 of x7sunshine (the salt x7, then the password)",
+        "answer_sha256": [
+          "99dac620be35afcbbc4b33342adb90c8c88db96f94f957543627a3fd670748bc"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "wordlist_match",
+        "text": "Put each word in CyberChef's input with the MD5 operation, and compare the output with H1."
+      },
+      {
+        "goal": "h2_algorithm",
+        "text": "Count the characters in each hash. Every algorithm always gives the same length, whatever the input."
+      },
+      {
+        "goal": "plain_sha256",
+        "text": "Use SHA2 with size 256. Make sure the input has no space or new line after it."
+      },
+      {
+        "goal": "salted_sha256",
+        "text": "Same recipe as before; only the input changes. Compare the two outputs."
+      }
+    ],
+    "mentor": {
+      "help_level": 2,
+      "reveal_answer": false
+    }
+  },
+  {
+    "id": "spotting-phishing",
+    "kind": "skill",
+    "order": 35,
+    "title": "Spotting phishing",
+    "summary": "Inspect four emails like a security analyst: find the look-alike sender, the hidden link and the reply that goes somewhere else.",
+    "level": "beginner",
+    "minutes": 25,
+    "tool": "none",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:phishing",
+    "topics": [
+      "phishing",
+      "email"
+    ],
+    "kits": [
+      "cybersecurity-lab-kit"
+    ],
+    "instructions": "Read the four emails on this lab's page, then answer each question below. Your answers are checked here and saved to your progress.\n",
+    "goals": [
+      {
+        "id": "lookalike_domain",
+        "title": "The look-alike sender",
+        "demonstration": "The learner typed the domain Email B really comes from.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Email B looks like it is from the college. Which domain does it really come from?",
+        "answer_sha256": [
+          "7b6b831c2785c04caf4f611f3838e0e996992d26affd3dc372ffc270616a838e",
+          "c456effd585ae16cad94fbeca7a29b8d4915c87ed465775a67c2faa52156fe83"
+        ]
+      },
+      {
+        "id": "real_link",
+        "title": "Where the button really goes",
+        "demonstration": "The learner typed the domain behind Email B's button.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which domain does Email B's button really take you to?",
+        "answer_sha256": [
+          "6eb311b9e9cc2e08b8d3514b42a3b11a6ca1e5d9f2397c8c8786cd92b1decf60",
+          "0f606e9d567e89d23823812c6d490ec23fa4c0b166d1bd90cd92b36a72c3f657",
+          "08d3ab35ddd33598b3fa925fbb0d85037b054744faeaf9d40e9edb07ca08e3f1"
+        ]
+      },
+      {
+        "id": "reply_to",
+        "title": "Where a reply would go",
+        "demonstration": "The learner typed the address a reply to Email C goes to.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "If you reply to Email C, which address gets your reply?",
+        "answer_sha256": [
+          "c226506f12f567a8928619b8327b9e9b8b2407defcb64a8b51b391763be2f1fe"
+        ]
+      },
+      {
+        "id": "genuine",
+        "title": "The genuine emails",
+        "demonstration": "The learner typed the letters of the two genuine emails.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Two of the four emails are genuine. Type their letters, for example X and Y.",
+        "answer_sha256": [
+          "ff4e8dddf4cb1c28fc2638a28c9c65b211c0d6b3842d1b977fc42303aa25235d",
+          "cc4bc5d168eb62a8aa4abda85fd4ec83a3a0b93ea3e074c73b9bd9e74bfbab06",
+          "29ff1f28585d997d23331c42ef94fbc900b8429309d93e362588da009297c5b5",
+          "5ef68bc96ea3c13bcb0ae6cfa8392208f62412b45c36985c0d97cd8c18fdb5fd",
+          "0f23772261ee441c385ccaa0d3a6cf399b128b36be91efe7d8fc34ce567d8f71",
+          "3edab58a6e992a2957bc440be09127ee9c8ff7718a219fdb1fc7ea5eb3181731",
+          "46e8f1e713c295d6b64dbb517385488550830a333cb663992aa6efac5772473b",
+          "cbf7455a0eb53449fee50f077472200067f41af819f90398ca478e0d7d259059",
+          "9e53250540d75559fe92d555e6c99d033f9cd9626ddf95498ba2c9487314335b"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "lookalike_domain",
+        "text": "Read the sender's address one character at a time, and compare it with the college's own address in Email A."
+      },
+      {
+        "goal": "real_link",
+        "text": "The words on a button can say anything. Look at the address shown when you hover over it."
+      },
+      {
+        "goal": "reply_to",
+        "text": "Look at the lines above the subject. Is there one besides From?"
+      },
+      {
+        "goal": "genuine",
+        "text": "A genuine email comes from the real domain, asks for nothing secret, and does not rush you."
       }
     ],
     "mentor": {
