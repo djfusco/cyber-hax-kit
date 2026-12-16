@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cybersecurity Lab Kit</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231e407c' d='M16 2 4 7v8c0 7.5 5.1 13.6 12 15 6.9-1.4 12-7.5 12-15V7z'/%3E%3Cpath fill='%23fff' d='M14.5 20.5 9.8 15.8l1.9-1.9 2.8 2.8 6.8-6.8 1.9 1.9z'/%3E%3C/svg%3E">
+  <meta name="description" content="Build a HAX course site of hands-on cybersecurity labs for a range of levels. Pick the levels, labs and weeks; the Kit builds the site in your browser and opens it in HAX.">
+  <link rel="stylesheet" href="../wizard/wizard.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the form</a>
+  <header class="masthead">
+    <p class="kicker">HAX Kit</p>
+    <h1>Cybersecurity Lab Kit</h1>
+    <p class="lede">Make a <strong>course site</strong> of hands-on cybersecurity labs. Choose the levels, the labs and how many weeks. The Kit builds the site and opens it in HAX, where it is yours to edit. Every lab also comes along as a template, so you can add more later.</p>
+    <p class="privacy"><span aria-hidden="true">🔒</span> Everything happens in this browser tab. Nothing you type here is sent anywhere until you choose to open your site in HAX.</p>
+  </header>
+
+  <main id="main">
+    <form id="kit" novalidate>
+      <section aria-labelledby="s-course">
+        <h2 id="s-course">Your course</h2>
+        <div class="field">
+          <label for="title">Course title <span class="optional">(optional)</span></label>
+          <input id="title" name="title" type="text" maxlength="80" autocomplete="off" placeholder="Cybersecurity Labs">
+        </div>
+        <div class="field">
+          <label for="instructor">Instructor <span class="optional">(optional)</span></label>
+          <input id="instructor" name="instructor" type="text" maxlength="80" autocomplete="off" aria-describedby="instructor-help">
+          <p class="help" id="instructor-help">Shown on Start here and the syllabus. Leave it empty to add it later in HAX.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="s-levels">
+        <h2 id="s-levels">Levels</h2>
+        <fieldset>
+          <legend>Which levels is the course for? (choose any)</legend>
+          <div class="inline-options" id="levels"></div>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="s-labs">
+        <h2 id="s-labs">Labs</h2>
+        <fieldset>
+          <legend>Labs at those levels (untick any you do not want)</legend>
+          <div class="labs" id="labs"></div>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="s-length">
+        <h2 id="s-length">Length and licence</h2>
+        <div class="field">
+          <label for="weeks">Number of weeks</label>
+          <input id="weeks" name="weeks" type="number" min="1" max="16" step="1" value="10" inputmode="numeric" aria-describedby="weeks-help">
+          <p class="help" id="weeks-help">Week 1 is for getting started. The labs are spread over the other weeks, in order of level.</p>
+        </div>
+        <fieldset>
+          <legend>Licence for your course site</legend>
+          <div id="licenses"></div>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="s-get">
+        <h2 id="s-get">Your site</h2>
+        <div id="schedule" aria-live="polite"></div>
+        <div id="check" class="check" aria-live="polite"></div>
+        <div class="actions">
+          <button type="button" id="open-hax" class="primary" disabled>Open in HAX</button>
+          <button type="button" id="download-site" class="secondary">Download site (.zip)</button>
+        </div>
+        <p id="result" class="result" role="status" aria-live="polite"></p>
+        <details class="advanced">
+          <summary>Advanced: which HAX to open</summary>
+          <div class="field">
+            <label for="target">HAX address</label>
+            <select id="target">
+              <option value="https://browser.hax.cloud/">browser.hax.cloud (recommended)</option>
+              <option value="http://127.0.0.1:8080/haxcms-browser/">HAX on this computer (haxcms-browser, npm start)</option>
+            </select>
+            <p class="help">Open in HAX uses the HAX you pick here. The download works without any HAX.</p>
+          </div>
+        </details>
+      </section>
+    </form>
+  </main>
+
+  <footer class="foot">
+    <p>Made with <a href="https://haxtheweb.org/">HAX</a>. The Kit is Apache-2.0. Your course site carries no code of its own: each lab is an embedded page from this Kit.</p>
+  </footer>
+</body>
+</html>

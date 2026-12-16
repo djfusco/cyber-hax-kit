@@ -27,6 +27,8 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { GOALS, LAB_IDS, labSlug } from '../src/kit.js'
 import { buildSite } from '../src/build-site.js'
+import { buildLabKitSite } from '../src/lab-kit/build.js'
+import { LEVELS } from '../src/lab-kit/lab-kit.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
 import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
@@ -63,6 +65,22 @@ function generated() {
         const text = withoutEvidence(file.endsWith('.html') ? visible(body) : body)
         pages.set(key, { file, lab: owner[file] || null, text })
       }
+    }
+  }
+  // the Cybersecurity Lab Kit's sites, every level, with every lab; its
+  // lab templates (_config/templates/cyber-lab-<id>.html) are lab pages too
+  for (const levels of [['beginner'], ['intermediate'], LEVELS.map((l) => l.id)]) {
+    const { files, siteJson } = buildLabKitSite({ title: 'Scan', levels }, { siteId: 'scan', now: 1796000000 })
+    const owner = {}
+    for (const item of siteJson.items) {
+      const lab = CATALOG.find((l) => item.slug === labSlug(l.id) || item.slug.startsWith(`${labSlug(l.id)}/`))
+      if (lab) owner[item.location] = lab.id
+    }
+    for (const lab of CATALOG) owner[`_config/templates/cyber-lab-${lab.id}.html`] = lab.id
+    for (const [file, body] of Object.entries(files)) {
+      const key = `lab-kit/${levels.join('+')}/${file}`
+      const text = withoutEvidence(file.endsWith('.html') ? visible(body) : body)
+      pages.set(key, { file, lab: owner[file] || null, text })
     }
   }
   return pages

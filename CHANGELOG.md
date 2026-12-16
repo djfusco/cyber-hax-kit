@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **A second Kit: the Cybersecurity Lab Kit** (`lab-kit/`, `src/lab-kit/`,
+  docs/cybersecurity-lab-kit.md). An instructor picks levels, labs and weeks
+  and gets a course site: Start here, How the labs work, Rules of engagement,
+  Syllabus and schedule, and the labs. Every lab is an embedded page, so the
+  site carries no code; AI starts Off and each student chooses their own.
+  Every lab in the Kit, and six smaller pieces, come along as site templates
+  (`_config/templates/`), to add later in the editor. The supplier definition
+  lists it as `cybersecurity-lab-kit`, and its Open in HAX offer and lineage
+  name it.
+- The AI choices page no longer mentions the Real Splunk lab pages on a site
+  that has none (this also changes the committed pack's page).
 - **The no-code output is now also a file Kit.** `packs/cyber-lab-site-embeds/`
   is a `kind: pack` plugin with one skeleton: the site the wizard builds with
   its default answers (every lab embedded, no code of its own).
