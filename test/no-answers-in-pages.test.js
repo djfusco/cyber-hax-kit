@@ -108,8 +108,14 @@ export function regexRuns(text) {
 }
 
 /** Tokens the runner would try, every 1- to 5-word phrase, and the words inside regex-like text. */
+// A one- or two-digit number inside a longer token (a version such as
+// Apache-2.0, an address, a time) does not show that number as an answer;
+// as a word of its own it still counts. The Wireshark lab's answers are that
+// small (a packet count, a packet number).
+const smallNumber = (w) => /^\d{1,2}$/.test(w)
+
 function candidates(text) {
-  const out = new Set([...tokens(text), ...regexRuns(text)])
+  const out = new Set([...tokens(text), ...regexRuns(text).filter((w) => !smallNumber(w))])
   const words = text.split(/\s+/).filter(Boolean)
   for (let n = 1; n <= 5; n++) {
     for (let i = 0; i + n <= words.length; i++) {

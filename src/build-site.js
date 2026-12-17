@@ -3,7 +3,8 @@
 // A pure function with no DOM and no network, so the wizard and the Node tests
 // run the same code. The output is the HAXcms site folder that HAX's own
 // "Download site" produces, trimmed to what an import needs: site.json (JSON
-// Outline Schema), pages/<id>/index.html and files/. The theme is one HAX
+// Outline Schema), pages/<id>/index.html, files/ and the lab page template in
+// _config/. The theme is one HAX
 // ships. When a lab page is a <cyber-lab> exercise, the site also carries the
 // Kit's elements as its own code, custom/build/custom.es6.js, which HAXcms
 // loads on every page (docs/packaging-elements.md).
@@ -21,6 +22,8 @@ import { setupConfigure, setupIndex, setupInstall, setupStart } from './content/
 import { controlsPage } from './content/controls.js'
 import { troubleshootingPage } from './content/troubleshooting.js'
 import { licensesPage, notebookPage } from './content/notebook.js'
+import { labPageTemplate } from './lab-page-template.js'
+import { templateFiles } from './lab-kit/templates.js'
 
 /** The page tree for a plan: [{ slug, title, description, html, files, children }].
  *
@@ -127,6 +130,8 @@ export function buildSite(answers, options = {}) {
   walk(outline(plan), null, 0)
   if (carriesCode(plan)) files[CUSTOM_CODE_PATH] = CUSTOM_BUILD
   files['files/what-runs-where.png'] = base64Bytes(DIAGRAM_PNG[diagramKey(plan)])
+  // the shared lab layout, as a page template (Templates, This site, in the editor)
+  Object.assign(files, templateFiles([labPageTemplate(0)]))
 
   const siteJson = {
     id: siteId,

@@ -5,7 +5,7 @@ id: cyber-lab-site-embeds
 uuid: 5c518712-d99d-4bc8-aee1-69b15292f622
 title: "Cyber lab site"
 description: "Hands-on cyber labs: skills and missions, each embedded in its page from the Cyber HAX Kit. The site carries no code of its own."
-version: 26.12.0
+version: 26.12.1
 kind: pack
 category: content
 tags: [cyber, labs, course]

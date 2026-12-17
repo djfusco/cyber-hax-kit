@@ -1,0 +1,30 @@
+[
+  {
+    "title": "local-ai-cyberlab: Splunk, the MCP server and Open WebUI in Docker",
+    "source": "https://github.com/djfusco/local-ai-cyberlab/tree/1e441d8f11df04dbd25cfe338385089db4bda32e",
+    "date": "2026-11-30",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "modified": false
+  },
+  {
+    "title": "Search the real Splunk on your laptop",
+    "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/real-splunk-lab/exercise.html",
+    "author": {
+      "name": "djfusco",
+      "url": "https://github.com/djfusco"
+    },
+    "license": {
+      "id": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "date": "2026-12-17",
+    "modified": true
+  }
+]

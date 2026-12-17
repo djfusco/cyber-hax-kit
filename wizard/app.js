@@ -8,7 +8,8 @@
 // (src/handoff.js: Open in HAX, with the Kit and its lineage).
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
-import { AI_CHOICES, AI_PARTS, DEFAULT_ANSWERS, DOCKER_LAB, DOCKER_MISSION, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, dockerAvailability, labAvailability, labsForGoal, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { AI_CHOICES, AI_PARTS, CONNECTIONS, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, labAvailability, labsForGoal, needsText, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { applyInstallFilter } from './lab-filter.js'
 import { buildSite, carriesCode, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
@@ -134,7 +135,7 @@ function renderLabs() {
     ...group('skill', 'Skills', 'Guided labs that teach a tool or technique.'),
     ...group('mission', 'Missions', 'Problems to solve as an analyst, using your skills.'),
   )
-  renderDocker()
+  applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
 }
 
 function labRow(id) {
@@ -145,24 +146,21 @@ function labRow(id) {
   const whyId = `${cid}-why`
   const level = `${info.level[0].toUpperCase()}${info.level.slice(1)}`
   const builds = info.buildsOn.length ? ` Builds on: ${info.buildsOn.map((b) => (LAB_INFO[b] ? LAB_INFO[b].title : b)).join(', ')}.` : ''
-  return el('div', { class: `lab${av.ok ? '' : ' unavailable'}` },
-    el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: av.ok && a.labs.includes(id), disabled: !av.ok, 'aria-describedby': av.ok ? `${cid}-runs` : `${cid}-runs ${whyId}` }),
+  const described = [`${cid}-runs`, `${cid}-needs`, av.ok ? '' : whyId].filter(Boolean).join(' ')
+  return el('div', { class: `lab${av.ok ? '' : ' unavailable'}`, 'data-connection': info.connection },
+    el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: av.ok && a.labs.includes(id), disabled: !av.ok, 'aria-describedby': described }),
     el('label', { for: cid }, el('strong', { text: info.title })),
-    el('p', { class: 'runs', id: `${cid}-runs`, text: `${info.summary} ${level}, about ${info.minutes} minutes. ${info.runs}.${builds}` }),
+    el('p', { class: 'runs', id: `${cid}-runs`, text: `${info.summary} ${level}, about ${info.minutes} minutes.${builds}` }),
+    needsRow(id, `${cid}-needs`),
     av.ok ? null : el('p', { class: 'why', id: whyId, text: `Not available: ${av.reason}` }))
 }
 
-function renderDocker() {
-  const a = state.answers
-  const av = dockerAvailability(a)
-  const needsLab4 = !a.labs.includes(DOCKER_MISSION)
-  const ok = av.ok && !needsLab4
-  const reason = needsLab4 ? `Pick the mission "${LAB_INFO[DOCKER_MISSION] ? LAB_INFO[DOCKER_MISSION].title : DOCKER_MISSION}" first: the real Splunk lab is its advanced version.` : av.reason
-  $('#docker-opt').replaceChildren(el('div', { class: `lab${ok ? '' : ' unavailable'}` },
-    el('input', { type: 'checkbox', id: 'docker', name: 'docker', checked: ok && a.docker, disabled: !ok, 'aria-describedby': ok ? 'docker-runs' : 'docker-runs docker-why' }),
-    el('label', { for: 'docker' }, el('strong', { text: DOCKER_LAB.label })),
-    el('p', { class: 'runs', id: 'docker-runs', text: 'Runs: Splunk, the MCP server and Open WebUI in Docker on your laptop, with the same logs as the mission. Needs Docker Desktop and about 20 GB of disk. Every other lab runs in the site.' }),
-    ok ? null : el('p', { class: 'why', id: 'docker-why', text: `Not available: ${reason}` })))
+/** How a lab connects, and what it needs (lab.yaml), as one line. */
+function needsRow(id, rowId) {
+  const info = LAB_INFO[id]
+  return el('p', { class: 'needs', id: rowId },
+    el('span', { class: `conn conn-${info.connection}`, text: CONNECTIONS[info.connection].label }),
+    ` ${needsText(id)}`)
 }
 
 function renderSummary() {
@@ -174,7 +172,7 @@ function renderSummary() {
     ...(p.parts.soc ? [['AI for the SOC analyst', AI_CHOICES.find((c) => c.id === p.aiFor.soc).label]] : []),
     ...(p.docker ? [['AI for the real Splunk lab', AI_CHOICES.find((c) => c.id === p.aiFor.docker).label]] : []),
     ['Labs', p.labs.length ? p.labs.map((id) => LAB_INFO[id].label).join('; ') : 'None (your site will still have the guides and notebook)'],
-    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No (every lab runs in the site)'],
+    ['Real Splunk lab', p.docker ? 'Yes: setup pages and a config download are included' : 'No'],
   ]
   const table = el('table', { class: 'summary-table' }, el('caption', { class: 'help', text: 'Your site will be built for these choices.' }),
     el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('th', { scope: 'row', text: k }), el('td', { text: v })))))
@@ -230,8 +228,10 @@ $('#wizard').addEventListener('change', (e) => {
     state.splitAi = t.checked
     if (!t.checked) a.aiParts = {}
   } else if (t.name === 'aiPart') a.aiParts = { ...a.aiParts, [t.dataset.part]: t.value }
-  else if (t.name === 'docker') a.docker = t.checked
-  else if (t.name === 'asExercises') {
+  else if (t.name === 'onlyBrowser') {
+    applyInstallFilter($('#labs'), t.checked, $('#labs-shown'))
+    return
+  } else if (t.name === 'asExercises') {
     a.embedsOnly = !t.checked
     state.answers = normalizeAnswers(a)
     if (state.step === TOTAL) prepareSite()
@@ -246,8 +246,8 @@ $('#wizard').addEventListener('change', (e) => {
     return
   } else return
   state.answers = normalizeAnswers(a)
-  if (t.name !== 'labs' && t.name !== 'docker') renderLabs()
-  else if (t.name === 'labs') renderDocker()
+  if (t.name !== 'labs') renderLabs()
+  else applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
   if (t.name === 'ai' || t.name === 'splitAi' || t.name === 'aiPart') renderParts()
   if (t.name === 'os' || t.name === 'memoryGb' || t.name === 'ai' || t.name === 'appleSilicon' || t.name === 'aiPart' || t.name === 'splitAi') {
     $('#chip-field').hidden = state.answers.os !== 'macos'

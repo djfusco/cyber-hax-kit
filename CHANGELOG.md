@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- **Phase 1: one lab page, one standard.**
+  - **The library entry.** Every `lab.yaml` now says `connection` (page,
+    window or program), `needs`, `version` (from 1), `author` and
+    `license`. `build:catalog` and `convert-catalog.mjs` check them with
+    plain-language errors, and author and license must match
+    `lineage.json`. `lab.yaml` is read as untrusted text (`readLabYaml`).
+    Goal ids may use `-`, as lab-schema allows.
+  - **The shared lab layout.** Every lab page in both Kits: what you need,
+    the lab, briefing and steps, hints, practice questions, Look back. All
+    native HAX. It ships as a page template, `cyber-lab-page`, in both
+    Kits' sites, in the file Kit (`build.config.templates`) and as
+    `catalog/templates/cyber-lab-page.html`. The Lab Kit's "empty lab
+    page" template is replaced by it.
+  - **The runner** shows only the tool, the goals and Check my progress.
+    The briefing, instructions and hints it used to repeat are on the page.
+  - **Pickers.** Both Kits show each lab's connection and needs, with a
+    "Nothing to install" filter (a checkbox, announced in a live region).
+    Labs that need a program are never ticked for the learner.
+  - **The real Splunk lab is a library lab** (`real-splunk-lab`, program,
+    Cyber HAX Kit only), no longer a checkbox under the mission. Its setup
+    pages keep their addresses; `docker: true` still adds it.
+  - **New program lab: Recognize a TCP handshake in Wireshark**
+    (`tcp-handshake-wireshark`, both Kits). Its capture comes from
+    `npm run build:pcap`, with documentation addresses; answers are checked
+    by hash.
+  - The file Kit is 26.12.1.
+
 - **Lab spec version 1.** The Kit now follows haxtheweb/lab-schema version 1
   (ba022d7, pinned in `vendor/lab-schema`), no longer the draft.
   - **A lab supplier file.** The Kit serves `/.well-known/lab-supplier.json`

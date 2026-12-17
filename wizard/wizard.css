@@ -104,6 +104,13 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
 .lab .why { grid-column: 2; margin: 0; color: var(--kit-muted); font-weight: var(--ddd-font-weight-bold, 700); }
 .lab .why::before { content: "⊘ "; }
 .lab .runs { grid-column: 2; margin: 0; color: var(--kit-muted); font-size: var(--ddd-font-size-4xs, 16px); }
+.lab .needs { grid-column: 2; margin: 0; font-size: var(--ddd-font-size-4xs, 16px); overflow-wrap: anywhere; }
+/* how a lab connects: one neutral chip each; a program lab's line is solid, the others dotted */
+.conn { display: inline-block; font-weight: var(--ddd-font-weight-bold, 700); border: 1px dotted var(--kit-line); border-radius: var(--kit-radius); padding: 0 var(--kit-s2); margin-right: var(--kit-s1); color: var(--kit-accent); background: var(--kit-surface); }
+.conn-program { border-style: solid; border-color: var(--kit-primary); }
+.filter { margin: 0 0 var(--kit-s3); }
+.filter .help:empty { display: none; }
+.lab[hidden] { display: none; }
 
 .summary-table { border-collapse: collapse; width: 100%; }
 .summary-table th, .summary-table td { text-align: left; padding: var(--kit-s2); border-bottom: 1px solid var(--kit-line); vertical-align: top; }

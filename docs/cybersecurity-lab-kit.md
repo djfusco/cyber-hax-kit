@@ -40,10 +40,14 @@ so the top level stays at eight items.
   settings if they want it, and every lab works without it.
 - **My progress, My notebook, AI settings, Help** (AI choices, Licences):
   the Cyber Kit Generator's own pages, shared.
+- **Program labs** (the Wireshark lab) are offered but start unticked: the
+  instructor ticks them if students can install the program. The picker shows
+  each lab's connection and needs, with a "Nothing to install" filter. The
+  real Splunk lab is not in this Kit: it needs the Cyber HAX Kit's setup pages.
 - **Templates** (Templates, This site, in the editor): every lab in the Kit as
   a page template, chosen or not, plus a check your understanding question, a
-  reflection prompt, before you start, a lab summary, a week overview and an
-  empty lab page. They are site-scope template records in `_config/`
+  reflection prompt, before you start, a lab summary, a week overview and the
+  shared lab layout (`cyber-lab-page`, an empty lab page). They are site-scope template records in `_config/`
   (json-outline-schema ENTITIES.md), which a site zip import keeps and Make's
   Open in HAX passes on.
 

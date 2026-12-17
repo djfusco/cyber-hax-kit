@@ -13,15 +13,16 @@ import { DEFAULT_ANSWERS, DEFAULT_LAB_OUTPUT } from './kit.js'
 import { buildSite, carriesCode } from './build-site.js'
 import { HAX, KIT } from './data/facts.js'
 import { KIT_IDS, KIT_LICENSE, KIT_NAME } from './kit-supplier.js'
+import { labPageTemplate } from './lab-page-template.js'
 
 /** The pack's plugin id. The same id as the hosted no-code Kit it mirrors. */
 export const PACK_ID = KIT_IDS.embeds
 /** Generated once; never changes (plugin spec 2.1). */
 export const PACK_UUID = '5c518712-d99d-4bc8-aee1-69b15292f622'
 /** HAX's calendar scheme: year.month.release-in-month. */
-export const PACK_VERSION = '26.12.0'
+export const PACK_VERSION = '26.12.1'
 /** When this version was made. A fixed date, so a rebuild gives the same files. */
-export const PACK_DATE = '2026-12-15'
+export const PACK_DATE = '2026-12-17'
 export const PLUGIN_SPEC_VERSION = '0.1.0'
 const SOURCE = `https://github.com/djfusco/cyber-hax-kit/tree/main/packs/${PACK_ID}`
 const AUTHOR = { name: 'djfusco', url: 'https://github.com/djfusco' }
@@ -90,6 +91,9 @@ export function packSkeleton(kitUrl) {
       structure: 'from-skeleton',
       items: siteJson.items.map((item) => skeletonItem(item, files[item.location])),
       files: [],
+      // a Kit carries site config (json-outline-schema ENTITIES.md, "Kits carry
+      // site config"): the shared lab layout, as a site-scope page template
+      config: { templates: [labPageTemplate(0)] },
     },
     theme: { element: HAX.theme.element, path: HAX.theme.path, name: HAX.theme.name },
     _skeleton: { fullThemeConfig: { element: HAX.theme.element, variables: {} } },

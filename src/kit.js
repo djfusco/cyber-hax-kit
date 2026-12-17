@@ -15,7 +15,7 @@ export const GOALS = [
   { id: 'linux', label: 'Linux', hint: 'Find your way around files and commands.' },
   { id: 'soc', label: 'SOC analysis', hint: 'Read logs, investigate an incident, work with an AI analyst.' },
   { id: 'crypto', label: 'Crypto basics', hint: 'Encoding, hashing and simple ciphers.' },
-  { id: 'everything', label: 'Everything', hint: 'Every skill and mission in this Kit.' },
+  { id: 'everything', label: 'Everything', hint: 'Every skill and mission in this Kit that needs nothing installed.' },
 ]
 
 export const OSES = [
@@ -32,6 +32,25 @@ export const AI_CHOICES = [
 ]
 
 const RUNS = { terminal: 'In your site: a Linux terminal in the page', soc: 'In your site: a SOC console in the page', cyberchef: 'In your site, with CyberChef in the page', none: 'In your site' }
+const runsFor = (l) => (l.connection === 'program' ? 'On your computer: the page links to a program you install, and checks your typed answers' : RUNS[l.tool])
+
+/**
+ * How a lab connects (lab.yaml connection), in a learner's words. A page or
+ * window lab needs nothing installed; a program lab does.
+ */
+export const CONNECTIONS = Object.freeze({
+  page: { label: 'In the page', hint: 'Everything is on the page. Nothing to install.' },
+  window: { label: 'A web tool in the page', hint: 'The tool opens inside the page. Nothing to install.' },
+  program: { label: 'A program on your computer', hint: 'You install a program, and the page links to it.' },
+})
+/** Nothing to install: the lab runs in the browser (page or window). */
+export const nothingToInstall = (id) => LAB_INFO[id] && LAB_INFO[id].connection !== 'program'
+/** "Needs: ..." in one line, for a picker. */
+export function needsText(id) {
+  const info = LAB_INFO[id]
+  if (!info) return ''
+  return `Needs: ${info.needs.length ? info.needs.join('; ') : 'a web browser, nothing to install'}.`
+}
 const sorted = [...CATALOG].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'skill' ? -1 : 1) || (a.order || 999) - (b.order || 999) || a.title.localeCompare(b.title))
 
 // Which Kits a lab is in: lab.yaml `kits:` lists them; a lab without it is
@@ -43,6 +62,7 @@ const inKit = (lab, kit) => !Array.isArray(lab.kits) || lab.kits.includes(kit)
 // Lab order is the order they appear in a site: skills, then missions.
 export const ALL_LAB_IDS = sorted.map((l) => l.id)
 export const LAB_IDS = sorted.filter((l) => inKit(l, CATALOG_KITS.generator)).map((l) => l.id)
+export const LAB_KIT_LAB_IDS = sorted.filter((l) => inKit(l, CATALOG_KITS.labKit)).map((l) => l.id)
 
 export const LAB_INFO = Object.fromEntries(sorted.map((l) => [l.id, {
   kind: l.kind,
@@ -54,7 +74,13 @@ export const LAB_INFO = Object.fromEntries(sorted.map((l) => [l.id, {
   tool: l.tool,
   aiPart: l.ai_part || null,
   buildsOn: l.builds_on || [],
-  runs: RUNS[l.tool],
+  runs: runsFor(l),
+  // the library entry (lab.yaml; validated by build-catalog)
+  connection: l.connection,
+  needs: [...(l.needs || [])],
+  version: l.version,
+  author: l.author,
+  license: l.license,
   goals: [...new Set((l.topics || []).map((t) => TOPIC_GOALS[t]).filter(Boolean))],
 }]))
 export const labById = (id) => CATALOG.find((l) => l.id === id)
@@ -71,15 +97,22 @@ export const AI_PARTS = [
 
 export const MEMORY_OPTIONS = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192]
 
-// Optional with the suspicious-account mission: the real Splunk, MCP server and Open WebUI in Docker.
+// The real Splunk, MCP server and Open WebUI in Docker: a program lab in the
+// library (catalog/skills/real-splunk-lab) since Phase 1. It was an add-on to
+// the suspicious-account mission; an old answer set's `docker: true` still
+// adds it. Choosing it adds the Real Splunk lab setup pages, at the same
+// addresses as before.
 export const DOCKER_MISSION = 'suspicious-account'
-export const DOCKER_LAB = { id: 'soc-docker', title: 'The real Splunk lab on your laptop (advanced)', label: 'Optional: the real Splunk lab on your laptop (advanced)', runs: 'On your laptop, in Docker' }
+export const DOCKER_LAB_ID = 'real-splunk-lab'
+export const DOCKER_LAB = { id: DOCKER_LAB_ID, title: 'The real Splunk lab on your laptop (advanced)', label: 'The real Splunk lab on your laptop (advanced)', runs: 'On your laptop, in Docker' }
 
 const has = (id) => LAB_IDS.includes(id)
+/** Labs that need something installed are never ticked for the learner: they choose them. */
+const browserOnly = (ids) => ids.filter((id) => LAB_INFO[id].connection !== 'program')
 export const PRESETS = [
   { id: 'linux-beginner', label: 'Linux beginner', labs: ['dispatch-bin', 'linux-file-permissions', 'crypto-basics'].filter(has), goal: 'linux' },
   { id: 'soc-starter', label: 'SOC analyst starter', labs: ['dispatch-bin', 'log-reading', 'suspicious-account'].filter(has), goal: 'soc' },
-  { id: 'everything', label: 'Everything', labs: [...LAB_IDS], goal: 'everything' },
+  { id: 'everything', label: 'Everything', labs: browserOnly(LAB_IDS), goal: 'everything' },
 ]
 
 /**
@@ -116,7 +149,9 @@ export function normalizeAnswers(input = {}) {
   let memoryGb = Number.parseInt(a.memoryGb, 10)
   if (!Number.isFinite(memoryGb) || memoryGb < 1) memoryGb = DEFAULT_ANSWERS.memoryGb
   memoryGb = Math.min(memoryGb, 4096)
-  const labs = Array.isArray(a.labs) ? LAB_IDS.filter((id) => a.labs.includes(id)) : []
+  // `docker: true` (answer sets from before Phase 1) means the real Splunk lab
+  const wanted = Array.isArray(a.labs) ? a.labs : []
+  const labs = LAB_IDS.filter((id) => wanted.includes(id) || (id === DOCKER_LAB_ID && a.docker === true))
   const title = typeof a.title === 'string' ? a.title.replace(/\s+/g, ' ').trim().slice(0, 80) : ''
   return {
     goal: pick(a.goal, GOALS.map((g) => g.id), DEFAULT_ANSWERS.goal),
@@ -125,7 +160,7 @@ export function normalizeAnswers(input = {}) {
     appleSilicon: os === 'macos' ? a.appleSilicon !== false : false,
     ai: pick(a.ai, AI_CHOICES.map((c) => c.id), DEFAULT_ANSWERS.ai),
     labs,
-    docker: a.docker === true,
+    docker: labs.includes(DOCKER_LAB_ID),
     aiParts: Object.fromEntries(AI_PARTS.map((part) => [part.id, pick(a.aiParts && a.aiParts[part.id], ['same', ...AI_CHOICES.map((c) => c.id)], 'same')])),
     title,
     embedsOnly: typeof a.embedsOnly === 'boolean' ? a.embedsOnly : DEFAULT_ANSWERS.embedsOnly,
@@ -153,8 +188,8 @@ export function judgedExercises(plan) {
 
 /** Labs that fit a goal, used to pre-tick step 3. */
 export function labsForGoal(goal) {
-  if (goal === 'everything') return [...LAB_IDS]
-  return LAB_IDS.filter((id) => LAB_INFO[id].goals.includes(goal))
+  if (goal === 'everything') return browserOnly(LAB_IDS)
+  return browserOnly(LAB_IDS.filter((id) => LAB_INFO[id].goals.includes(goal)))
 }
 
 /** The AI each part will use: its own choice, or the site's default. */
@@ -181,8 +216,9 @@ export function aiAdvice(answers) {
   return notes
 }
 
-/** Can this setup run a lab? Every lab now runs in the browser. Returns { ok, reason }. */
+/** Can this setup run a lab? Every lab but the real Splunk lab runs on any computer. Returns { ok, reason }. */
 export function labAvailability(labId, answers) {
+  if (labId === DOCKER_LAB_ID) return dockerAvailability(answers)
   normalizeAnswers(answers)
   return { ok: true, reason: '' }
 }
@@ -217,12 +253,8 @@ export function plan(answers) {
     if (av.ok) labs.push(id)
     else skipped.push({ id, reason: av.reason })
   }
-  let docker = false
-  if (a.docker && labs.includes(DOCKER_MISSION)) {
-    const av = dockerAvailability(a)
-    if (av.ok) docker = true
-    else skipped.push({ id: DOCKER_LAB.id, reason: av.reason })
-  }
+  // the real Splunk lab is a lab like any other; labAvailability skipped it above when this computer can't run it
+  const docker = labs.includes(DOCKER_LAB_ID)
   return {
     answers: a,
     labs,

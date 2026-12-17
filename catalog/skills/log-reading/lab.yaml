@@ -7,6 +7,12 @@ summary: Read 14 real log lines and work out what happened overnight, before any
 level: beginner
 minutes: 30
 tool: none
+# the library entry (docs/adding-a-lab.md)
+connection: page
+needs: []
+version: 1
+author: djfusco
+license: Apache-2.0
 pass_score: 100
 builds_on: []
 pages: builtin:log-reading

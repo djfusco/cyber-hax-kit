@@ -31,13 +31,15 @@
 Kept flat and plain, so a person always knows where the lab is:
 
 1. **Start here:** every lab, with an Open button.
-2. **Skills** and **Missions:** one page per lab. The lab itself (the runner) is
-   at the top, then hints, then About this lab and Step by step (folded), then
-   practice questions.
+2. **Skills** and **Missions:** one page per lab, in the shared lab layout
+   (Phase 1, 2026-12-17): what you need, the lab itself (the runner), briefing
+   and steps (folded), hints, practice questions, and Look back. See
+   adding-a-lab.md, "The lab page".
 3. **My progress.**
 4. **My notebook:** one page, a section per lab, plus My portfolio.
 5. **AI settings** (only when a lab uses AI).
-6. **Real Splunk lab (optional),** only when it's chosen: three numbered setup
+6. **Real Splunk lab (optional),** only when its lab (`real-splunk-lab`, a
+   program lab since Phase 1) is chosen: three numbered setup
    steps and Controls.
 7. **Help:** Troubleshooting · AI choices · Lab safety · Splunk · The MCP server ·
    Docker · About this site · Licences and credits. You don't need to read

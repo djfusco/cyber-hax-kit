@@ -38,7 +38,7 @@ function assertCleanRecord(r) {
     assert.ok(Number.isInteger(lab.score) && lab.score >= 0 && lab.score <= 100)
     assert.equal(Object.getPrototypeOf(lab.goals), Object.prototype, 'a goal id cannot replace the goals prototype')
     for (const [gid, g] of Object.entries(lab.goals)) {
-      assert.match(gid, /^[a-z0-9_]{1,64}$/)
+      assert.match(gid, /^[a-z0-9_-]{1,64}$/)
       assert.ok(STATUSES.includes(g.status), `status ${String(g.status)}`)
       assert.ok(g.note.length <= 300)
     }

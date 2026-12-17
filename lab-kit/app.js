@@ -5,7 +5,8 @@
 // page makes are loading HAX's own site checker, and the finished zip goes to
 // the HAX tab only after the person allows it there (src/handoff.js).
 
-import { LAB_INFO } from '../src/kit.js'
+import { CONNECTIONS, LAB_INFO, LAB_KIT_LAB_IDS, needsText } from '../src/kit.js'
+import { applyInstallFilter } from '../wizard/lab-filter.js'
 import { DEFAULTS, LAB_KIT_ID, LAB_KIT_NAME, LEVELS, LICENSES, labsForLevels, normalizeAnswers, plan as makePlan } from '../src/lab-kit/lab-kit.js'
 import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { siteName } from '../src/build-site.js'
@@ -30,9 +31,11 @@ const el = (tag, attrs = {}, ...kids) => {
 }
 const cap = (s) => `${s[0].toUpperCase()}${s.slice(1)}`
 const TOOL = { terminal: 'a Linux terminal, with an optional AI coach', soc: 'a security console, with an optional AI analyst', cyberchef: 'CyberChef', none: 'evidence to read' }
+const withWhat = (info) => (info.connection === 'program' ? 'in a program on the student\'s computer' : `with ${TOOL[info.tool]}`)
 
-// labs the instructor unticked; everything else at the chosen levels is in
-const unticked = new Set()
+// labs the instructor unticked; everything else at the chosen levels is in.
+// A lab that needs a program installed starts unticked: the instructor picks it.
+const unticked = new Set(LAB_KIT_LAB_IDS.filter((id) => LAB_INFO[id].connection === 'program'))
 let hax = { target: '', check: null }
 let built = null
 
@@ -70,11 +73,13 @@ function renderLabs() {
   $('#labs').replaceChildren(...fit.map((id) => {
     const info = LAB_INFO[id]
     const cid = `lab-${id}`
-    return el('div', { class: 'lab' },
-      el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: !unticked.has(id), 'aria-describedby': `${cid}-runs` }),
+    return el('div', { class: 'lab', 'data-connection': info.connection },
+      el('input', { type: 'checkbox', id: cid, name: 'labs', value: id, checked: !unticked.has(id), 'aria-describedby': `${cid}-runs ${cid}-needs` }),
       el('label', { for: cid }, el('strong', { text: info.title })),
-      el('p', { class: 'runs', id: `${cid}-runs`, text: `${info.summary} ${cap(info.level)}, about ${info.minutes} minutes, with ${TOOL[info.tool]}.` }))
+      el('p', { class: 'runs', id: `${cid}-runs`, text: `${info.summary} ${cap(info.level)}, about ${info.minutes} minutes, ${withWhat(info)}.` }),
+      el('p', { class: 'needs', id: `${cid}-needs` }, el('span', { class: `conn conn-${info.connection}`, text: CONNECTIONS[info.connection].label }), ` ${needsText(id)}`))
   }))
+  applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
 }
 
 function renderSchedule() {
@@ -169,6 +174,11 @@ $('#kit').addEventListener('change', (e) => {
     if (t.checked) unticked.delete(t.value)
     else unticked.add(t.value)
   }
+  if (t.name === 'onlyBrowser') {
+    applyInstallFilter($('#labs'), t.checked, $('#labs-shown'))
+    return
+  }
+  if (t.name === 'labs') applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
   if (t.name === 'levels') renderLabs()
   update()
 })

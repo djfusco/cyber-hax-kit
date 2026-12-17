@@ -1,0 +1,11 @@
+<cyber-lab lab-id="real-splunk-lab">
+  <h3 slot="title">Search the real Splunk on your laptop</h3>
+  <cyber-lab-goal goal-id="attacker_ip" match="sha256:5770195546878b50aeeb34e1349ea4d000430062db0a3d1c94d396e1f18e5728" match-lab="real-splunk-lab" prompt="Which external IP address guessed passwords, then signed in?">The external address behind the attack</cyber-lab-goal>
+  <cyber-lab-goal goal-id="new_account" match="sha256:68632c289ecd7b9b2d2f66aa29fd3a3ad5b25e38c6e454544a4863c364104d5d" match-lab="real-splunk-lab" prompt="What local account did the attacker create?">The account made for persistence</cyber-lab-goal>
+  <cyber-lab-goal goal-id="exfil_destination" match="sha256:6fe32e593f34e648c5b9139c2f31d1c64871b222848bb042305cef9598f54d2a" match-lab="real-splunk-lab" prompt="To which IP address did the large outbound transfer go?">Where the data went</cyber-lab-goal>
+  <cyber-lab-goal goal-id="exfil_port" match="sha256:014bdc168457bbd8c6d508114f57962db0e23d5005d19a708077aa01819fa117 sha256:e4cf583ee000e292f4ff261415ebf277b3b12f49c0100095616fd97630cf38a8" match-lab="real-splunk-lab" prompt="Which destination port did that transfer use?">The port it used</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: The external address behind the attack</summary><p>In Splunk Web, search index=cyberlab sourcetype=linux_secure action=failure, and count the events by src.</p></details>
+  <details slot="hint"><summary>Hint: The account made for persistence</summary><p>Search the Linux security logs for useradd, or for action=account_created.</p></details>
+  <details slot="hint"><summary>Hint: Where the data went</summary><p>Search index=cyberlab sourcetype=&quot;cyberlab:firewall&quot; direction=outbound and sort by bytes_out, largest first.</p></details>
+  <details slot="hint"><summary>Hint: The port it used</summary><p>The same firewall event names the destination port.</p></details>
+</cyber-lab>

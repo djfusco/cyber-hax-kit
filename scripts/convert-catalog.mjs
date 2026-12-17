@@ -14,6 +14,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import yaml from 'js-yaml'
 import { DEFAULT_LAB_ORIGIN, labToExercise } from '../src/convert-lab.js'
+import { libraryProblems, readLabYaml } from '../labs/shared/catalog-validate.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -28,7 +29,13 @@ for (const group of ['skills', 'missions']) {
   for (const id of fs.readdirSync(dir).sort()) {
     const file = path.join(dir, id, 'lab.yaml')
     if (!fs.existsSync(file)) continue
-    const lab = yaml.load(fs.readFileSync(file, 'utf8'), { schema: yaml.JSON_SCHEMA })
+    const read = readLabYaml(fs.readFileSync(file, 'utf8'), yaml)
+    const problems = read.problem ? [read.problem] : libraryProblems(read.lab)
+    if (problems.length) {
+      for (const p of problems) console.error(`catalog/${group}/${id}/lab.yaml: ${p}`)
+      process.exit(1)
+    }
+    const lab = read.lab
     const html = labToExercise(lab, { labOrigin })
     const target = path.join(dir, id, 'exercise.html')
     const old = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null

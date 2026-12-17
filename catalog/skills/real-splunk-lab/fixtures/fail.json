@@ -1,0 +1,14 @@
+{
+  "note": "Wrong answers are rejected: internal addresses and the victim's own account.",
+  "evidence": {
+    "answers": {
+      "attacker_ip": "10.10.5.33",
+      "new_account": "m.okafor",
+      "exfil_destination": "10.20.2.20",
+      "exfil_port": "22"
+    }
+  },
+  "expect": {
+    "not_met": ["attacker_ip", "new_account", "exfil_destination", "exfil_port"]
+  }
+}

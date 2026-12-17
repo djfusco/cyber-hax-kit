@@ -1,14 +1,21 @@
-// The site's lab pages. Every lab is ONE page, the same shape for all:
-//   a line saying what it is -> the lab itself (goals, the tool, Check my
-//   progress) -> hints -> About this lab and Step by step, folded ->
-//   practice questions (Kit-written labs) -> a link to the notebook.
-// The lab itself is its <cyber-lab> exercise (catalog/**/exercise.html), which
-// HAX can edit, when plan.exercises has it; otherwise the lab runner, embedded
-// from the Kit (the terminal labs until phase 5, and embeds-only sites).
+// The site's lab pages. Every lab is ONE page, in the shared lab layout
+// (docs/adding-a-lab.md, "The lab page"), the same for every lab and every
+// connection:
+//   a line saying what it is -> What you need -> The lab (how to open it, for
+//   a program lab; then the lab itself: goals, the tool, Check my progress)
+//   -> Briefing and steps (folded) -> Hints -> Check your understanding ->
+//   Look back (reflection) -> links to the notebook and progress.
+// Everything but the lab itself is native HAX from the pinned registry, so a
+// person edits it in HAX. The lab itself is its <cyber-lab> exercise
+// (catalog/**/exercise.html) when plan.exercises has it; otherwise the lab
+// runner, embedded from the Kit (iframe-loader), which holds only the tool,
+// the goals and the progress check.
 // A lab with `pages: builtin:<id>` fills those parts from src/content/labs.js;
 // `pages: generated` fills them from its lab.yaml.
+// The same layout, empty, is the page template every site carries
+// (src/lab-page-template.js).
 
-import { LAB_INFO, labById, labSlug } from '../kit.js'
+import { CONNECTIONS, LAB_INFO, labById, labSlug } from '../kit.js'
 import { LABS } from './labs.js'
 import { EXERCISES } from '../data/exercises.js'
 import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
@@ -132,7 +139,38 @@ function genericHints(plan, id) {
   return h(hints.map((x) => collapse(`Hint: ${(goals.find((g) => g.id === x.goal) || { title: x.goal }).title}`, p(x.text))))
 }
 
-/** One lab, one page. `page` is the outline's page constructor. */
+/** What you need: how the lab connects, and its needs (lab.yaml). */
+export function whatYouNeed(id) {
+  const info = LAB_INFO[id]
+  const c = CONNECTIONS[info.connection]
+  return h(
+    h2('What you need'),
+    p(`**${c.label}.** ${c.hint}`),
+    info.needs.length ? ul(info.needs) : p('A web browser. Nothing else.'),
+  )
+}
+
+function genericTasks(plan, id) {
+  const lab = labById(id)
+  const goals = lab.kind === 'mission' ? lab.milestones : lab.goals
+  return h(p('Work through these in the lab, in order, then press **Check my progress**.'), ol(goals.map((g) => g.title)))
+}
+
+/** Reflection prompts: the same three for every lab, plus the lab's own. */
+export function reflection(extra = []) {
+  return h(
+    h2('Look back'),
+    raw(`<p>Write your answers in ${a('my-notebook', 'My notebook')}.</p>`),
+    ul([
+      'What did you find, and how do you know it is right?',
+      'What did you try that did not work, and what did it teach you?',
+      ...extra,
+      'What would you do differently next time?',
+    ]),
+  )
+}
+
+/** One lab, one page, in the shared layout. `page` is the outline's page constructor. */
 export function labPage(plan, id, page) {
   const lab = labById(id)
   const info = LAB_INFO[id]
@@ -143,17 +181,21 @@ export function labPage(plan, id, page) {
   const hints = exercise ? '' : b ? b.hints(labPlan) : genericHints(labPlan, id)
   const html = h(
     p(`${info.summary} ${facts(id)}`),
+    whatYouNeed(id),
+    h2('The lab'),
+    b && b.open ? b.open(labPlan) : '',
     exercise
       ? p(lab.tool === 'none' ? 'Answer under each goal in the lab below, then press **Check my progress**.' : 'Work in the tool inside the lab below, answer under each goal, then press **Check my progress**.')
       : b && b.before ? b.before(labPlan) : p('Work through the goals in the lab below, then press **Check my progress**.'),
     exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id),
     b && b.material ? b.material(labPlan) : '',
-    String(hints) ? h(h2('Hints'), p('Open one only when you are stuck. Each gives away a little more.'), hints) : '',
-    h2('More about this lab'),
+    h2('Briefing and steps'),
     collapse('About this lab', b ? b.briefing(labPlan) : genericAbout(labPlan, id)),
-    b ? collapse('Step by step', b.tasks(labPlan)) : '',
+    collapse('Step by step', b ? b.tasks(labPlan) : genericTasks(labPlan, id)),
+    String(hints) ? h(h2('Hints'), p('Open one only when you are stuck. Each gives away a little more.'), hints) : '',
     b && b.check ? h(h2('Check your understanding'), b.check(labPlan)) : '',
-    raw(`<p>Write your notes in ${a('my-notebook', 'My notebook')}. Your results are in ${a('my-progress', 'My progress')}.</p>`),
+    reflection(b && b.reflect ? b.reflect(labPlan) : []),
+    raw(`<p>Your results are in ${a('my-progress', 'My progress')}.</p>`),
   )
   return page(labSlug(id), info.title, `${info.label}. ${info.summary}`, html)
 }

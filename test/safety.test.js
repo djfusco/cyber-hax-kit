@@ -11,7 +11,9 @@ const SECRET_PATTERNS = [
   /sk-or-v1-[A-Za-z0-9]{8,}/, // OpenRouter
   /sk-(proj-)?[A-Za-z0-9]{20,}/, // OpenAI style
   /ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}/, // GitHub
-  /\b[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/, // a real-looking v4 UUID (HEC tokens)
+  // a real-looking v4 UUID (HEC tokens); a page id (item-<hex in UUID shape>,
+  // src/build-site.js itemId) is made from the slug and can look like one
+  /(?<!item-)\b[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
 ]
 

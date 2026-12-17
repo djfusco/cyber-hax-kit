@@ -1,0 +1,74 @@
+# A program lab: Splunk, the MCP server and Open WebUI in Docker on the
+# student's own computer (local-ai-cyberlab, labs/soc-docker). The site's
+# "Real Splunk lab" pages set it up; the student searches the real Splunk
+# and types what they found. It was the wizard's Docker add-on before.
+id: real-splunk-lab
+kind: skill
+order: 70
+title: Search the real Splunk on your laptop
+summary: Run Splunk, an MCP server and an AI analyst in Docker on your own computer, load the suspicious-account logs, and find the attack with real Splunk searches.
+level: advanced
+minutes: 120
+tool: none
+# the library entry (docs/adding-a-lab.md)
+connection: program
+needs:
+  - "Docker Desktop, free for personal and education use"
+  - "A Mac with Apple Silicon and at least 16 GB of memory (only macOS is tested so far)"
+  - "About 20 GB of free disk space"
+  - "An AI: Ollama on your computer, or your own OpenRouter key"
+version: 1
+author: djfusco
+license: Apache-2.0
+pass_score: 100
+builds_on: []
+pages: builtin:real-splunk
+topics: [soc, splunk, incident-response]
+kits: [cyber-kit-generator]
+
+instructions: |
+  Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below. Your answers are checked here and saved to your progress.
+
+goals:
+  - id: attacker_ip
+    title: The external address behind the attack
+    demonstration: The learner typed the external IP address that guessed passwords and then signed in.
+    weight: 25
+    evidence: answer
+    prompt: Which external IP address guessed passwords, then signed in?
+    answer_sha256: ['5770195546878b50aeeb34e1349ea4d000430062db0a3d1c94d396e1f18e5728']
+  - id: new_account
+    title: The account made for persistence
+    demonstration: The learner typed the name of the local account the attacker created.
+    weight: 25
+    evidence: answer
+    prompt: What local account did the attacker create?
+    answer_sha256: ['68632c289ecd7b9b2d2f66aa29fd3a3ad5b25e38c6e454544a4863c364104d5d']
+  - id: exfil_destination
+    title: Where the data went
+    demonstration: The learner typed the destination address of the large outbound transfer.
+    weight: 25
+    evidence: answer
+    prompt: To which IP address did the large outbound transfer go?
+    answer_sha256: ['6fe32e593f34e648c5b9139c2f31d1c64871b222848bb042305cef9598f54d2a']
+  - id: exfil_port
+    title: The port it used
+    demonstration: The learner typed the destination port of the large outbound transfer.
+    weight: 25
+    evidence: answer
+    prompt: Which destination port did that transfer use?
+    answer_sha256: ['014bdc168457bbd8c6d508114f57962db0e23d5005d19a708077aa01819fa117', 'e4cf583ee000e292f4ff261415ebf277b3b12f49c0100095616fd97630cf38a8']
+
+hints:
+  - goal: attacker_ip
+    text: In Splunk Web, search index=cyberlab sourcetype=linux_secure action=failure, and count the events by src.
+  - goal: new_account
+    text: Search the Linux security logs for useradd, or for action=account_created.
+  - goal: exfil_destination
+    text: Search index=cyberlab sourcetype="cyberlab:firewall" direction=outbound and sort by bytes_out, largest first.
+  - goal: exfil_port
+    text: The same firewall event names the destination port.
+
+mentor:
+  help_level: 1
+  reveal_answer: false

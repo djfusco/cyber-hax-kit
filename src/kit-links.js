@@ -33,5 +33,6 @@ export function kitLinks(url) {
     settings: at(KIT.labs.settings),
     runner: at(KIT.labs.runner),
     progress: at(KIT.labs.progress),
+    handshakePcap: at(KIT.labs.handshakePcap),
   }
 }

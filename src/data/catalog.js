@@ -9,6 +9,11 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 30,
     "tool": "cyberchef",
+    "connection": "window",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:crypto-basics",
@@ -126,6 +131,14 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 30,
     "tool": "terminal",
+    "connection": "window",
+    "needs": [
+      "A laptop or desktop browser: the Linux computer runs inside the page",
+      "Optional: AI hints, from Ollama on your computer or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "ai_part": "terminal",
     "pass_score": 100,
     "builds_on": [],
@@ -231,6 +244,11 @@ export const CATALOG = [
     "level": "advanced",
     "minutes": 45,
     "tool": "none",
+    "connection": "page",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:tabletop",
@@ -331,6 +349,14 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 15,
     "tool": "terminal",
+    "connection": "window",
+    "needs": [
+      "A laptop or desktop browser: the Linux computer runs inside the page",
+      "Optional: AI hints, from Ollama on your computer or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "ai_part": "terminal",
     "pass_score": 100,
     "builds_on": [],
@@ -414,6 +440,11 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 30,
     "tool": "none",
+    "connection": "page",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:log-reading",
@@ -500,6 +531,11 @@ export const CATALOG = [
     "level": "intermediate",
     "minutes": 30,
     "tool": "cyberchef",
+    "connection": "window",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:passwords",
@@ -584,6 +620,107 @@ export const CATALOG = [
     }
   },
   {
+    "id": "real-splunk-lab",
+    "kind": "skill",
+    "order": 70,
+    "title": "Search the real Splunk on your laptop",
+    "summary": "Run Splunk, an MCP server and an AI analyst in Docker on your own computer, load the suspicious-account logs, and find the attack with real Splunk searches.",
+    "level": "advanced",
+    "minutes": 120,
+    "tool": "none",
+    "connection": "program",
+    "needs": [
+      "Docker Desktop, free for personal and education use",
+      "A Mac with Apple Silicon and at least 16 GB of memory (only macOS is tested so far)",
+      "About 20 GB of free disk space",
+      "An AI: Ollama on your computer, or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:real-splunk",
+    "topics": [
+      "soc",
+      "splunk",
+      "incident-response"
+    ],
+    "kits": [
+      "cyber-kit-generator"
+    ],
+    "instructions": "Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below. Your answers are checked here and saved to your progress.\n",
+    "goals": [
+      {
+        "id": "attacker_ip",
+        "title": "The external address behind the attack",
+        "demonstration": "The learner typed the external IP address that guessed passwords and then signed in.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which external IP address guessed passwords, then signed in?",
+        "answer_sha256": [
+          "5770195546878b50aeeb34e1349ea4d000430062db0a3d1c94d396e1f18e5728"
+        ]
+      },
+      {
+        "id": "new_account",
+        "title": "The account made for persistence",
+        "demonstration": "The learner typed the name of the local account the attacker created.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "What local account did the attacker create?",
+        "answer_sha256": [
+          "68632c289ecd7b9b2d2f66aa29fd3a3ad5b25e38c6e454544a4863c364104d5d"
+        ]
+      },
+      {
+        "id": "exfil_destination",
+        "title": "Where the data went",
+        "demonstration": "The learner typed the destination address of the large outbound transfer.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "To which IP address did the large outbound transfer go?",
+        "answer_sha256": [
+          "6fe32e593f34e648c5b9139c2f31d1c64871b222848bb042305cef9598f54d2a"
+        ]
+      },
+      {
+        "id": "exfil_port",
+        "title": "The port it used",
+        "demonstration": "The learner typed the destination port of the large outbound transfer.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which destination port did that transfer use?",
+        "answer_sha256": [
+          "014bdc168457bbd8c6d508114f57962db0e23d5005d19a708077aa01819fa117",
+          "e4cf583ee000e292f4ff261415ebf277b3b12f49c0100095616fd97630cf38a8"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "attacker_ip",
+        "text": "In Splunk Web, search index=cyberlab sourcetype=linux_secure action=failure, and count the events by src."
+      },
+      {
+        "goal": "new_account",
+        "text": "Search the Linux security logs for useradd, or for action=account_created."
+      },
+      {
+        "goal": "exfil_destination",
+        "text": "Search index=cyberlab sourcetype=\"cyberlab:firewall\" direction=outbound and sort by bytes_out, largest first."
+      },
+      {
+        "goal": "exfil_port",
+        "text": "The same firewall event names the destination port."
+      }
+    ],
+    "mentor": {
+      "help_level": 1,
+      "reveal_answer": false
+    }
+  },
+  {
     "id": "spotting-phishing",
     "kind": "skill",
     "order": 35,
@@ -592,6 +729,11 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 25,
     "tool": "none",
+    "connection": "page",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:phishing",
@@ -684,6 +826,106 @@ export const CATALOG = [
     }
   },
   {
+    "id": "tcp-handshake-wireshark",
+    "kind": "skill",
+    "order": 60,
+    "title": "Recognize a TCP handshake in Wireshark",
+    "summary": "Open a small network capture in Wireshark and read the handshake that starts every TCP connection.",
+    "level": "beginner",
+    "minutes": 20,
+    "tool": "none",
+    "connection": "program",
+    "needs": [
+      "Wireshark, free from wireshark.org (Windows, macOS or Linux)",
+      "A computer where you may install programs"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:tcp-handshake",
+    "topics": [
+      "network",
+      "packets"
+    ],
+    "instructions": "Download the capture file from this lab's page and open it in Wireshark. Read the packet list, then answer each question below. Your answers are checked here and saved to your progress.\n",
+    "goals": [
+      {
+        "id": "open-capture",
+        "title": "Open the capture and count its packets",
+        "demonstration": "The learner opened the capture in Wireshark and typed how many packets it holds.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "How many packets are in the capture?",
+        "answer_sha256": [
+          "1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02",
+          "38868794f86235006fe351bdd9e1110914046fe0158098df5479888d4ca2bbeb"
+        ]
+      },
+      {
+        "id": "syn-ack-packet",
+        "title": "Find the server's reply",
+        "demonstration": "The learner typed the packet number (the No. column) of the SYN-ACK.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which packet number (the No. column) is the SYN-ACK?",
+        "answer_sha256": [
+          "6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974",
+          "e5c1ac940aa892b19e21b4af83fa111ac279762c78a09b75253a38ddf7115202",
+          "8283f5be5d98cafac8a3fcabfe2b01739b16ebd41fa5c8c0544e3bff903a9729",
+          "2d635aed0fe9bc4074fe0e10d3cf87c5b5bbf03eabc24fc7ce56eeb8beda2bb2",
+          "3a98b313f7e06dba46c5656e4b5359532e841d1e4eeab8cedaf52650291a289b",
+          "17241c9221096e072ec7ab0dbf98989f43e00dc437a65282d85cafc57ff340dd"
+        ]
+      },
+      {
+        "id": "client-port",
+        "title": "The client's source port",
+        "demonstration": "The learner typed the source port the client used.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which source port did the client use?",
+        "answer_sha256": [
+          "2a23857ad34ce78ebf93041c32ef627d77c98487299b0a7d70f534f75a0e6413"
+        ]
+      },
+      {
+        "id": "server-address",
+        "title": "The server's address",
+        "demonstration": "The learner typed the IP address of the server.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "What is the server's IP address?",
+        "answer_sha256": [
+          "770681771b4c35839256c5885c0ddb5f12d13cef04d3bd716afec8e03bb4f32c"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "open-capture",
+        "text": "Wireshark numbers every packet in the No. column of the packet list, at the top of the window."
+      },
+      {
+        "goal": "syn-ack-packet",
+        "text": "Read the Info column. The client asks first with SYN; the server answers with SYN and ACK together."
+      },
+      {
+        "goal": "client-port",
+        "text": "The client is the side that sends the first SYN. Its port is the Src Port in that packet's Info, or under Transmission Control Protocol in the details."
+      },
+      {
+        "goal": "server-address",
+        "text": "The server is the side that answers. Look at the Source column of the SYN-ACK."
+      }
+    ],
+    "mentor": {
+      "help_level": 2,
+      "reveal_answer": false
+    }
+  },
+  {
     "id": "suspicious-account",
     "kind": "mission",
     "order": 10,
@@ -692,6 +934,13 @@ export const CATALOG = [
     "level": "intermediate",
     "minutes": 60,
     "tool": "soc",
+    "connection": "window",
+    "needs": [
+      "Optional: an AI analyst, from Ollama on your computer or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "ai_part": "soc",
     "dataset": "suspicious-account",
     "builds_on": [

@@ -7,6 +7,12 @@ summary: "Inspect four emails like a security analyst: find the look-alike sende
 level: beginner
 minutes: 25
 tool: none
+# the library entry (docs/adding-a-lab.md)
+connection: page
+needs: []
+version: 1
+author: djfusco
+license: Apache-2.0
 pass_score: 100
 builds_on: []
 pages: builtin:phishing
