@@ -236,7 +236,7 @@ export function aiSettingsPage(plan) {
     tools ? h(
       judged.length ? h2('AI inside the tools') : '',
       judged.length ? p('The terminal and the SOC console are their own pages, so they keep their own settings. Set them here too if you use their AI.') : '',
-      embed(`${plan.kit.settings}?${q.toString()}`, 'AI settings', '900px'),
+      embed(`${plan.kit.settings}?${q.toString()}`, 'AI settings', '900px', { localNetwork: Boolean(plan.uses && plan.uses.ollama) }),
       note('info', 'How long your key is kept', 'For this browser tab only, unless you tick "Remember my AI settings and key on this computer". Never tick it on a shared computer.'),
     ) : '',
     plan.docker ? p('The real Splunk lab has its own settings, in its `.env` file: see Real Splunk lab.') : '',

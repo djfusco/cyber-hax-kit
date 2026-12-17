@@ -233,3 +233,23 @@ test('facts in pages come from the data file', async () => {
   assert.ok(all.includes('$1.42'))
   for (const m of all.matchAll(/openrouter\/auto/g)) assert.match(all.slice(Math.max(0, m.index - 60), m.index), /never|not/i, 'openrouter/auto only appears in a warning')
 })
+
+// iframe-loader's "Allow apps on this computer" (local-network): only on a lab
+// page whose AI may be the learner's own Ollama, never by default.
+const framesIn = (files) => Object.entries(files).filter(([p]) => p.endsWith('.html')).flatMap(([, c]) => [...c.matchAll(/<iframe-loader source="([^"]+)"[^>]*>/g)].map((m) => ({ src: m[1], local: /\slocal-network[\s>]/.test(m[0]) })))
+const labOf = (src) => new URL(src).searchParams.get('lab')
+
+test('local network is on only for AI lab pages and AI settings, and only when the site offers Ollama', () => {
+  const kitUrl = 'https://example.github.io/cyber-hax-kit/'
+  const withOllama = framesIn(buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, embedsOnly: true }, { siteId: 's', now: 1, kitUrl }).files)
+  for (const f of withOllama) {
+    const id = f.src.includes('/labs/runner/') ? labOf(f.src) : null
+    const wants = id ? Boolean(labById(id).ai_part) : f.src.includes('/labs/settings/')
+    assert.equal(f.local, wants, `${f.src}: local network ${wants ? 'on' : 'off'}`)
+  }
+  assert.ok(withOllama.some((f) => f.local), 'some frame asks for local network when Ollama is offered')
+  for (const ai of ['none', 'openrouter']) {
+    const frames = framesIn(buildSite({ labs: LAB_IDS, ai, memoryGb: 16, embedsOnly: true }, { siteId: 's', now: 1, kitUrl }).files)
+    assert.ok(frames.length && frames.every((f) => !f.local), `ai=${ai}: no frame asks for local network`)
+  }
+})

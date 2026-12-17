@@ -197,3 +197,17 @@ test('the written labs are in the Lab Kit only; the Cyber Kit Generator keeps it
   const problems = await validateCatalog([lab], { builtinPages: ['phishing'], datasets: [] })
   assert.ok(problems.some((x) => /kits must be/.test(x.problem)), 'an unknown Kit is refused')
 })
+
+test('a lab page whose AI may be local Ollama allows apps on this computer; nothing else does', async () => {
+  const { labById } = await import('../src/kit.js')
+  const { files } = buildLabKitSite({ levels: ALL_LEVELS, weeks: 10 }, OPTS)
+  const frames = Object.entries(files).filter(([p]) => p.endsWith('.html')).flatMap(([, c]) => [...c.matchAll(/<iframe-loader source="([^"]+)"[^>]*>/g)].map((m) => ({ src: m[1], local: /\slocal-network[\s>]/.test(m[0]) })))
+  assert.ok(frames.length)
+  for (const f of frames) {
+    const id = f.src.includes('/labs/runner/') ? new URL(f.src).searchParams.get('lab') : null
+    const wants = id ? Boolean(labById(id).ai_part) : f.src.includes('/labs/settings/')
+    assert.equal(f.local, wants, `${f.src}: local network ${wants ? 'on' : 'off'}`)
+  }
+  assert.ok(frames.some((f) => f.local), 'the Linux labs ask')
+  assert.ok(frames.some((f) => !f.local), 'labs without AI do not')
+})

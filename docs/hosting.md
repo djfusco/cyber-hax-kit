@@ -83,11 +83,12 @@ only. Inside a site, a lab therefore can't:
 - download files (the terminal's Download transcript);
 - open pop-ups.
 
-HAX also gives the frame no permission to reach the local network. Chrome may
-therefore block a lab inside a site from reaching Ollama on `localhost`.
-(`iframe-loader`'s opt-ins for these are in haxtheweb/issues#3496.
-`<lab-embed>` already adds the local network permissions when a lab's
-manifest says `needs.localAI`.)
+Reaching Ollama on `localhost` needs `iframe-loader`'s "Allow apps on this
+computer" (`local-network`, webcomponents#1788), which is off by default. The
+Kit turns it on only for a lab page whose AI may be the learner's own Ollama,
+and for the AI settings page, when the site offers Ollama. Chrome then asks the
+learner once, and Ollama must still list the Kit's origin in `OLLAMA_ORIGINS`.
+`<lab-embed>` does the same when a lab's manifest says `needs.localAI`.
 
 Each lab page has an "Open … in its own tab" link under the embed for all of
 these cases. `docs/v2-elements.md` lists the `iframe-loader` changes that would
