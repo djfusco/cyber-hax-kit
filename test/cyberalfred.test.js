@@ -102,6 +102,7 @@ test('the build serves the exercise file under /labs/, as YAML, UTF-8 and uncomp
   assert.ok(!rule.headers.some((x) => /encoding/i.test(x.key)))
   assert.match(fs.readFileSync(path.join(repo, 'scripts/build-pages.mjs'), 'utf8'), /labs\/programs', id, 'cyberalfred\.yaml'/)
   // serve.mjs, for real: a folder inside the repo (out/ is ignored)
+  fs.mkdirSync(path.join(repo, 'out'), { recursive: true })
   const dir = fs.mkdtempSync(path.join(repo, 'out', 'serve-'))
   try {
     fs.mkdirSync(path.join(dir, 'labs/programs', ID), { recursive: true })
