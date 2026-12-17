@@ -34,7 +34,9 @@ Kept flat and plain, so a person always knows where the lab is:
 2. **Skills** and **Missions:** one page per lab, in the shared lab layout
    (Phase 1, 2026-12-17): what you need, the lab itself (the runner), briefing
    and steps (folded), hints, practice questions, and Look back. See
-   adding-a-lab.md, "The lab page".
+   adding-a-lab.md, "The lab page". A lab added by pull request (Phase 2,
+   add-your-lab.md) brings its own `page.html` in the same layout, and is
+   offered unticked, so it is never in this preset.
 3. **My progress.**
 4. **My notebook:** one page, a section per lab, plus My portfolio.
 5. **AI settings** (only when a lab uses AI).

@@ -33,8 +33,11 @@ the learner's own AI, which must quote their evidence.
 browser. **My progress** shows it, and downloads and loads it as a file they keep
 wherever they like. See `docs/learning-model.md`.
 
-Labs are written in HAX, as `<cyber-lab>` blocks (`elements/cyber-lab/`). The catalog's labs are in
-`catalog/` as `exercise.html`, converted once from the retired `lab.yaml` files. See `docs/adding-a-lab.md`.
+**Add your lab:** [docs/add-your-lab.md](docs/add-your-lab.md) takes you from
+nothing to a pull request. `npm run new:lab` starts a lab from the shared
+layout, and `npm run check:lab <id>` says, in plain words, what to fix. A
+person reviews every lab ([CONTRIBUTING.md](CONTRIBUTING.md)); nothing adds one
+by itself. Maintainers' notes on the catalog are in `docs/adding-a-lab.md`.
 
 Everything is in this repository. The labs are copied in from their own repos at
 pinned commits (`labs/labs.lock.json`, `npm run sync:labs`). Nothing runs on a
@@ -64,6 +67,8 @@ npm test              # builds the catalog, then unit tests: no network, no mode
 npm run build:zips    # every preset through HAX's own hax-site-check
 npm run build:pack    # the default site as a file Kit, in packs/
 npm run check:kit     # the Kit checks on every pack (tools/kit-check)
+npm run new:lab       # start a library lab (docs/add-your-lab.md)
+npm run check:lab -- --all   # every catalog lab, as a reviewer would
 node scripts/e2e.mjs --hax   # real Chrome: the labs, and a site in HAX
 ```
 
@@ -80,6 +85,7 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 | `elements/` | `<cyber-lab>` and `<lab-embed>`, and `site-build/`, which `npm run build:elements` bundles into the site's own code |
 | `packs/cyber-lab-site-embeds/` | The no-code output as a file Kit (`kind: pack`), built from the wizard's builder by `npm run build:pack` |
 | `tools/kit-check/` | The Kit checks: hax-plugin-check plus what a Kit adds (haxtheweb/issues#3463) |
+| `tools/lab-tools/` | `new:lab`, `check:lab` and the web tool header check (docs/add-your-lab.md) |
 | `vendor/kit-schema/` | The Kit spec's schemas, pinned (`PINNED.json`), for the tests |
 | `vendor/hax-registry/` | HAX's element registry (`wc-registry.json`), pinned, for the Kit checks |
 | `labs/runner/`, `labs/progress/`, `labs/shared/` | The lab runner, My progress, and the shared modules (hashing, assessment, progress, AI settings, the catalog validator) |
@@ -88,7 +94,7 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 | `labs/soc-docker/` | The real Docker lab, copied from local-ai-cyberlab |
 | `scripts/` | `sync-labs.mjs`, `build-pages.mjs`, `serve.mjs`, `e2e.mjs`, and others |
 | `test/` | Builder, presets, fuzz, safety, privacy, the guardrails port, the SOC tools, the learning model |
-| `docs/` | Plan, the learning model, syncing, hosting, adding a lab, packaging the elements, HAX elements, v2 wishes, audit, licensing, Mac testing |
+| `docs/` | Plan, the learning model, syncing, hosting, add your lab, adding a lab (maintainers), packaging the elements, HAX elements, v2 wishes, audit, licensing, Mac testing |
 
 ## Hosting
 

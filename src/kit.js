@@ -31,7 +31,7 @@ export const AI_CHOICES = [
   { id: 'none', label: 'No AI for now' },
 ]
 
-const RUNS = { terminal: 'In your site: a Linux terminal in the page', soc: 'In your site: a SOC console in the page', cyberchef: 'In your site, with CyberChef in the page', none: 'In your site' }
+const RUNS = { terminal: 'In your site: a Linux terminal in the page', soc: 'In your site: a SOC console in the page', cyberchef: 'In your site, with CyberChef in the page', web: 'In your site: a web tool from its own site, in the page', none: 'In your site' }
 const runsFor = (l) => (l.connection === 'program' ? 'On your computer: the page links to a program you install, and checks your typed answers' : RUNS[l.tool])
 
 /**
@@ -107,8 +107,18 @@ export const DOCKER_LAB_ID = 'real-splunk-lab'
 export const DOCKER_LAB = { id: DOCKER_LAB_ID, title: 'The real Splunk lab on your laptop (advanced)', label: 'The real Splunk lab on your laptop (advanced)', runs: 'On your laptop, in Docker' }
 
 const has = (id) => LAB_IDS.includes(id)
-/** Labs that need something installed are never ticked for the learner: they choose them. */
-const browserOnly = (ids) => ids.filter((id) => LAB_INFO[id].connection !== 'program')
+/**
+ * The kit's own labs. Only these may be ticked for anyone: by a preset, a
+ * goal or the Lab Kit's levels. A lab added to the library by pull request
+ * (docs/add-your-lab.md) is offered in both pickers but starts unticked, so
+ * a new lab never changes the sites people get by default. A maintainer adds
+ * an id here to change that.
+ */
+export const KIT_OWN_LABS = Object.freeze(['crypto-basics', 'dispatch-bin', 'incident-response-tabletop', 'linux-file-permissions', 'log-reading', 'passwords-and-hashing', 'real-splunk-lab', 'spotting-phishing', 'suspicious-account', 'tcp-handshake-wireshark'])
+/** May this lab be ticked for the learner, before they choose? Only the kit's own labs that need nothing installed. */
+export const tickedByDefault = (id) => KIT_OWN_LABS.includes(id) && Boolean(LAB_INFO[id]) && LAB_INFO[id].connection !== 'program'
+/** Labs that need something installed, or came from outside, are never ticked for the learner: they choose them. */
+const browserOnly = (ids) => ids.filter(tickedByDefault)
 export const PRESETS = [
   { id: 'linux-beginner', label: 'Linux beginner', labs: ['dispatch-bin', 'linux-file-permissions', 'crypto-basics'].filter(has), goal: 'linux' },
   { id: 'soc-starter', label: 'SOC analyst starter', labs: ['dispatch-bin', 'log-reading', 'suspicious-account'].filter(has), goal: 'soc' },

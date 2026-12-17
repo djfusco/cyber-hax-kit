@@ -5,7 +5,7 @@
 // page makes are loading HAX's own site checker, and the finished zip goes to
 // the HAX tab only after the person allows it there (src/handoff.js).
 
-import { CONNECTIONS, LAB_INFO, LAB_KIT_LAB_IDS, needsText } from '../src/kit.js'
+import { CONNECTIONS, LAB_INFO, LAB_KIT_LAB_IDS, needsText, tickedByDefault } from '../src/kit.js'
 import { applyInstallFilter } from '../wizard/lab-filter.js'
 import { DEFAULTS, LAB_KIT_ID, LAB_KIT_NAME, LEVELS, LICENSES, labsForLevels, normalizeAnswers, plan as makePlan } from '../src/lab-kit/lab-kit.js'
 import { buildLabKitSite } from '../src/lab-kit/build.js'
@@ -30,12 +30,12 @@ const el = (tag, attrs = {}, ...kids) => {
   return n
 }
 const cap = (s) => `${s[0].toUpperCase()}${s.slice(1)}`
-const TOOL = { terminal: 'a Linux terminal, with an optional AI coach', soc: 'a security console, with an optional AI analyst', cyberchef: 'CyberChef', none: 'evidence to read' }
+const TOOL = { terminal: 'a Linux terminal, with an optional AI coach', soc: 'a security console, with an optional AI analyst', cyberchef: 'CyberChef', web: 'a web tool from its own site', none: 'evidence to read' }
 const withWhat = (info) => (info.connection === 'program' ? 'in a program on the student\'s computer' : `with ${TOOL[info.tool]}`)
 
 // labs the instructor unticked; everything else at the chosen levels is in.
-// A lab that needs a program installed starts unticked: the instructor picks it.
-const unticked = new Set(LAB_KIT_LAB_IDS.filter((id) => LAB_INFO[id].connection === 'program'))
+// A lab that needs a program installed, or came from outside, starts unticked: the instructor picks it.
+const unticked = new Set(LAB_KIT_LAB_IDS.filter((id) => !tickedByDefault(id)))
 let hax = { target: '', check: null }
 let built = null
 

@@ -6,6 +6,7 @@ import { CATALOG } from '../src/data/catalog.js'
 import { answerHash, matchedHashes, normalizeAnswer, tokens } from '../labs/shared/hash.js'
 import { EVIDENCE_LIMIT, assessmentMessages, checkProgress, commandsOf, decideDeterministic, evidenceForAI, parseAssessment, redactPersonal, summarize } from '../labs/shared/assess.js'
 import { validateCatalog } from '../labs/shared/catalog-validate.js'
+import { LAB_PAGES } from '../src/data/lab-pages.js'
 import * as progress from '../labs/shared/progress.js'
 
 const KNOWN = { builtinPages: ['linux-files', 'log-reading', 'crypto-basics', 'soc-ai', 'phishing', 'passwords', 'tabletop', 'tcp-handshake', 'real-splunk'], datasets: ['suspicious-account'] }
@@ -13,7 +14,7 @@ const lab = (id) => structuredClone(CATALOG.find((l) => l.id === id))
 const cmds = (...cs) => cs.map((command) => ({ command, timestamp: '2026-12-02T10:00:00Z' }))
 
 test('the shipped catalog is valid and has skills and a mission', async () => {
-  assert.deepEqual(await validateCatalog(CATALOG, KNOWN), [])
+  assert.deepEqual(await validateCatalog(CATALOG, { ...KNOWN, pages: LAB_PAGES }), [])
   assert.ok(CATALOG.some((l) => l.kind === 'skill') && CATALOG.some((l) => l.kind === 'mission'))
   assert.deepEqual(lab('suspicious-account').builds_on, ['log-reading'])
 })

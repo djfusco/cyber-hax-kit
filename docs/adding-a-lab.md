@@ -1,9 +1,10 @@
-# Adding a lab
+# Adding a lab: notes for maintainers
 
-Labs are written in HAX, as a **Cyber lab** block (`<cyber-lab>`). That is
-the only way to author one (Dave, 2026-12-08). The block and every setting
-are described in `elements/cyber-lab/README.md`; this page is the recipe for
-the Kit's own catalog.
+**To add a lab, follow [add-your-lab.md](add-your-lab.md).** It is the one
+path, from nothing to a pull request, with `npm run new:lab` and
+`npm run check:lab`. This page keeps the kit's internals for maintainers: how
+the catalog labs are built, and what `lab.yaml` still does. Its headings are
+kept so old links work.
 
 - **A skill** (`catalog/skills/<id>/`) teaches one tool or technique, step by
   step, with goals.
@@ -36,7 +37,8 @@ the notes in the SOC console, which the AI reads for the judgement goals.
 
 ## The library entry
 
-Every `lab.yaml` starts with its library entry. `npm run build:catalog`
+For a new lab, see [add-your-lab.md](add-your-lab.md). Every `lab.yaml`
+starts with its library entry. `npm run build:catalog`
 (and `npm run precheck`) checks it and stops with a plain message when a
 field is wrong (`labs/shared/catalog-validate.js`, `libraryProblems`).
 
@@ -52,7 +54,8 @@ license: Apache-2.0        # an SPDX id; the same as lineage.json
 - **connection** is how the lab reaches its tool:
   - `page`: no tool. Everything is native HAX (`tool: none`).
   - `window`: a web tool shown in the page, in a frame (`tool: terminal`,
-    `soc` or `cyberchef`).
+    `soc` or `cyberchef`, or `tool: web` with `tool_url`, a tool on its own
+    site, framed by its address only: lab-schema's Tier 0).
   - `program`: something on the student's computer (`tool: none`). The page
     links to it, never frames it, and the lab takes back typed answers.
 - **needs**: up to 10 lines of up to 120 characters, plain text (no control,
@@ -136,50 +139,20 @@ any page of a site that carries it, extracts included.
 
 ## 1. Write the lab in HAX
 
-Open any HAX site (browser.hax.cloud works), add a **Cyber lab** block, and
-set its **Lab id** first: accepted answers are hashed with it. Then add one
-**Cyber lab goal** per goal and choose how each is checked:
-
-| Goal | How it is checked | No AI? |
-|---|---|---|
-| Something the learner finds and types | **Accepted answers**: add each accepted answer once; only its hash is kept | Yes |
-| "Name any 2 of these" | Accepted answers, plus **How many are needed** | Yes |
-| Something the learner does in the tool | **A command the learner runs**: a **Command pattern** over the commands the tool reports | Yes |
-| A judgement ("recommend a response") | **Judged by the learner's AI**, with a hidden **Rubric for the AI** | No |
-
-Hints go in the lab's Hints slot, one details block each.
-
-Two things to keep in mind:
-
-- **Patterns and rubrics are in the page source.** A learner can read them.
-  A pattern says how, which is fine. A rubric must never hold an answer.
-- **Hashes can be guessed** for small answer spaces (a port, a yes or no).
-  These labs are practice, not grading.
-
 ## 2. Copy it into the catalog
-
-View the block's source in HAX and paste the `<cyber-lab>` element into
-`catalog/<kind>/<id>/exercise.html`. The lab id must be the folder name.
-
-Beside it, add `lineage.json`: where the exercise came from and its license,
-in the kit-schema lineage format (oldest first; the last entry is this
-exercise). Copy one from another lab. A lab built on someone else's material
-starts with their entry. `npm run build:catalog` compiles both into
-`src/data/exercises.js`. The wizard uses the exercise as the lab's page
-(docs/packaging-elements.md), and the site's Licences page credits its lineage.
 
 ## 3. Check it
 
-```bash
-npm run precheck
-```
+These three steps are now [add-your-lab.md](add-your-lab.md):
+`npm run new:lab`, then `page.html` written in HAX, then
+`npm run check:lab <id>` and `npm run precheck`. What the checks cover:
 
-`test/catalog-exercises.test.js` reads every exercise the way the element
-does and fails on any problem it would show an author (a missing goal id, a
-pattern it refuses, too few accepted answers for "how many are needed").
-`test/kit-spec.test.js` validates every `lineage.json` against the pinned
-kit-schema. `test/no-answers-in-pages.test.js` hashes every word and attribute of every
-exercise and fails if one is an accepted answer.
+- `test/catalog-exercises.test.js` reads every exercise the way
+  `<cyber-lab>` does and fails on any problem it would show an author.
+- `test/kit-spec.test.js` validates every `lineage.json` against the pinned
+  kit-schema.
+- `test/no-answers-in-pages.test.js` hashes every word and attribute of every
+  exercise and fails if one is an accepted answer.
 
 Fixtures (`fixtures/pass.json`, `fail.json`) are sample tool evidence. The
 catalog test runs the command goals against them. They're committed, so they
@@ -188,6 +161,17 @@ tests use it where it exists. A command that would name an answer (the
 format in dispatch-bin) is stored as `"command_base64"` instead of
 `"command"`; `labs/shared/fixture.js` decodes it for the build and the tests.
 The leak test scans every value of the committed fixtures as stored.
+
+## A library lab's page (`pages: html`)
+
+A lab added by pull request has `pages: html`: its page is `page.html`
+beside `lab.yaml`, the shared layout filled in (in HAX, or by hand).
+`npm run build:catalog` checks it (`pageHtmlProblems` and
+`pageLeakProblems` in `labs/shared/catalog-validate.js`) and compiles it
+into `src/data/lab-pages.js`. `labPage` puts the lab itself (the runner, or
+the exercise, and a `tool: web` frame) just before Briefing and steps. Such a
+lab is offered in both pickers, unticked: only `KIT_OWN_LABS` (`src/kit.js`)
+can be ticked by a preset, a goal or the Lab Kit's levels.
 
 ## A new tool
 

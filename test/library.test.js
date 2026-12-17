@@ -15,7 +15,7 @@ import fc from 'fast-check'
 import { CATALOG } from '../src/data/catalog.js'
 import { EXERCISES } from '../src/data/exercises.js'
 import { CONNECTIONS as VALID_CONNECTIONS, GOAL_ID, LAB_LICENSES, LIMITS, libraryProblems, lineageProblems, plainTextProblem, readLabYaml, validateCatalog } from '../labs/shared/catalog-validate.js'
-import { CONNECTIONS, DOCKER_LAB_ID, LAB_IDS, LAB_INFO, LAB_KIT_LAB_IDS, labSlug, needsText, nothingToInstall, plan } from '../src/kit.js'
+import { CONNECTIONS, DOCKER_LAB_ID, KIT_OWN_LABS, LAB_IDS, LAB_INFO, LAB_KIT_LAB_IDS, labSlug, needsText, nothingToInstall, plan } from '../src/kit.js'
 import { buildSite, outline } from '../src/build-site.js'
 import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { TEMPLATE_INDEX } from '../src/lab-kit/templates.js'
@@ -209,9 +209,13 @@ test('every lab page in both Kits has the shared layout, in order, in native HAX
     assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), `${slug}: ${SECTIONS.filter((s, i) => at[i] < 0).join(', ') || 'out of order'}`)
     for (const tag of tagsIn(html)) assert.ok(HAX_ELEMENTS.has(tag) || HTML_ELEMENTS.has(tag), `${slug}: <${tag}> is native HAX or HTML`)
     // in the default site, only the runner (tool, goals, progress check) is in a frame
+    // (and a web tool on its own site, tool: web, at the address its lab.yaml declares)
     const frames = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
-    assert.equal(frames.length, 1, slug)
-    assert.match(frames[0], /\/labs\/runner\/\?lab=/, slug)
+    const own = CATALOG.find((l) => l.id === slug.split('/')[1])
+    const web = own && own.tool === 'web' ? [own.tool_url.replace(/&/g, '&amp;')] : []
+    assert.equal(frames.length, 1 + web.length, slug)
+    assert.match(frames.at(-1), /\/labs\/runner\/\?lab=/, slug)
+    assert.deepEqual(frames.slice(0, -1), web, `${slug}: only its own declared tool`)
   }
 })
 
@@ -451,7 +455,7 @@ function pageCandidates(text) {
 
 test('a program lab\'s answers are never in another page of the same site, evidence extracts included', () => {
   const programLabs = CATALOG.filter((l) => l.connection === 'program')
-  assert.deepEqual(programLabs.map((l) => l.id).sort(), [DOCKER_LAB_ID, 'tcp-handshake-wireshark'])
+  assert.deepEqual(programLabs.map((l) => l.id).filter((id) => KIT_OWN_LABS.includes(id)).sort(), [DOCKER_LAB_ID, 'tcp-handshake-wireshark'])
   const sites = [
     buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 128, os: 'macos', docker: true }, { siteId: 's', now: 1 }),
     buildLabKitSite({ levels: ['beginner', 'intermediate', 'advanced'], labs: LAB_KIT_LAB_IDS }, { siteId: 's', now: 1 }),

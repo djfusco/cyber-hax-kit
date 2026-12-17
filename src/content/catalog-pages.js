@@ -11,7 +11,9 @@
 // runner, embedded from the Kit (iframe-loader), which holds only the tool,
 // the goals and the progress check.
 // A lab with `pages: builtin:<id>` fills those parts from src/content/labs.js;
-// `pages: generated` fills them from its lab.yaml.
+// `pages: generated` fills them from its lab.yaml; `pages: html` is a library
+// lab's own page.html (docs/add-your-lab.md), with the lab put in before
+// Briefing and steps.
 // The same layout, empty, is the page template every site carries
 // (src/lab-page-template.js).
 
@@ -21,6 +23,8 @@ import { LABS } from './labs.js'
 import { EXERCISES } from '../data/exercises.js'
 import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
 import { a, collapse, cta, embed, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
+import { LAB_GOES_BEFORE } from '../../labs/shared/catalog-validate.js'
+import { LAB_PAGES } from '../data/lab-pages.js'
 
 /** The provider this lab's AI part starts with. */
 export const aiForLab = (plan, id) => {
@@ -43,7 +47,7 @@ export function runnerEmbed(plan, id) {
   const lab = labById(id)
   // layout=shared: this page has the shared layout, so the runner shows only the tool, goals and check
   const source = runnerAddress(plan.kit.runner, id, { ai: lab.ai_part ? aiForLab(plan, id) : '' })
-  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
+  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' || lab.tool === 'web' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
 }
 
 /**
@@ -140,6 +144,21 @@ function genericHints(plan, id) {
   return h(hints.map((x) => collapse(`Hint: ${(goals.find((g) => g.id === x.goal) || { title: x.goal }).title}`, p(x.text))))
 }
 
+/**
+ * A web tool on its own site (tool: web): shown in a frame on the page, by
+ * its address only (lab-schema Tier 0), with a line saying whose it is. The
+ * runner under it holds the goals and Check my progress.
+ */
+export function webTool(id) {
+  const lab = labById(id)
+  if (lab.tool !== 'web' || !lab.tool_url) return null
+  const host = new URL(lab.tool_url).host
+  return h(
+    p(`The tool below comes from **${host}**, not from this site or the Kit. Work in it, then answer in the lab under it.`),
+    embed(lab.tool_url, `the tool (${host})`, '720px'),
+  )
+}
+
 /** What you need: how the lab connects, and its needs (lab.yaml). */
 export function whatYouNeed(id) {
   const info = LAB_INFO[id]
@@ -180,11 +199,22 @@ export function labPage(plan, id, page) {
   const exercise = (plan.exercises || []).includes(id)
   // an exercise carries its own hints, under each goal
   const hints = exercise ? '' : b ? b.hints(labPlan) : genericHints(labPlan, id)
+  // a library lab's page.html (pages: html): the author's page, with the lab
+  // itself put in just before Briefing and steps (catalog-validate checks it has the sections)
+  if (lab.pages === 'html' && Object.hasOwn(LAB_PAGES, id)) {
+    const body = LAB_PAGES[id].trim()
+    const cut = body.search(new RegExp(`<h2\\b[^>]*>\\s*${LAB_GOES_BEFORE}\\s*</h2>`, 'i'))
+    const theLab = h(exercise ? null : webTool(id), exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id))
+    const at = cut < 0 ? body.length : cut
+    return page(labSlug(id), info.title, `${info.label}. ${info.summary}`, raw(`${body.slice(0, at).trimEnd()}\n${theLab}\n${body.slice(at)}`))
+  }
   const html = h(
     p(`${info.summary} ${facts(id)}`),
     whatYouNeed(id),
     h2('The lab'),
     b && b.open ? b.open(labPlan) : '',
+    // an exercise shows its own tool; the runner holds no web tool, so the page does
+    exercise ? null : webTool(id),
     exercise
       ? p(lab.tool === 'none' ? 'Answer under each goal in the lab below, then press **Check my progress**.' : 'Work in the tool inside the lab below, answer under each goal, then press **Check my progress**.')
       : b && b.before ? b.before(labPlan) : p('Work through the goals in the lab below, then press **Check my progress**.'),

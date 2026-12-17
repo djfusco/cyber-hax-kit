@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- **Phase 2: make it easy to add a lab.**
+  - **One guide, [docs/add-your-lab.md](docs/add-your-lab.md):** what a lab
+    is (page, window, program), the steps from nothing to a pull request,
+    the least a lab and its tool must do, and one worked example per
+    connection. `docs/adding-a-lab.md` is now maintainers' notes, with its
+    old headings kept.
+  - **`npm run new:lab`** starts `catalog/<skills|missions>/<id>/` from the
+    shared layout: `lab.yaml` with every required field, `page.html`,
+    `lineage.json` and `exercise.html`. It asks, or takes flags. It refuses
+    an existing or invalid id, never overwrites, and sets Apache-2.0 only
+    when the author confirms it (`--license-apache`).
+  - **`npm run check:lab <id>`** runs the catalog's own rules on one lab,
+    plus `page.html`, `lineage.json`, `exercise.html` and fixtures, and
+    prints each problem with its file and what to do. `--online` (opt-in)
+    reads a web tool's frame headers. `--all` checks every lab, and starter
+    text is then a problem; precheck runs it.
+  - **A library lab's page is `page.html`** (`pages: html`), written in HAX
+    from the shared layout. The build checks it: the five sections in order,
+    only the HAX blocks the kit writes and plain HTML, https or same-site
+    links, no frames or code, What you need saying the connection and every
+    need, a program lab's steps, and no answer anywhere in it.
+  - **A web tool on its own site** (`tool: web`, `tool_url`): a window lab
+    whose tool is framed by its https address (lab-schema Tier 0), with a
+    line naming its site. The kit's own labs still come only from the Kit.
+  - **New labs start unticked.** Presets, goals and the Lab Kit's levels
+    tick only the kit's own labs (`KIT_OWN_LABS`), so a merged lab never
+    changes the sites people get by default.
+  - A pull request template with the review checklist, and
+    `CONTRIBUTING.md`. No workflow merges or publishes a lab.
+
 - **Phase 1: one lab page, one standard.**
   - **The library entry.** Every `lab.yaml` now says `connection` (page,
     window or program), `needs`, `version` (from 1), `author` and

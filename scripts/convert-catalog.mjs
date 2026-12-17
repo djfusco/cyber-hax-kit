@@ -9,6 +9,7 @@
 //   node scripts/convert-catalog.mjs --lab-origin https://labs.example.edu
 //                                                    (or LAB_ORIGIN=...) where the tools are;
 //                                                    default https://cyber-hax-kit.vercel.app
+//   node scripts/convert-catalog.mjs --root <dir>    the repository to convert (default: this one)
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,9 +17,10 @@ import yaml from 'js-yaml'
 import { DEFAULT_LAB_ORIGIN, labToExercise } from '../src/convert-lab.js'
 import { libraryProblems, readLabYaml } from '../labs/shared/catalog-validate.js'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : '')
+// --root <dir>: another copy of the repository (for tests)
+const root = path.resolve(opt('--root') || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'))
 const labOrigin = new URL(opt('--lab-origin') || process.env.LAB_ORIGIN || DEFAULT_LAB_ORIGIN).origin
 const check = args.includes('--check')
 
@@ -26,6 +28,7 @@ let changed = 0
 let count = 0
 for (const group of ['skills', 'missions']) {
   const dir = path.join(root, 'catalog', group)
+  if (!fs.existsSync(dir)) continue
   for (const id of fs.readdirSync(dir).sort()) {
     const file = path.join(dir, id, 'lab.yaml')
     if (!fs.existsSync(file)) continue

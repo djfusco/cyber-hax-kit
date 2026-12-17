@@ -191,7 +191,9 @@ test('the written labs are in the Lab Kit only; the Cyber Kit Generator keeps it
     assert.ok(LAB_IDS.includes(id), `${id} is in the Lab Kit`)
     assert.ok(!GENERATOR_IDS.includes(id), `${id} is not in the generator`)
   }
-  assert.deepEqual([...GENERATOR_IDS].sort(), ['crypto-basics', 'dispatch-bin', 'linux-file-permissions', 'log-reading', 'real-splunk-lab', 'suspicious-account', 'tcp-handshake-wireshark'])
+  const { KIT_OWN_LABS } = await import('../src/kit.js')
+  // labs added by pull request are in both Kits; the kit's own keep their places
+  assert.deepEqual([...GENERATOR_IDS].filter((id) => KIT_OWN_LABS.includes(id)).sort(), ['crypto-basics', 'dispatch-bin', 'linux-file-permissions', 'log-reading', 'real-splunk-lab', 'suspicious-account', 'tcp-handshake-wireshark'])
   assert.ok(LAB_IDS.includes('tcp-handshake-wireshark'), 'the Wireshark lab is in both Kits')
   assert.ok(!LAB_IDS.includes('real-splunk-lab'), 'the real Splunk lab needs the generator\'s setup pages, so it is not in the Lab Kit')
   assert.deepEqual(LEVELS.map((l) => labsForLevels([l.id]).length > 0), [true, true, true], 'every level has a lab')
