@@ -12,8 +12,10 @@ The guide: [docs/add-your-lab.md](../docs/add-your-lab.md).
 - [ ] **No answers in pages.** No answer is in `page.html`, its hints or practice questions, or anywhere in the repository. `lab.yaml` holds only hashes (`node scripts/hash-answer.mjs`).
 - [ ] **Needs are honest.** `needs` lists everything a student must have or install, and `page.html` says the same.
 - [ ] **Tool headers** (window labs). `npm run check:lab <id> -- --online` passes: https, framing allowed for every https site, no redirect to another site.
+- [ ] **Data files** (if any). In the lab's `files/`, listed in `lab.yaml`, under the lab's licence, with no real people's data. Every answer comes from them.
+- [ ] **Generated files.** `src/data/catalog.js`, `exercises.js` and `lab-pages.js` are rebuilt (`npm run build:catalog`) and committed.
 - [ ] **Accessibility.** The page and the tool work with the keyboard alone, read well at 320 pixels wide, and images have alt text.
-- [ ] `npm run check:lab <id>` and `npm run precheck` pass on Node 24.
+- [ ] `npm run check:lab <id>` and `npm run precheck` pass, and so does CI.
 
 ## For the reviewer
 

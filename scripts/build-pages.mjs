@@ -61,6 +61,22 @@ copy('labs/runner', 'labs/runner')
 copy('labs/progress', 'labs/progress')
 // program labs' files a learner downloads (the Wireshark lab's capture); the generator script stays behind
 copy('labs/programs', 'labs/programs', (src) => !src.endsWith('.js'))
+// a library lab's data files (lab.yaml files:, in its files/ folder), served as downloads from labs/files/<id>/
+for (const group of ['skills', 'missions']) {
+  const groupDir = path.join(root, 'catalog', group)
+  if (!fs.existsSync(groupDir)) continue
+  for (const id of fs.readdirSync(groupDir).sort()) {
+    const filesDir = path.join(groupDir, id, 'files')
+    if (!fs.existsSync(filesDir)) continue
+    if (!fs.lstatSync(filesDir).isDirectory()) throw new Error(`catalog/${group}/${id}/files is not a folder`)
+    for (const name of fs.readdirSync(filesDir).sort()) {
+      const from = path.join(filesDir, name)
+      if (name.startsWith('.') || !fs.lstatSync(from).isFile()) continue // check:lab says why
+      fs.mkdirSync(path.join(dist, 'labs/files', id), { recursive: true })
+      fs.copyFileSync(from, path.join(dist, 'labs/files', id, name))
+    }
+  }
+}
 // the practice data is generated and committed by `npm run sync:labs`
 for (const sc of SCENARIOS) if (!fs.existsSync(path.join(root, 'labs/soc/data', `${sc.id}.jsonl.gz`))) throw new Error(`labs/soc/data/${sc.id}.jsonl.gz is missing: run npm run sync:labs`)
 copy('labs/soc/data', 'labs/soc/data')

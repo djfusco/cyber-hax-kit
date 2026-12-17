@@ -7,4 +7,5 @@ and `npm run check:lab <id>` checks it. The review checklist is in
 [the pull request template](.github/pull_request_template.md).
 
 Work on a branch, never on main (Vercel deploys main live), and run
-`npm run precheck` on Node 24 before you push.
+`npm run precheck` before you push. CI runs on Node 24 (`.nvmrc`); Node 22
+works on your own computer.

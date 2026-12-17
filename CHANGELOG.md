@@ -23,9 +23,36 @@
     only the HAX blocks the kit writes and plain HTML, https or same-site
     links, no frames or code, What you need saying the connection and every
     need, a program lab's steps, and no answer anywhere in it.
-  - **A web tool on its own site** (`tool: web`, `tool_url`): a window lab
-    whose tool is framed by its https address (lab-schema Tier 0), with a
-    line naming its site. The kit's own labs still come only from the Kit.
+  - **A web tool on its own site** (`tool: web`, `tool_url`), by its https
+    address (lab-schema Tier 0). In the no-code site it is an **Open the
+    tool** link (new tab, `noopener noreferrer`) with its site and needs,
+    never a frame, since nothing may load before the learner acts; only an
+    exercise frames it, after `<cyber-lab>`'s Start step. It must be on its
+    own registrable domain: not the Kit's site (`LAB_ORIGIN`), and not
+    hax.cloud, haxtheweb.org or psu.edu. `--online` resolves the host first
+    and refuses a local or private address. The kit's own labs still come
+    only from the Kit.
+  - **Page links, fail closed.** Each allowed block and HTML tag has a list
+    of the attributes it may carry, and which are addresses; any other is
+    refused (`ping`, `full-source`, `image`, ...). An address is https, a
+    page of the site, `files/<name>` or `#part`, written plainly: no
+    character reference but `&amp;`, no hidden characters, no backslash.
+    `mailto:` is no longer allowed. Regression tests for the entity bypasses
+    found in review, and a fixed-seed fuzz of entity-encoded schemes.
+  - **A lab's data files** live in its `files/` folder, listed under
+    `files:` (up to 5, 5 MB each, no file a browser would run), and are
+    served from `labs/files/<id>/` as downloads (`octet-stream`,
+    `attachment`, `nosniff`). check:lab checks they are there and listed,
+    and warns when a program lab's page links no file or https address.
+  - **check:lab finds an answer in any page of a built site**, not just the
+    lab's own (the rule moved from a test), and refuses a linked
+    `page.html`. CI now builds the catalog, fails if `src/data` is out of
+    step, and runs `check:lab --all`; the workflow test requires read-only
+    permissions and no `workflow_run`, `pull_request_target` or
+    `github-script`.
+  - **hash-answer** labels each answer with its hash and prints the
+    `answer_sha256` line for one goal. Goal ids in the starter use dashes,
+    and a mission's `final_questions` ids may too.
   - **New labs start unticked.** Presets, goals and the Lab Kit's levels
     tick only the kit's own labs (`KIT_OWN_LABS`), so a merged lab never
     changes the sites people get by default.

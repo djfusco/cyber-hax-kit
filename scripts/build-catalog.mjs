@@ -40,9 +40,13 @@ const pages = {}
 for (const lab of labs) {
   if (!lab || lab.pages !== 'html') continue
   const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', String(lab.id), 'page.html')
-  if (fs.existsSync(file)) pages[lab.id] = fs.readFileSync(file, 'utf8')
+  // a plain file only: a link could pull in a file from outside the lab's folder
+  if (fs.existsSync(file)) {
+    if (!fs.lstatSync(file).isFile()) throw new Error(`${path.relative(root, file)} is a link (or not a plain file). Put the page itself in the lab's folder.`)
+    pages[lab.id] = fs.readFileSync(file, 'utf8')
+  }
 }
-const problems = await validateCatalog(labs, { builtinPages: BUILTIN_PAGES, datasets: SCENARIOS.map((s) => s.id), pages })
+const problems = await validateCatalog(labs, { builtinPages: BUILTIN_PAGES, datasets: SCENARIOS.map((s) => s.id), pages, kitOrigin: process.env.LAB_ORIGIN || undefined })
 for (const fx of fixtures) for (const p of await checkFixture(fx.lab, fx.data)) problems.push({ lab: fx.lab.id, problem: `${fx.file}: ${p}` })
 const folderMismatch = labs.filter((l, i) => l && !fs.existsSync(path.join(root, 'catalog', l.kind === 'mission' ? 'missions' : 'skills', l.id, 'lab.yaml')))
 for (const l of folderMismatch) problems.push({ lab: l.id, problem: `must live in catalog/${l.kind === 'mission' ? 'missions' : 'skills'}/${l.id}/lab.yaml` })

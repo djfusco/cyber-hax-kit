@@ -36,6 +36,8 @@ http
       const headers = { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
       // HAX serves site pages with COEP credentialless, so an embedded lab
       // page must opt in to being embedded across origins (see docs/hosting.md).
+      // a lab's data file is a download, never a page (docs/add-your-lab.md, "A data file")
+      if (rel.startsWith('labs/files/')) Object.assign(headers, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment' })
       if (rel.startsWith('labs/')) Object.assign(headers, { 'Cross-Origin-Embedder-Policy': 'credentialless', 'Cross-Origin-Resource-Policy': 'cross-origin' })
       // the supplier files are public and read across origins (the lab spec, kit-schema)
       if (['.well-known/lab-supplier.json', '.well-known/hax-lab.json', '.well-known/kit-supplier.json'].includes(rel)) headers['Access-Control-Allow-Origin'] = '*'

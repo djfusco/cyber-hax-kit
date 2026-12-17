@@ -13,7 +13,31 @@
 // HAX sites live on many addresses (Make, GitHub Pages, any HAXcms), so a
 // tool for the library must let every https site frame it.
 
+import dns from 'node:dns'
 import { toolUrlProblem } from '../../labs/shared/catalog-validate.js'
+import { isLocalHost } from '../../vendor/lab-schema/rules.mjs'
+
+/** Every address a host name resolves to (node:dns, the system resolver). */
+const systemLookup = (host) => dns.promises.lookup(host, { all: true, verbatim: true })
+
+/**
+ * Why a host's addresses rule it out, or ''. A public name can point at this
+ * computer or a local network, so every address it resolves to is checked
+ * before anything is fetched (lab-schema isLocalHost).
+ */
+export async function addressProblem(host, lookup = systemLookup) {
+  let found
+  try {
+    found = await lookup(host)
+  } catch {
+    return `${host} could not be found (DNS). Check the address.`
+  }
+  const addrs = [].concat(found || []).map((x) => (typeof x === 'string' ? { address: x, family: x.includes(':') ? 6 : 4 } : x))
+  if (!addrs.length) return `${host} could not be found (DNS). Check the address.`
+  const local = addrs.find((x) => isLocalHost(x.family === 6 || String(x.address).includes(':') ? `[${x.address}]` : x.address))
+  if (local) return `${host} resolves to ${local.address}, on this computer or a local network. A tool must be on the public internet`
+  return ''
+}
 
 /** The most of one header value this reads, in characters. */
 export const HEADER_MAX = 8192
@@ -98,9 +122,14 @@ export const FETCH_LIMITS = Object.freeze({ timeoutMs: 10000, redirects: 3 })
 export async function checkToolOnline(url, opts = {}) {
   const doFetch = opts.fetch || globalThis.fetch
   const timeoutMs = opts.timeoutMs || FETCH_LIMITS.timeoutMs
-  const first = toolUrlProblem(url)
+  const first = toolUrlProblem(url, { kitOrigin: opts.kitOrigin })
   if (first) return { ok: false, problems: [`tool_url ${first}.`], notes: [] }
   const origin = new URL(url).origin
+  // the redirects followed are same-origin, so one host is looked up; fetch
+  // looks it up again, so a name that changes between the two is the small
+  // window left (DNS rebinding), and the request carries no credentials
+  const where = await addressProblem(new URL(url).hostname, opts.lookup)
+  if (where) return { ok: false, problems: [where.endsWith('.') ? where : `${where}.`], notes: [] }
   const signal = AbortSignal.timeout(timeoutMs)
   let at = url
   for (let hop = 0; hop <= FETCH_LIMITS.redirects; hop++) {

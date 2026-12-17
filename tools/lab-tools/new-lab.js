@@ -192,7 +192,7 @@ export function starterLabYaml(o, hash) {
     `  ${R} one line: what the student does in the lab.`,
     '',
     `${goalKey}:`,
-    '  - id: first_goal',
+    '  - id: first-goal',
     `    title: "${R} what the student finds"`,
     '    demonstration: The learner typed the answer.',
     ...(kind === 'skill' ? ['    weight: 100'] : []),
@@ -204,7 +204,7 @@ export function starterLabYaml(o, hash) {
     '',
   )
   if (kind === 'mission') {
-    lines.push('final_questions:', '  - id: first_goal', `    prompt: "${R} the question the student answers"`, '')
+    lines.push('final_questions:', '  - id: first-goal', `    prompt: "${R} the question the student answers"`, '')
   }
   return `${lines.join('\n')}`
 }

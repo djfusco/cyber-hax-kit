@@ -151,11 +151,66 @@ export function httpsProblem(value) {
   return ''
 }
 
-/** Why a web tool's address (tool_url) breaks the rules, or '' when it keeps them. */
-export function toolUrlProblem(value) {
+/**
+ * A lab's data files (a capture, a log): in the lab's files/ folder, listed
+ * under files: in lab.yaml, and linked from page.html as files/<name>. The
+ * Kit serves them from labs/files/<id>/ as downloads (application/octet-stream,
+ * Content-Disposition: attachment, nosniff), never as pages.
+ */
+export const FILE_NAME = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9]+)+$/
+export const FILE_MAX_BYTES = 5 * 1024 * 1024
+export const FILES_MAX = 5
+/** Kinds of file a browser would run or show as a page; a lab's files are data. */
+export const FILE_REFUSED = Object.freeze(['html', 'htm', 'xhtml', 'xml', 'svg', 'js', 'mjs', 'cjs', 'css', 'wasm', 'php', 'sh', 'exe', 'bat', 'ps1', 'jar'])
+/** Why a lab's data file name is not allowed, or ''. */
+export function fileNameProblem(name) {
+  if (typeof name !== 'string' || !FILE_NAME.test(name) || name.length > 80) return `${shown(name)} must be a plain file name: lower-case letters, digits, - and _, then an extension, such as capture.pcap`
+  const ext = name.split('.').pop()
+  if (FILE_REFUSED.includes(ext)) return `${name} is a .${ext} file, which a browser could run or show as a page. A lab's files are data: a capture, a log, a text file`
+  return ''
+}
+
+/** Where the kit's own tools are, by default (src/data/facts.js KIT.defaultUrl). */
+export const DEFAULT_KIT_ORIGIN = 'https://cyber-hax-kit.vercel.app'
+/**
+ * Hosting suffixes where every customer gets their own site (from the Public
+ * Suffix List, the ones HAX sites and labs use). Under these the registrable
+ * domain is one more label, so two customers are never the same site.
+ */
+export const SHARED_SUFFIXES = Object.freeze(['vercel.app', 'github.io', 'netlify.app', 'pages.dev', 'surge.sh', 'herokuapp.com', 'web.app', 'firebaseapp.com', 'onrender.com', 'glitch.me'])
+/** Domains HAX sites live on. A tool on one of them would be the same site as the course (lab-schema, Security rules). */
+export const HAX_SITE_DOMAINS = Object.freeze(['hax.cloud', 'haxtheweb.org', 'hax.psu.edu', 'psu.edu'])
+/** The registrable domain ("site") of a host name: one label under a shared hosting suffix, else the last two labels. */
+export function registrableDomain(host) {
+  const h = String(host).toLowerCase().replace(/\.+$/, '')
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.startsWith('[')) return h
+  const labels = h.split('.')
+  const shared = SHARED_SUFFIXES.find((x) => h === x || h.endsWith(`.${x}`))
+  const n = shared ? shared.split('.').length + 1 : 2
+  return labels.slice(-n).join('.')
+}
+const under = (host, domain) => host === domain || host.endsWith(`.${domain}`)
+
+/**
+ * Why a web tool's address (tool_url) breaks the rules, or '' when it keeps them.
+ * A tool lives on its own registrable domain: never the kit's own site, nor a
+ * domain HAX sites live on.
+ * @param {string} value
+ * @param {{ kitOrigin?: string }} [opts] where the kit's tools are (LAB_ORIGIN); default cyber-hax-kit.vercel.app
+ */
+export function toolUrlProblem(value, opts = {}) {
   const why = httpsProblem(value)
   if (why) return why
-  if (new URL(value).pathname.startsWith('/.well-known/')) return 'is a .well-known file, not the tool. Give the address of the page the student works in'
+  const u = new URL(value)
+  if (u.pathname.startsWith('/.well-known/')) return 'is a .well-known file, not the tool. Give the address of the page the student works in'
+  const host = u.hostname.toLowerCase().replace(/\.+$/, '')
+  let kitHost = ''
+  try {
+    kitHost = new URL(opts.kitOrigin || DEFAULT_KIT_ORIGIN).hostname.toLowerCase()
+  } catch { kitHost = new URL(DEFAULT_KIT_ORIGIN).hostname }
+  if (registrableDomain(host) === registrableDomain(kitHost)) return `is on the kit's own site (${registrableDomain(kitHost)}). A tool from outside lives on its own registrable domain; the kit's own tools use tool: terminal, soc or cyberchef`
+  const hax = HAX_SITE_DOMAINS.find((d) => under(host, d))
+  if (hax) return `is on ${hax}, where HAX sites live. A tool must be on its own registrable domain, so its pages can't set cookies for the course sites (lab-schema, Security rules)`
   return ''
 }
 
@@ -216,7 +271,31 @@ export const LAB_GOES_BEFORE = 'Briefing and steps'
 export const PAGE_MAX = 100000
 /** What the "What you need" line says for each connection (src/kit.js CONNECTIONS labels). */
 export const CONNECTION_LABELS = Object.freeze({ page: 'In the page.', window: 'A web tool in the page.', program: 'A program on your computer.' })
-const URL_ATTRS = new Set(['href', 'src', 'link', 'source', 'poster', 'cite', 'action', 'formaction', 'data', 'xlink:href'])
+/**
+ * The attributes each allowed element may carry: 'text', 'flag' (no value
+ * needed), 'url', or a list of the values allowed. Any other attribute is
+ * refused. slot is allowed everywhere (HAX's own slots).
+ */
+export const PAGE_ATTRS = Object.freeze({
+  a: { href: 'url', target: ['_blank'], rel: 'text' },
+  'a11y-collapse': { heading: 'text', 'heading-button': 'flag', expanded: 'flag' },
+  'code-sample': { 'copy-clipboard-button': 'flag', type: 'text' },
+  template: { 'preserve-content': 'text' },
+  'ddd-steps-list': {},
+  'ddd-steps-list-item': { step: 'text', title: 'text' },
+  'lrndesign-sidenote': { label: 'text', icon: 'text' },
+  'mark-the-words': { question: 'text', statement: 'text' },
+  'media-image': { source: 'url', alt: 'text', caption: 'text' },
+  'multiple-choice': { question: 'text', 'single-option': 'flag', randomize: 'flag' },
+  input: { type: ['checkbox'], value: 'text', 'data-correct': ['true'] },
+  'self-check': { title: 'text' },
+  'short-answer-question': { question: 'text' },
+  'simple-cta': { link: 'url', label: 'text' },
+  'sorting-question': { question: 'text' },
+  'stop-note': { status: ['info', 'tip', 'warning', 'success', 'new', 'stop'], title: 'text', url: 'url' },
+  th: { scope: ['col', 'row'] },
+})
+const GLOBAL_ATTRS = Object.freeze({ slot: 'text' })
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'=<>`/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/y
 const CLOSE = /<\/([a-zA-Z][a-zA-Z0-9-]*)\s*>/y
 const ATTR = /([^\s"'=<>`/]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g
@@ -230,16 +309,31 @@ export const decodeEntities = (t) => String(t).replace(/&(#x[0-9a-f]{1,6}|#[0-9]
   return Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all
 })
 
-/** Why a link or source in a page is not allowed, or ''. https, a page in the same site, #part, or mailto:. */
+/**
+ * Why a link or source in a page is not allowed, or ''. Allowed: an https
+ * address on the public internet, a page of the same site (such as
+ * my-notebook or files/capture.pcap) and a #part. Fail closed: no space or
+ * hidden character anywhere, no backslash, and no character reference but
+ * &amp; (and that only after the address has started), so nothing can spell
+ * a scheme the check doesn't see.
+ */
 export function pageUrlProblem(value) {
-  // browsers drop tabs, new lines and leading control characters and spaces before reading a scheme
-  const v = decodeEntities(value).replace(/[\u0000-\u0020\u007f]/g, '').toLowerCase()
+  const raw = String(value == null ? '' : value)
+  if (/[\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]/.test(raw)) return 'holds a space, tab or hidden character. Write the address with none'
+  if (raw.includes('\\')) return 'holds a backslash. Use / in addresses'
+  if (/&(?!amp;)/i.test(raw)) return 'holds an HTML character reference (&...). Write the address plainly; only &amp; is allowed, between query parts'
+  const head = raw.split(/[/?#]/)[0]
+  if (head.includes('&')) return 'has &amp; before the address starts. Write the address plainly'
+  const v = raw.replace(/&amp;/gi, '&')
   if (!v || v.startsWith('#')) return ''
   if (v.startsWith('//')) return 'starts with //. Write the whole address, starting with https://'
-  const scheme = /^([a-z][a-z0-9+.-]*):/.exec(v)
-  if (!scheme) return '' // a page in the same site, such as my-notebook
-  if (scheme[1] === 'https' || scheme[1] === 'mailto') return ''
-  return `uses ${scheme[1]}:, which a lab page may not. Use an https:// address`
+  const colon = v.indexOf(':')
+  const stop = v.search(/[/?#]/)
+  if (colon === -1 || (stop !== -1 && stop < colon)) return '' // a page in the same site
+  const scheme = v.slice(0, colon).toLowerCase()
+  if (scheme !== 'https') return `uses ${scheme ? `${scheme}:` : 'a scheme'}, which a lab page may not. Use an https:// address, or a page of the site`
+  const why = httpsProblem(v)
+  return why ? `${why}` : ''
 }
 
 /**
@@ -304,13 +398,21 @@ export function pageHtmlProblems(html, lab) {
   for (const t of tags) {
     if (!PAGE_HAX_ELEMENTS.has(t.name) && !PAGE_HTML_ELEMENTS.has(t.name)) badTags.add(t.name)
     if (t.close) continue
+    const allowed = { ...GLOBAL_ATTRS, ...(PAGE_ATTRS[t.name] || {}) }
+    const seen = new Set()
     for (const [name, value] of t.attrs) {
-      if (/^on/.test(name)) out.push(`<${t.name}> has ${name}=, an event handler. Lab pages carry no code: remove it.`)
-      else if (name === 'srcdoc' || name === 'style') out.push(`<${t.name}> has ${name}=. Remove it: DDD styles the page, and a lab page carries no inline content or styles of its own.`)
-      else if (URL_ATTRS.has(name)) {
+      if (seen.has(name)) out.push(`<${t.name}> has ${name}= twice. Keep one.`)
+      seen.add(name)
+      const kind = Object.hasOwn(allowed, name) ? allowed[name] : null
+      if (!kind) {
+        if (/^on/.test(name)) out.push(`<${t.name}> has ${name}=, an event handler. Lab pages carry no code: remove it.`)
+        else if (name === 'style') out.push(`<${t.name}> has style=. Remove it: DDD styles the page.`)
+        else out.push(`<${t.name}> has ${name}=, which a lab page may not use. ${Object.keys(allowed).length > 1 ? `<${t.name}> may have ${Object.keys(allowed).join(', ')}.` : `<${t.name}> takes no attributes but slot.`}`)
+      } else if (kind === 'url') {
         const why = pageUrlProblem(value)
         if (why) out.push(`<${t.name}> ${name}=${JSON.stringify(value.slice(0, 60))} ${why}.`)
-      }
+        else if (/^files\//.test(value) && isObj(lab) && !list(lab.files).includes(value.slice(6))) out.push(`<${t.name}> ${name}="${value}" links a file lab.yaml doesn't list. Put the file in the lab's files/ folder and list it under files: in lab.yaml.`)
+      } else if (Array.isArray(kind) && !kind.includes(value)) out.push(`<${t.name}> ${name}=${JSON.stringify(value.slice(0, 40))} must be one of ${kind.join(', ')}.`)
     }
   }
   for (const name of badTags) {
@@ -371,7 +473,7 @@ export async function pageLeakProblems(html, lab) {
     const g = byHash.get(await sha256hex(`${lab.id}:${t}`))
     if (g) hit.add(g)
   }
-  return [...hit].map((g) => `holds the answer to goal ${g}. Answers never go in a page, not even in a practice question or a hint. Reword it, or move it to the lab (lab.yaml keeps only the hash).`)
+  return [...hit].map((g) => `holds the answer to goal ${g}. An answer can't be anything the page shows, not even in its own data, a practice question or a hint. Ask for something the student works out (a count, a conclusion) or finds in the tool or program, not a value they can copy from the page.`)
 }
 
 export const GOAL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
@@ -453,7 +555,7 @@ export async function validateCatalog(labs, known) {
     if (lab.tool === 'web') {
       if (lab.tool_url === undefined || lab.tool_url === null) bad(lab, 'tool_url is missing. A web tool (tool: web) needs the https address of the page the student works in.')
       else {
-        const why = toolUrlProblem(lab.tool_url)
+        const why = toolUrlProblem(lab.tool_url, { kitOrigin: known.kitOrigin })
         if (why) bad(lab, `tool_url ${why}.`)
       }
     } else if (lab.tool_url !== undefined) bad(lab, `tool_url is only for a web tool on its own site (tool: web). Remove it, or set tool: web.`)
@@ -464,6 +566,13 @@ export async function validateCatalog(labs, known) {
       else {
         for (const problem of pageHtmlProblems(html, lab)) bad(lab, `page.html ${problem}`)
         for (const problem of await pageLeakProblems(html, lab)) bad(lab, `page.html ${problem}`)
+      }
+    }
+    if (lab.files !== undefined) {
+      if (!Array.isArray(lab.files) || !lab.files.length || lab.files.length > FILES_MAX) bad(lab, `files must be a list of 1 to ${FILES_MAX} file names in the lab's files/ folder, such as files: [capture.pcap].`)
+      else {
+        for (const f of lab.files) { const why = fileNameProblem(f); if (why) bad(lab, `files: ${why}.`) }
+        if (new Set(lab.files).size !== lab.files.length) bad(lab, 'files lists a file twice.')
       }
     }
     if (lab.connection === 'program' && lab.pages === 'generated') bad(lab, 'a program lab\'s page must say how to get the program and open the lab, and a generated page can\'t. Use pages: html, with a page.html beside lab.yaml (docs/add-your-lab.md).')
@@ -526,7 +635,7 @@ export async function validateCatalog(labs, known) {
     if (lab.kind === 'mission') {
       if (!isStr(lab.briefing)) bad(lab, 'a mission needs a briefing')
       if (lab.tool === 'soc' && !known.datasets.includes(lab.dataset)) bad(lab, `dataset must be one of ${known.datasets.join(', ')}`)
-      if (!Array.isArray(lab.final_questions) || !lab.final_questions.length || !lab.final_questions.every((q) => isObj(q) && /^[a-z0-9_]+$/.test(q.id || '') && isStr(q.prompt))) bad(lab, 'a mission needs final_questions, each with an id (lower case letters, digits and _) and a prompt. Give each milestone the student answers a question with the same id.')
+      if (!Array.isArray(lab.final_questions) || !lab.final_questions.length || !lab.final_questions.every((q) => isObj(q) && GOAL_ID.test(q.id || '') && isStr(q.prompt))) bad(lab, 'a mission needs final_questions, each with an id (lower case letters, digits, - and _) and a prompt. Give each milestone the student answers a question with the same id.')
     }
     if (lab.hints !== undefined && !Array.isArray(lab.hints)) bad(lab, 'hints must be a list')
     const hints = list(lab.hints)

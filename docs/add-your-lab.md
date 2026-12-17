@@ -12,7 +12,7 @@ connects to its tool in one of three ways:
 | Connection | What the student uses | Example |
 |---|---|---|
 | **page** | Nothing but the page. Everything is native HAX. | Read six log lines and count the failures |
-| **window** | A web tool, shown in a frame on the page | CyberChef, a Linux terminal, a SOC console |
+| **window** | A web tool. The kit's own tools sit in a frame on the page; a tool from another site opens from a link | CyberChef, a Linux terminal, a SOC console |
 | **program** | Something on the student's own computer. The page links to it, never frames it, and takes back typed answers. | Wireshark, Splunk, the terminal |
 
 Every lab page looks the same around the tool: What you need, The lab,
@@ -31,7 +31,8 @@ A lab is three files in `catalog/skills/<id>/` (or `catalog/missions/<id>/`):
 
 ## Before you start
 
-- Node 24 and git. Run `node -v` to check.
+- Node and git. CI uses Node 24 (`.nvmrc`); Node 22 works on your own
+  computer. Run `node -v` to check.
 - A GitHub account. Fork https://github.com/djfusco/cyber-hax-kit, then:
 
 ```bash
@@ -59,9 +60,11 @@ git checkout -b add-my-lab
    mission (a problem to solve, with a briefing) instead of a skill.
 2. **Write the library entry.** Open `lab.yaml` and replace every line that
    says "Replace with".
-3. **Hash each answer.** For every accepted answer, run
-   `node scripts/hash-answer.mjs <id> "<answer>"` and paste the hash into the
-   goal's `answer_sha256` list. Case, spaces and a full stop at the end don't
+3. **Hash each answer.** Run `node scripts/hash-answer.mjs <id> "<answer>"`
+   once per goal. Give it every answer you accept for that goal, such as
+   `"4" "four"`: they are alternatives, and any one is right. It prints each
+   answer with its hash, then the `answer_sha256` line to paste under the
+   goal. Case, spaces and a full stop at the end don't
    matter. Keep the answers themselves out of the repository.
 4. **Write the page.** Open `page.html` in HAX (paste it into a page in any
    site, browser.hax.cloud works) or in an editor, and write each section.
@@ -72,7 +75,10 @@ git checkout -b add-my-lab
 6. **Check it.** `npm run check:lab <id>` lists each problem, the file, and
    what to do. For a window lab, add `-- --online` once to check the tool's
    headers. Then run `npm run precheck`, the whole test suite.
-7. **Open a pull request.** Commit the lab's folder, push, and open a pull
+7. **Open a pull request.** Run `npm run build:catalog`, then commit the
+   lab's folder and the three files it writes: `src/data/catalog.js`,
+   `src/data/exercises.js` and `src/data/lab-pages.js`. CI fails if they are
+   out of step with `catalog/`. Push, and open a pull
    request. The template asks you to tick the review checklist.
 
 ## The least a lab must do
@@ -80,7 +86,8 @@ git checkout -b add-my-lab
 Every lab:
 
 - has a licence the library takes, and an honest author;
-- has no answer anywhere in its pages, hints or practice questions;
+- has no answer anywhere in its pages, hints or practice questions (see
+  [An answer the page can't show](#an-answer-the-page-cant-show));
 - lists honest `needs`: what a student must have, one short line each;
 - works with the keyboard alone, and reads well at 320 pixels wide.
 
@@ -94,6 +101,13 @@ No frames, no code, no styles.
 A **window** lab's tool:
 
 - has an https address (`tool_url`), on the public internet;
+- lives on its own registrable domain: not the kit's own site
+  (cyber-hax-kit.vercel.app, or `LAB_ORIGIN` for a Kit run elsewhere), and
+  not a domain HAX sites live on (hax.cloud and its subdomains, such as
+  browser.hax.cloud, haxtheweb.org, and psu.edu). On a shared host such as
+  vercel.app or github.io, each project is its own site. This keeps the
+  tool's pages from setting cookies for the course (lab-schema, Security
+  rules);
 - lets other sites show it in a frame: no `X-Frame-Options` of `DENY` or
   `SAMEORIGIN`, and a `Content-Security-Policy` `frame-ancestors`, if it
   sends one, that allows every https site (`frame-ancestors https:`);
@@ -110,8 +124,12 @@ Reporting results is optional. A tool that also follows the HAX lab spec
 ([haxtheweb/lab-schema](https://github.com/haxtheweb/lab-schema/blob/main/SPEC.md),
 version 1) can tell the page what the student did. The kit's own tools do:
 see its supplier file, `/.well-known/lab-supplier.json`, and
-[hax-lab-protocol.md](hax-lab-protocol.md). In the default site your tool is
-a plain frame (the spec's Tier 0), and the goals are typed answers.
+[hax-lab-protocol.md](hax-lab-protocol.md). In the default site (no code) your tool is a link, **Open the tool on
+<host>**, opening in a new tab, with its site and needs written beside it.
+The page frames nothing from another site, because nothing may load before
+the student acts (lab-schema, Security rules) and HAX's frame block loads at
+once. A site with the kit's lab blocks frames the tool inside the lab, after
+its Start step. Either way the goals are typed answers (the spec's Tier 0).
 
 A **program** lab:
 
@@ -121,6 +139,45 @@ A **program** lab:
 - takes back typed answers, checked by hash. A small result file from a
   companion app such as cyberAlfred comes later; its format will be in
   `docs/result-file.md`.
+
+### Goals and scoring
+
+Each goal is one entry under `goals:` (a mission's are `milestones:`). To add
+a second goal, copy the first, give it a new `id`, title, prompt and hashes.
+Goal ids are lower case words joined by dashes, such as `failed-count`, as in
+lab-schema's examples. `weight` is how much a goal counts; weights need not
+add up to 100. A goal with no weight counts 1. The score is each passed
+goal's weight over the total, and `pass_score` (1 to 100) is the percent a
+student needs.
+
+### An answer the page can't show
+
+The student types an answer, and the lab checks its hash. So an answer can't
+be anything a page shows, not even in the page's own data, a code sample, a
+practice question or a hint, or in any other page of a site the kit builds.
+A page lab, whose data is the page, asks for what the student works out: a
+count, a conclusion, a choice. A window or program lab asks for a value only
+the tool, the program or the lab's data file gives. `check:lab` looks for
+each answer in the lab's own page, and in every page of the biggest sites the
+kit builds.
+
+### A data file
+
+A program lab often needs a file to open, such as a capture for Wireshark.
+
+- Put it in the lab's `files/` folder, and list it in `lab.yaml`:
+  `files: [capture.pcap]`. Up to 5 files, 5 MB each. Names are lower case
+  letters, digits, `-` and `_`, with an extension. No `.html`, `.js`, `.svg`
+  or other file a browser would run.
+- Link it from `page.html` as `files/capture.pcap`. The kit links its own
+  copy, at `labs/files/<id>/capture.pcap`, and serves it as a download
+  (`application/octet-stream`, `Content-Disposition: attachment`, `nosniff`).
+- It takes the lab's licence. Make it yourself, or use one whose licence
+  allows it, and say where it came from in `lineage.json`. No real people's
+  data: use documentation addresses (RFC 5737, RFC 3849) and made-up names.
+- Every answer must come from the file. Say which file, and what in it.
+- Or keep the file on your own https site and link that address. `check:lab`
+  warns when a program lab's page links neither.
 
 ## Example: a page lab
 
@@ -380,7 +437,7 @@ goals:
 <h3>Set it up</h3>
 <ol>
   <li>macOS: open Terminal, in Applications, then Utilities. Linux: open your terminal app.</li>
-  <li>Windows: open PowerShell from the Start menu.</li>
+  <li>Windows: open PowerShell from the Start menu (<a href="https://learn.microsoft.com/powershell/">about PowerShell</a>).</li>
 </ol>
 <h3>Open the lab</h3>
 <ol>
@@ -426,6 +483,15 @@ npm run check:lab -- --all         # every lab; precheck runs this
 - `page.html`: the five sections in order, native HAX only, links that are
   https or a page of the site, What you need saying the connection and every
   need, a program lab's steps, and no answer.
+- `page.html` is a plain file, not a link. Every attribute is one the block
+  takes, and every address is https, a page of the site, `files/<name>` or
+  `#part`, written plainly (no `&#...;` or other character reference but
+  `&amp;`).
+- `files/`: each listed file is there, a plain file, at most 5 MB, and
+  nothing else is.
+- Answers: none in the lab's page, nor in another page of a site the kit
+  builds. That check reads `src/data/catalog.js`, so run
+  `npm run build:catalog` first (`npm run precheck` does).
 - `lineage.json`: kit-schema's lineage format, with the same author and licence.
 - `exercise.html`: in step with `lab.yaml`.
 - Starter text: a warning for one lab, a problem with `--all`, so a lab with

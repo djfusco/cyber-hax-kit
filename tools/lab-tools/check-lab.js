@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import yaml from 'js-yaml'
 import Ajv2020 from 'ajv/dist/2020.js'
 import {
-  BUILTIN_PAGES, checkFixture, exerciseTagProblems, labIdProblem, lineageProblems, readLabYaml, STARTER_MARK, starterProblems, validateCatalog,
+  BUILTIN_PAGES, checkFixture, FILE_MAX_BYTES, exerciseTagProblems, labIdProblem, lineageProblems, readLabYaml, STARTER_MARK, starterProblems, validateCatalog,
 } from '../../labs/shared/catalog-validate.js'
 import { decodeFixture } from '../../labs/shared/fixture.js'
 import { SCENARIOS } from '../../src/data/facts.js'
@@ -20,6 +20,7 @@ import { LABS } from '../../src/content/labs.js'
 import { labToExercise } from '../../src/convert-lab.js'
 import { KIT_OWN_LABS } from '../../src/kit.js'
 import { checkToolOnline } from './tool-headers.js'
+import { siteLeakProblems } from './site-leaks.js'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const GROUPS = ['skills', 'missions']
@@ -59,8 +60,10 @@ const foldersFor = (root, id) => GROUPS.filter((g) => fs.existsSync(path.join(ro
  * Check one lab.
  * @param {string} root the repository (or a test's copy of its catalog)
  * @param {string} id the lab id, which is its folder name
- * @param {{ strict?: boolean, online?: boolean, fetch?: Function }} [opts]
+ * @param {{ strict?: boolean, online?: boolean, fetch?: Function, lookup?: Function, kitOrigin?: string, siteLeaks?: boolean }} [opts]
  *   strict: starter text from new:lab is a problem, not a warning (check:lab --all)
+ *   kitOrigin: where the kit's tools are (default: LAB_ORIGIN, else cyber-hax-kit.vercel.app)
+ *   siteLeaks: false skips the built-site answer check (tests on a copy of the catalog)
  * @returns {Promise<{ id: string, connection: string, problems: {file: string, message: string}[], warnings: {file: string, message: string}[], notes: string[] }>}
  */
 export async function checkLab(root, id, opts = {}) {
@@ -101,10 +104,19 @@ export async function checkLab(root, id, opts = {}) {
   const labs = all.filter((x) => x.lab).map((x) => x.lab)
   const pages = {}
   const pageFile = path.join(dir, 'page.html')
-  if (lab.pages === 'html' && fs.existsSync(pageFile)) pages[lab.id] = fs.readFileSync(pageFile, 'utf8')
-  const known = { builtinPages: [...BUILTIN_PAGES], datasets: SCENARIOS.map((s) => s.id), pages }
+  let pageLink = false
+  if (lab.pages === 'html' && fs.existsSync(pageFile)) {
+    // a link could pull in a file from anywhere: the page is a plain file in the folder
+    if (!fs.lstatSync(pageFile).isFile()) {
+      problems.push({ file: rel('page.html'), message: 'page.html is a link (or not a plain file). Put the page itself in the lab\'s folder.' })
+      pageLink = true
+    } else pages[lab.id] = fs.readFileSync(pageFile, 'utf8')
+  }
+  const kitOrigin = opts.kitOrigin || process.env.LAB_ORIGIN || undefined
+  const known = { builtinPages: [...BUILTIN_PAGES], datasets: SCENARIOS.map((s) => s.id), pages, kitOrigin }
   for (const p of await validateCatalog(labs, known)) {
     if (!(p.lab === lab.id || (p.lab === '?' && !lab.id))) continue
+    if (pageLink && p.problem.startsWith('page.html is missing')) continue
     // a page.html problem is about that file
     if (p.problem.startsWith('page.html ')) problems.push({ file: rel('page.html'), message: p.problem })
     else at(p.problem)
@@ -116,6 +128,31 @@ export async function checkLab(root, id, opts = {}) {
   if (lab.connection === 'program' && typeof lab.pages === 'string' && lab.pages.startsWith('builtin:')) {
     const b = LABS[lab.pages.slice(8)]
     if (b && typeof b.open !== 'function') at(`a program lab's page must say how to get the program and open the lab, but its page set ${lab.pages} has no open part. Use pages: html, with a page.html that says it.`)
+  }
+
+  // data files: in files/, listed under files:, plain files, small
+  const filesDir = path.join(dir, 'files')
+  const listed = Array.isArray(lab.files) ? lab.files.filter((f) => typeof f === 'string') : []
+  const filesOk = fs.existsSync(filesDir) && fs.lstatSync(filesDir).isDirectory()
+  if (fs.existsSync(filesDir) && !filesOk) problems.push({ file: rel('files'), message: 'files is a link (or not a folder). Make files/ a plain folder in the lab\'s folder.' })
+  const there = filesOk ? fs.readdirSync(filesDir).filter((f) => !f.startsWith('.')).sort() : []
+  for (const f of listed) {
+    const file = path.join(filesDir, f)
+    if (!there.includes(f)) problems.push({ file: rel(`files/${f}`), message: `files/${f} is listed in lab.yaml but isn't in the lab's files/ folder. Add it, or take it off the list.` })
+    else {
+      const st = fs.lstatSync(file)
+      if (!st.isFile()) problems.push({ file: rel(`files/${f}`), message: `files/${f} is a link or a folder. Put the file itself in files/.` })
+      else if (st.size > FILE_MAX_BYTES) problems.push({ file: rel(`files/${f}`), message: `files/${f} is ${(st.size / 1048576).toFixed(1)} MB; a lab's file may be ${FILE_MAX_BYTES / 1048576} MB at most. Cut it to what the lab needs, or link a copy on its own https site.` })
+    }
+  }
+  for (const f of there) if (!listed.includes(f)) problems.push({ file: rel(`files/${f}`), message: `files/${f} isn't listed in lab.yaml. List it under files:, or remove it: the Kit serves only listed files.` })
+  // a program lab needs something to work on: a file of its own, or one on an https site
+  if (lab.connection === 'program' && pages[lab.id] && !/\s(?:href|link|source)="(?:https:\/\/|files\/)/.test(pages[lab.id])) {
+    warnings.push({ file: rel('page.html'), message: 'a program lab\'s page should link what the student opens in the program: a data file in files/ (href="files/<name>"), or the https address where the author keeps it. It links neither.' })
+  }
+  // answers in other pages of a built site (the compiled catalog: run build-catalog first)
+  if (opts.siteLeaks !== false && (lab.connection === 'program' || !KIT_OWN_LABS.includes(lab.id))) {
+    for (const why of siteLeakProblems(lab)) at(why)
   }
 
   // lineage.json: kit-schema lineage, and the same author and licence
@@ -171,7 +208,7 @@ export async function checkLab(root, id, opts = {}) {
   // what can't be checked offline
   if (lab.tool === 'web') {
     if (opts.online && typeof lab.tool_url === 'string') {
-      const v = await checkToolOnline(lab.tool_url, { fetch: opts.fetch })
+      const v = await checkToolOnline(lab.tool_url, { fetch: opts.fetch, lookup: opts.lookup, kitOrigin })
       for (const why of v.problems) at(`tool_url: ${why}`)
       notes.push(...v.notes)
       if (v.ok) notes.push(`tool_url: ${lab.tool_url} lets every https site show it in a frame.`)

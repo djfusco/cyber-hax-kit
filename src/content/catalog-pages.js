@@ -22,7 +22,7 @@ import { CONNECTIONS, LAB_INFO, labById, labSlug } from '../kit.js'
 import { LABS } from './labs.js'
 import { EXERCISES } from '../data/exercises.js'
 import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
-import { a, collapse, cta, embed, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
+import { a, collapse, cta, embed, ext, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
 import { LAB_GOES_BEFORE } from '../../labs/shared/catalog-validate.js'
 import { LAB_PAGES } from '../data/lab-pages.js'
 
@@ -145,18 +145,33 @@ function genericHints(plan, id) {
 }
 
 /**
- * A web tool on its own site (tool: web): shown in a frame on the page, by
- * its address only (lab-schema Tier 0), with a line saying whose it is. The
- * runner under it holds the goals and Check my progress.
+ * A web tool on its own site (tool: web), by its address only (lab-schema
+ * Tier 0). Nothing from it loads before the learner acts (lab-schema,
+ * Security rules), and iframe-loader has no click-to-load step, so the page
+ * gives a link that opens the tool in a new tab, says whose it is and what it
+ * needs, and frames nothing. (An exercise frames it inside <cyber-lab>, whose
+ * Start step comes first.) The runner under it holds the goals and Check my
+ * progress.
  */
 export function webTool(id) {
-  const lab = labById(id)
-  if (lab.tool !== 'web' || !lab.tool_url) return null
+  return webToolLink(labById(id), LAB_INFO[id].needs)
+}
+
+/** webTool for one lab object and its needs (exported for the tests). */
+export function webToolLink(lab, needs = []) {
+  if (!lab || lab.tool !== 'web' || !lab.tool_url) return null
   const host = new URL(lab.tool_url).host
+  const info = { needs }
   return h(
-    p(`The tool below comes from **${host}**, not from this site or the Kit. Work in it, then answer in the lab under it.`),
-    embed(lab.tool_url, `the tool (${host})`, '720px'),
+    p(`The tool comes from **${host}**, not from this site or the Kit. ${info.needs.length ? `It needs: ${info.needs.join('; ')}.` : 'It needs only a web browser.'} Nothing from it loads until you open it.`),
+    raw(`<p>${ext(lab.tool_url, `Open the tool on ${host}`)}</p>`),
+    p('Work in it, then come back and answer in the lab below.'),
   )
+}
+
+/** A lab's data files: page.html links files/<name>; the site links the Kit's copy (dist/labs/files/<id>/). */
+export function labFilesMoved(html, plan, id) {
+  return html.replace(/(\s(?:href|link|source)=")files\/([a-z0-9][a-z0-9._-]*)"/g, (all, a1, name) => `${a1}${new URL(`labs/files/${id}/${name}`, plan.kit.base).href}"`)
 }
 
 /** What you need: how the lab connects, and its needs (lab.yaml). */
@@ -202,7 +217,7 @@ export function labPage(plan, id, page) {
   // a library lab's page.html (pages: html): the author's page, with the lab
   // itself put in just before Briefing and steps (catalog-validate checks it has the sections)
   if (lab.pages === 'html' && Object.hasOwn(LAB_PAGES, id)) {
-    const body = LAB_PAGES[id].trim()
+    const body = labFilesMoved(LAB_PAGES[id].trim(), plan, id)
     const cut = body.search(new RegExp(`<h2\\b[^>]*>\\s*${LAB_GOES_BEFORE}\\s*</h2>`, 'i'))
     const theLab = h(exercise ? null : webTool(id), exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id))
     const at = cut < 0 ? body.length : cut

@@ -137,13 +137,14 @@ test('Docker sections appear only when the person opts in to the real lab', () =
 })
 
 // The one exception: a library lab's web tool (tool: web), at the address its
-// lab.yaml declares, on its own page only (docs/add-your-lab.md).
+// lab.yaml declares, linked (never framed) on its own page only
+// (docs/add-your-lab.md).
 test('labs are embedded from the Kit itself, never from another site', () => {
   const kitUrl = 'https://example.github.io/cyber-hax-kit/'
-  const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true, embedsOnly: false }, { siteId: 's', now: 1, kitUrl })
+  const { files, siteJson } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true, embedsOnly: false }, { siteId: 's', now: 1, kitUrl })
   const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
-  const declared = LAB_IDS.map(labById).filter((l) => l.tool === 'web').map((l) => l.tool_url.replace(/&/g, '&amp;'))
-  const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1]).filter((u) => !declared.includes(u))
+  // an outside tool is never framed, on any page
+  const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
   assert.deepEqual([...new Set(sources.map((u) => u.split('?')[0]))].sort(), [`${kitUrl}labs/progress/`, `${kitUrl}labs/runner/`, `${kitUrl}labs/settings/`])
   const ex = plan({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, embedsOnly: false }).exercises
   for (const id of LAB_IDS) if (!ex.includes(id)) assert.ok(sources.some((u) => u.startsWith(`${kitUrl}labs/runner/?lab=${id}`)), `runner for ${id}`)
@@ -155,7 +156,10 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   assert.ok(html.includes('tool="https://example.github.io/.well-known/lab-supplier.json" tool-lab="example.github.io#soc"'))
   for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
   assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
-  const rest = declared.reduce((t, u) => t.split(u).join(''), html)
+  // each lab's declared tool_url is taken out of its own page only
+  const pageOf = (id) => files[siteJson.items.find((i) => i.slug === labSlug(id)).location]
+  const ownPages = new Map(LAB_IDS.map(labById).filter((l) => l.tool === 'web').map((l) => [pageOf(l.id), l.tool_url.replace(/&/g, '&amp;')]))
+  const rest = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => (ownPages.has(c) ? c.split(ownPages.get(c)).join('') : c)).join('\n')
   assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(rest), 'no outside copies of the labs')
   assert.ok(html.includes('OLLAMA_ORIGINS &quot;https://example.github.io&quot;'), 'Ollama fix names the Kit origin')
 })

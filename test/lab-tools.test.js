@@ -16,9 +16,11 @@ import yaml from 'js-yaml'
 import fc from 'fast-check'
 import { askMissing, createLab, existingIds, FLAGS, newLabProblems, parseNewLabArgs, starterPageHtml } from '../tools/lab-tools/new-lab.js'
 import { checkAll, checkLab, report } from '../tools/lab-tools/check-lab.js'
+import { siteLeakProblems } from '../tools/lab-tools/site-leaks.js'
+import { labFilesMoved, webToolLink } from '../src/content/catalog-pages.js'
 import { allowsEveryHttpsSite, checkToolOnline, embedVerdict, frameAncestors } from '../tools/lab-tools/tool-headers.js'
 import {
-  LAB_ID, LAB_ID_MAX, PAGE_HAX_ELEMENTS, PAGE_HTML_ELEMENTS, PAGE_SECTIONS, httpsProblem, labIdProblem, pageHtmlProblems, pageUrlProblem, readTags, toolUrlProblem,
+  FILE_MAX_BYTES, LAB_ID, LAB_ID_MAX, PAGE_ATTRS, PAGE_HAX_ELEMENTS, fileNameProblem, registrableDomain, validateCatalog, PAGE_HTML_ELEMENTS, PAGE_SECTIONS, httpsProblem, labIdProblem, pageHtmlProblems, pageUrlProblem, readTags, toolUrlProblem,
 } from '../labs/shared/catalog-validate.js'
 import { labToExercise, toolAddress } from '../src/convert-lab.js'
 import { CATALOG } from '../src/data/catalog.js'
@@ -36,6 +38,7 @@ const flagsFor = (id, connection, extra = []) => ['--id', id, '--title', 'A prac
 const make = (root, argv) => createLab(root, parseNewLabArgs(argv).values, { yaml, today: TODAY })
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), 'utf8')
 const write = (root, rel, body) => fs.writeFileSync(path.join(root, rel), body)
+const publicDns = async () => [{ address: '93.184.215.14', family: 4 }]
 const messages = (r) => r.problems.map((p) => `${p.file}: ${p.message}`).join('\n')
 
 // ---------------------------------------------------------------- the guide's worked examples
@@ -328,6 +331,7 @@ test('check:lab: each problem names its file and says what to do', async () => {
 test('check:lab --online: one request, headers only, and a plain verdict', async () => {
   const root = await guideRoot()
   const id = 'decode-base64-cyberchef'
+  const lookup = publicDns
   const offline = await checkLab(root, id)
   assert.deepEqual(offline.problems, [])
   assert.match(offline.notes.join(' '), /--online/)
@@ -337,32 +341,41 @@ test('check:lab --online: one request, headers only, and a plain verdict', async
     calls.push({ url, init })
     return { status, headers: new Headers(headers), body: { cancel: async () => {} } }
   }
-  let r = await checkLab(root, id, { online: true, fetch: fake(200, { 'content-type': 'text/html' }) })
+  let r = await checkLab(root, id, { online: true, lookup, fetch: fake(200, { 'content-type': 'text/html' }) })
   assert.deepEqual(r.problems, [])
   assert.equal(calls.length, 1)
   assert.equal(calls[0].init.redirect, 'manual')
   assert.equal(calls[0].init.credentials, 'omit')
   assert.ok(calls[0].init.signal, 'a time limit')
-  r = await checkLab(root, id, { online: true, fetch: fake(200, { 'x-frame-options': 'DENY' }) })
+  r = await checkLab(root, id, { online: true, lookup, fetch: fake(200, { 'x-frame-options': 'DENY' }) })
   assert.match(r.problems[0].message, /^tool_url: X-Frame-Options is DENY/)
   assert.equal(r.problems[0].file, `catalog/skills/${id}/lab.yaml`)
-  r = await checkLab(root, id, { online: true, fetch: fake(302, { location: 'https://elsewhere.example.org/' }) })
+  r = await checkLab(root, id, { online: true, lookup, fetch: fake(302, { location: 'https://elsewhere.example.org/' }) })
   assert.match(r.problems[0].message, /redirects to another site \(https:\/\/elsewhere\.example\.org\)/)
-  r = await checkLab(root, id, { online: true, fetch: fake(500) })
+  r = await checkLab(root, id, { online: true, lookup, fetch: fake(500) })
   assert.match(r.problems[0].message, /answered HTTP 500/)
-  r = await checkLab(root, id, { online: true, fetch: async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }) } })
+  r = await checkLab(root, id, { online: true, lookup, fetch: async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }) } })
   assert.match(r.problems[0].message, /did not answer within 10 seconds/)
   // same-origin redirects are followed, up to three
   let n = 0
   const hops = async (url) => (n++ < 2 ? { status: 301, headers: new Headers({ location: `/next${n}` }) } : { status: 200, headers: new Headers({}) })
-  assert.deepEqual((await checkToolOnline('https://tool.example.org/', { fetch: hops })).problems, [])
+  assert.deepEqual((await checkToolOnline('https://tool.example.org/', { lookup, fetch: hops })).problems, [])
   const loop = async () => ({ status: 301, headers: new Headers({ location: '/again' }) })
-  assert.match((await checkToolOnline('https://tool.example.org/', { fetch: loop })).problems[0], /redirects more than 3 times/)
+  assert.match((await checkToolOnline('https://tool.example.org/', { lookup, fetch: loop })).problems[0], /redirects more than 3 times/)
   // never fetched: an address that breaks the rules
   let fetched = false
   const r2 = await checkToolOnline('http://tool.example.org/', { fetch: async () => { fetched = true } })
   assert.equal(fetched, false)
   assert.match(r2.problems[0], /must start with https/)
+  // never fetched: a public name that resolves to this computer or a local network
+  for (const addrs of [[{ address: '127.0.0.1', family: 4 }], [{ address: '93.184.215.14', family: 4 }, { address: '10.0.0.5', family: 4 }], [{ address: '::1', family: 6 }], [{ address: 'fd00::1', family: 6 }], [{ address: '::ffff:192.168.1.1', family: 6 }]]) {
+    fetched = false
+    const r3 = await checkToolOnline('https://tool.example.org/', { lookup: async () => addrs, fetch: async () => { fetched = true } })
+    assert.equal(fetched, false, JSON.stringify(addrs))
+    assert.match(r3.problems[0], /resolves to .*local network/)
+  }
+  const r4 = await checkToolOnline('https://tool.example.org/', { lookup: async () => { throw new Error('ENOTFOUND') }, fetch: async () => { fetched = true } })
+  assert.match(r4.problems[0], /could not be found \(DNS\)/)
 })
 
 // ---------------------------------------------------------------- the frame headers
@@ -428,7 +441,8 @@ test('property: tool and page addresses: only public https, or a page in the sam
     if (/^\s*(j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t|data)\s*:/i.test(s.replace(/[\u0000-\u0020\u007f]/g, ''))) assert.notEqual(why, '', s)
   }), fuzzConfig(2208))
   for (const s of ['javascript:alert(1)', 'JaVaScRiPt:x', ' java\tscript:x', 'java&#x09;script:x', '&#106;avascript:x', 'data:text/html,x', 'vbscript:x', '//evil.example/']) assert.notEqual(pageUrlProblem(s), '', s)
-  for (const s of ['https://a.example/', 'my-notebook', '#hints', 'mailto:a@b.example', '']) assert.equal(pageUrlProblem(s), '', s)
+  for (const s of ['https://a.example/', 'https://a.example/?a=1&amp;b=2', 'my-notebook', 'files/capture.pcap', '#hints', '']) assert.equal(pageUrlProblem(s), '', s)
+  for (const s of ['mailto:a@b.example', 'http://a.example/', 'https://localhost/', 'https://a.example\\@evil.example/']) assert.notEqual(pageUrlProblem(s), '', s)
   assert.equal(toolUrlProblem('https://gchq.github.io/CyberChef/'), '')
   assert.equal(toolAddress({ tool: 'web', tool_url: 'https://gchq.github.io/CyberChef/' }), 'https://gchq.github.io/CyberChef/', 'a web tool keeps its own address')
 })
@@ -494,5 +508,203 @@ test('outside labs arrive as pull requests: a review checklist, and no workflow 
   for (const f of fs.readdirSync(dir)) {
     const body = fs.readFileSync(path.join(dir, f), 'utf8')
     assert.doesNotMatch(body, /pull_request_target|gh pr merge|auto-merge|automerge|enable-pull-request-automerge|git push|contents:\s*write|pull-requests:\s*write|vercel deploy|npm publish/i, `${f} only reads and tests`)
+  }
+})
+
+// ---------------------------------------------------------------- follow-up: what a page and a tool may point at
+
+const pageWith = (inner, connection = 'page') => starterPageHtml({ connection }).replace('<h2>Briefing and steps</h2>', `${inner}\n<h2>Briefing and steps</h2>`)
+const pageLab = { connection: 'page', needs: [] }
+
+test('page links: entity tricks and every URL attribute of the allowed blocks are checked', () => {
+  // the bypasses found in review: each is refused, in every block that takes an address
+  const tricks = ['javascript&colon;alert(1)', 'java&Tab;script:alert(1)', 'javascript&#58alert(1)', 'javascript&#00000000058;alert(1)', 'javascript&#x3a;alert(1)', 'java&NewLine;script:alert(1)', '&#106avascript:alert(1)', 'javascript:alert(1)', 'data:text/html,x', 'mailto:a@b.example']
+  for (const t of tricks) {
+    assert.notEqual(pageUrlProblem(t), '', t)
+    for (const tag of [`<a href="${t}">x</a>`, `<simple-cta link="${t}" label="Go"></simple-cta>`, `<media-image source="${t}" alt="x"></media-image>`, `<stop-note url="${t}" title="x"></stop-note>`]) {
+      assert.ok(pageHtmlProblems(pageWith(tag), pageLab).some((m) => /may not|character reference|hidden character/.test(m)), `${tag}`)
+    }
+  }
+  // every attribute an allowed block may have is listed; any other is refused
+  for (const [tag, attrs] of Object.entries(PAGE_ATTRS)) {
+    assert.ok(PAGE_HAX_ELEMENTS.has(tag) || PAGE_HTML_ELEMENTS.has(tag), tag)
+    for (const [name, kind] of Object.entries(attrs)) assert.ok(kind === 'text' || kind === 'flag' || kind === 'url' || Array.isArray(kind), `${tag} ${name}`)
+  }
+  for (const tag of ['<a href="https://a.example/" ping="https://track.example/">x</a>', '<media-image source="https://a.example/x.png" full-source="javascript:alert(1)" alt="x"></media-image>', '<stop-note image="javascript:x" title="x"></stop-note>', '<p formaction="x">a</p>', '<a href="https://a.example/" style="color:red">x</a>', '<p onclick="x">a</p>', '<a href="#a" href="javascript:x">x</a>', '<stop-note status="evil" title="x"></stop-note>', '<a href="https://a.example/" target="_top">x</a>']) {
+    assert.ok(pageHtmlProblems(pageWith(tag), pageLab).length > 0, tag)
+  }
+  // what the kit writes itself still passes
+  for (const tag of ['<a href="https://a.example/" target="_blank" rel="noopener noreferrer">x</a>', '<simple-cta link="my-notebook" label="Notebook"></simple-cta>', '<stop-note status="tip" title="Note" url="https://a.example/"></stop-note>', '<media-image source="https://a.example/x.png" alt="A chart" caption="It"></media-image>']) {
+    assert.deepEqual(pageHtmlProblems(pageWith(tag), pageLab), [], tag)
+  }
+})
+
+test('property: an entity-encoded scheme never gets past a page link (fixed seed)', () => {
+  // spell javascript: (or data:, vbscript:) with any mix of HTML character references,
+  // hidden characters and case: whatever comes out, the address is refused
+  const ref = (ch) => fc.constantFrom(ch, ch.toUpperCase(), `&#${ch.charCodeAt(0)};`, `&#${ch.charCodeAt(0)}`, `&#x${ch.charCodeAt(0).toString(16)};`, `&#0000${ch.charCodeAt(0)};`)
+  const colon = fc.constantFrom(':', '&colon;', '&#58;', '&#58', '&#x3A;', '&#x3a', '&#0000058;')
+  const junk = fc.constantFrom('', '', '&Tab;', '&NewLine;', '\t', '\n', '\u0000', '&#9;', '&#10;', ' ')
+  const spelled = (word) => fc.tuple(...[...word].map((c) => fc.tuple(ref(c), junk).map(([a, b]) => a + b))).map((xs) => xs.join(''))
+  const scheme = fc.oneof(spelled('javascript'), spelled('data'), spelled('vbscript'))
+  fc.assert(fc.property(junk, scheme, colon, fc.string({ maxLength: 12 }), (lead, sch, c, rest) => {
+    const url = `${lead}${sch}${c}${rest}`
+    assert.notEqual(pageUrlProblem(url), '', JSON.stringify(url))
+    assert.ok(pageHtmlProblems(pageWith(`<a href="${url.replace(/"/g, '&quot;')}">x</a>`), pageLab).length > 0, JSON.stringify(url))
+  }), fuzzConfig(2210))
+  // and whatever the attribute value, an allowed address has no scheme but https
+  fc.assert(fc.property(fc.string({ maxLength: 40 }), (v) => {
+    if (pageUrlProblem(v) !== '') return
+    const plain = v.replace(/&amp;/g, '&')
+    const head = /^([^:/?#]*):/.exec(plain)
+    if (head) assert.equal(head[1].toLowerCase(), 'https', v)
+    assert.ok(!/[&\s\u0000-\u001f\\]/.test(v.replace(/&amp;/g, '')), v)
+  }), fuzzConfig(2211))
+})
+
+test('a tool lives on its own registrable domain: never the kit\'s site, nor where HAX sites live', () => {
+  for (const u of ['https://cyber-hax-kit.vercel.app/labs/cyberchef/', 'https://CYBER-HAX-KIT.vercel.app./x', 'https://a.hax.cloud/', 'https://hax.cloud/', 'https://browser.hax.cloud/', 'https://oer.hax.psu.edu/site/', 'https://www.psu.edu/', 'https://courses.haxtheweb.org/']) assert.notEqual(toolUrlProblem(u), '', u)
+  // vercel.app is a public suffix: another project there is another site
+  for (const u of ['https://some-other-tool.vercel.app/', 'https://gchq.github.io/CyberChef/', 'https://tool.example.org/']) assert.equal(toolUrlProblem(u), '', u)
+  assert.equal(registrableDomain('a.b.vercel.app'), 'b.vercel.app')
+  assert.equal(registrableDomain('www.labs.example.edu'), 'example.edu')
+  // a Kit on its own domain (LAB_ORIGIN): its whole registrable domain is refused
+  assert.notEqual(toolUrlProblem('https://tools.labs.example.edu/', { kitOrigin: 'https://kit.example.edu' }), '')
+  assert.equal(toolUrlProblem('https://cyber-hax-kit.vercel.app/x', { kitOrigin: 'https://kit.example.edu' }), '', 'with another Kit, the default host is just another site')
+})
+
+test('an outside web tool is a link in the no-code site, framed only inside an exercise\'s Start step', () => {
+  const html = String(webToolLink({ tool: 'web', tool_url: 'https://tool.example.org/app/' }, ['A web browser']))
+  assert.match(html, /<a href="https:\/\/tool\.example\.org\/app\/" target="_blank" rel="noopener noreferrer">Open the tool on tool\.example\.org/)
+  assert.match(html, /comes from \*\*tool\.example\.org\*\*|comes from <strong>tool\.example\.org<\/strong>/)
+  assert.match(html, /It needs: A web browser\./)
+  assert.doesNotMatch(html, /iframe-loader|<iframe/)
+  assert.equal(webToolLink({ tool: 'terminal' }), null, 'the kit\'s own tools stay as they are')
+  // the exercise carries it in <cyber-lab tool>, whose Start step comes first
+  assert.match(labToExercise({ id: 'x-lab', kind: 'skill', title: 'X', tool: 'web', tool_url: 'https://tool.example.org/app/', connection: 'window', goals: [{ id: 'g', title: 'G', evidence: 'answer', answer_sha256: ['0'.repeat(64)] }] }), /tool="https:\/\/tool\.example\.org\/app\/"/)
+})
+
+test('a lab\'s data file: in files/, listed, a plain file, small, and served as a download', async () => {
+  for (const ok of ['capture.pcap', 'auth-log.txt', 'data_1.csv', 'trace.pcapng']) assert.equal(fileNameProblem(ok), '', ok)
+  for (const bad of ['../x.pcap', 'X.pcap', 'page.html', 'run.js', 'image.svg', 'noext', '.hidden', 'a b.txt', 'a.SVG']) assert.notEqual(fileNameProblem(bad), '', bad)
+  const root = await guideRoot()
+  const id = 'hash-a-word-terminal'
+  const dir = path.join(root, 'catalog/skills', id)
+  const labFile = path.join(dir, 'lab.yaml')
+  const lab = yaml.load(fs.readFileSync(labFile, 'utf8'), { schema: yaml.JSON_SCHEMA })
+  const save = (l) => { fs.writeFileSync(labFile, yaml.dump(l)); fs.writeFileSync(path.join(dir, 'exercise.html'), labToExercise(l)) }
+  // linked but not listed
+  const page = read(root, `catalog/skills/${id}/page.html`)
+  write(root, `catalog/skills/${id}/page.html`, page.replace('<h2>Briefing and steps</h2>', '<p><a href="files/words.txt">The word list</a></p>\n<h2>Briefing and steps</h2>'))
+  let r = await checkLab(root, id)
+  assert.ok(r.problems.some((p) => p.file.endsWith('page.html') && /links a file lab\.yaml doesn't list/.test(p.message)), messages(r))
+  // listed but missing
+  save({ ...lab, files: ['words.txt'] })
+  r = await checkLab(root, id)
+  assert.ok(r.problems.some((p) => p.file.endsWith('files/words.txt') && /isn't in the lab's files\/ folder/.test(p.message)), messages(r))
+  // there, listed: fine
+  fs.mkdirSync(path.join(dir, 'files'))
+  fs.writeFileSync(path.join(dir, 'files/words.txt'), 'apple\nbanana\n')
+  r = await checkLab(root, id)
+  assert.deepEqual(r.problems, [], messages(r))
+  // an unlisted extra, a link, and one too big
+  fs.writeFileSync(path.join(dir, 'files/extra.txt'), 'x')
+  r = await checkLab(root, id)
+  assert.ok(r.problems.some((p) => /extra\.txt isn't listed/.test(p.message)), messages(r))
+  fs.rmSync(path.join(dir, 'files/extra.txt'))
+  fs.rmSync(path.join(dir, 'files/words.txt'))
+  fs.symlinkSync('/etc/hosts', path.join(dir, 'files/words.txt'))
+  r = await checkLab(root, id)
+  assert.ok(r.problems.some((p) => /is a link or a folder/.test(p.message)), messages(r))
+  fs.rmSync(path.join(dir, 'files/words.txt'))
+  fs.writeFileSync(path.join(dir, 'files/words.txt'), Buffer.alloc(FILE_MAX_BYTES + 1))
+  r = await checkLab(root, id)
+  assert.ok(r.problems.some((p) => /MB at most/.test(p.message)), messages(r))
+  // the site links the Kit's copy, and the Kit serves it as a download
+  assert.equal(labFilesMoved('<a href="files/words.txt">w</a>', { kit: { base: 'https://kit.example.org/k/' } }, id), `<a href="https://kit.example.org/k/labs/files/${id}/words.txt">w</a>`)
+  const vercel = JSON.parse(fs.readFileSync(path.join(repo, 'vercel.json'), 'utf8'))
+  const rule = vercel.headers.find((h) => h.source === '/labs/files/(.*)')
+  assert.deepEqual(Object.fromEntries(rule.headers.map((x) => [x.key, x.value])), { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment' })
+  assert.ok(vercel.headers.find((h) => h.source === '/labs/(.*)').headers.some((x) => x.key === 'X-Content-Type-Options' && x.value === 'nosniff'))
+  assert.match(fs.readFileSync(path.join(repo, 'scripts/serve.mjs'), 'utf8'), /labs\/files\/.*attachment/)
+  assert.match(fs.readFileSync(path.join(repo, 'scripts/build-pages.mjs'), 'utf8'), /labs\/files/)
+})
+
+test('a program lab links what the student works on, or check:lab says so', async () => {
+  const root = tmp()
+  assert.deepEqual((await make(root, flagsFor('no-data-lab', 'program'))).problems, [])
+  const r = await checkLab(root, 'no-data-lab')
+  assert.ok(r.warnings.some((w) => /links neither/.test(w.message)), JSON.stringify(r.warnings))
+})
+
+test('a symlinked page.html is refused, by check:lab and by build-catalog', async () => {
+  const root = await guideRoot()
+  const id = 'count-failed-sign-ins'
+  const file = path.join(root, 'catalog/skills', id, 'page.html')
+  const real = path.join(root, 'elsewhere.html')
+  fs.renameSync(file, real)
+  fs.symlinkSync(real, file)
+  const r = await checkLab(root, id)
+  assert.ok(r.problems.some((p) => p.file.endsWith('page.html') && /is a link/.test(p.message)), messages(r))
+  assert.match(fs.readFileSync(path.join(repo, 'scripts/build-catalog.mjs'), 'utf8'), /lstatSync\(file\)\.isFile\(\)/)
+})
+
+test('check:lab finds an answer shown in another page of a built site, in its own words', async () => {
+  // a program lab whose answer is a word every site shows ("Practice", on the practice pages)
+  const lab = { id: 'leaky-lab', connection: 'program', goals: [{ id: 'g-one', answer_sha256: [await (await import('../labs/shared/hash.js')).answerHash('leaky-lab', 'Start here')] }] }
+  const why = siteLeakProblems(lab)
+  assert.ok(why.length > 0)
+  assert.match(why[0], /^the answer to goal g-one shows in .*another page of a site the Kit builds/)
+  assert.deepEqual(siteLeakProblems({ id: 'quiet-lab', connection: 'program', goals: [{ id: 'g', answer_sha256: ['0'.repeat(64)] }] }), [])
+})
+
+test('goal ids use dashes like lab-schema, and weights need not sum to 100', async () => {
+  const root = tmp()
+  await make(root, flagsFor('dash-goals', 'page', ['--kind', 'mission']))
+  const y = read(root, 'catalog/missions/dash-goals/lab.yaml')
+  assert.match(y, /id: first-goal/)
+  assert.doesNotMatch(y, /first_goal/)
+  const r = await checkLab(root, 'dash-goals')
+  assert.deepEqual(r.problems, [], messages(r))
+  const guide = fs.readFileSync(path.join(repo, 'docs/add-your-lab.md'), 'utf8')
+  assert.match(guide, /weight/)
+  assert.match(guide, /need not\s+add up to 100/)
+})
+
+test('hash-answer: several answers are alternatives for one goal, each labelled', () => {
+  const out = spawnSync(process.execPath, [path.join(repo, 'scripts/hash-answer.mjs'), 'demo-lab', 'Forty two', '42'], { encoding: 'utf8' })
+  assert.equal(out.status, 0)
+  assert.match(out.stdout, /^"Forty two" \(checked as "forty two"\) -> [0-9a-f]{64}$/m)
+  assert.match(out.stdout, /^"42" \(checked as "42"\) -> [0-9a-f]{64}$/m)
+  assert.match(out.stdout, /any of these 2 answers is right/)
+  assert.match(out.stdout, /^ {4}answer_sha256: \[[0-9a-f]{64}, [0-9a-f]{64}\]$/m)
+})
+
+test('every catalog lab is the kit\'s own or marked outside, so a forgotten one fails', () => {
+  // a kit-own lab is in KIT_OWN_LABS; any other library lab must use page.html (pages: html), which marks it outside
+  for (const l of CATALOG) {
+    if (KIT_OWN_LABS.includes(l.id)) continue
+    assert.equal(l.pages, 'html', `${l.id} is not in KIT_OWN_LABS (src/kit.js) and isn't a library lab with page.html. Add it to one.`)
+  }
+  for (const id of KIT_OWN_LABS) assert.ok(CATALOG.some((l) => l.id === id), `KIT_OWN_LABS names ${id}, which isn't in the catalog`)
+})
+
+test('CI builds the catalog and runs check:lab, read-only, and runs no untrusted trigger', () => {
+  const ci = yaml.load(fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf8'))
+  const runs = ci.jobs.test.steps.map((s) => s.run || '').join('\n')
+  assert.match(runs, /node scripts\/build-catalog\.mjs/)
+  assert.match(runs, /git diff --exit-code -- src\/data/)
+  assert.match(runs, /node scripts\/check-lab\.mjs --all/)
+  const dir = path.join(repo, '.github/workflows')
+  for (const f of fs.readdirSync(dir)) {
+    const body = fs.readFileSync(path.join(dir, f), 'utf8')
+    const w = yaml.load(body)
+    // top-level permissions: contents read, or stricter (none, or {})
+    assert.ok(w.permissions !== undefined, `${f}: top-level permissions are set`)
+    const perms = typeof w.permissions === 'string' ? { all: w.permissions } : w.permissions
+    for (const [k, v] of Object.entries(perms)) assert.ok(v === 'read' || v === 'none', `${f}: ${k}: ${v} must be read or none`)
+    if (typeof w.permissions === 'string') assert.notEqual(w.permissions, 'write-all', f)
+    for (const job of Object.values(w.jobs || {})) if (job.permissions) for (const v of Object.values(typeof job.permissions === 'string' ? { all: job.permissions } : job.permissions)) assert.ok(v === 'read' || v === 'none', `${f}: a job's permissions must be read or none`)
+    assert.doesNotMatch(body, /\bwrite-all\b|:\s*write\b|actions\/github-script|workflow_run|pull_request_target/, `${f} runs nothing that writes, and no untrusted trigger`)
   }
 })
