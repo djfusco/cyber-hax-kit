@@ -27,12 +27,15 @@ const facts = (id) => {
   return `${level(info.level)}, about ${info.minutes} minutes.${builds}`
 }
 
+/** Ollama is offered on this site, so a lab page with an AI part may reach it. */
+export const offersOllama = (plan) => Boolean(plan.uses && plan.uses.ollama)
+
 /** The lab runner embed for one lab. */
 export function runnerEmbed(plan, id) {
   const lab = labById(id)
   const q = new URLSearchParams({ lab: id })
   if (lab.ai_part) q.set('ai', aiForLab(plan, id))
-  return embed(`${plan.kit.runner}?${q.toString()}`, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px')
+  return embed(`${plan.kit.runner}?${q.toString()}`, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
 }
 
 /**

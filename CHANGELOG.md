@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Local Ollama works inside the site.** A lab page whose AI may be the
+  learner's own Ollama (the Linux labs, the SOC mission) and the AI settings
+  page now turn on iframe-loader's "Allow apps on this computer"
+  (`local-network`), so Chrome asks the learner and the mentor can reach
+  Ollama from inside the frame. Only when the site offers Ollama (the Lab Kit
+  always does for labs with AI; the wizard when the instructor picks it). Other
+  frames stay off, the browser still asks first, and Ollama still answers only
+  origins in `OLLAMA_ORIGINS`.
 - **A second Kit: the Cybersecurity Lab Kit** (`lab-kit/`, `src/lab-kit/`,
   docs/cybersecurity-lab-kit.md). An instructor picks levels, labs and weeks
   and gets a course site: Start here, How the labs work, Rules of engagement,
