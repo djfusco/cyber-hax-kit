@@ -7,6 +7,10 @@
 //                                        (labs as embedded pages only; scripts/e2e-elements.mjs
 //                                        checks the <cyber-lab> exercise pages)
 //   KIT=http://127.0.0.1:5173/ HAX=https://browser.hax.cloud/ ...
+//   node scripts/e2e.mjs --hax --cyberalfred   also add the Wireshark lab and check its
+//                                        Start in cyberAlfred link in HAX (docs/result-file.md). The link
+//                                        is only made from an https Kit, so run the Kit behind https:
+//                                        KIT=https://kit.test:8443/ CHROME_FLAGS="--host-resolver-rules=MAP kit.test 127.0.0.1 --ignore-certificate-errors"
 //   CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks   for a local Kit with --hax: Chrome blocks
 //                                        an https page from framing http://127.0.0.1 otherwise
 //
@@ -40,7 +44,7 @@ const step = async (name, fn) => {
   }
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...(process.env.CHROME_FLAGS || '').split(' ').filter(Boolean)], defaultViewport: { width: 1280, height: 900 } })
+const browser = await puppeteer.launch({ executablePath: CHROME, ...(process.env.PROFILE ? { userDataDir: process.env.PROFILE } : {}), headless: process.env.HEADFUL ? false : 'new', args: ['--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...(process.env.CHROME_FLAGS || '').split(/ (?=--)/).filter(Boolean)], defaultViewport: { width: 1280, height: 900 } })
 
 // ---------------------------------------------------------- SOC console, direct
 await step('SOC console', async () => {
@@ -237,6 +241,8 @@ if (args.includes('--hax')) {
     await wiz.$eval('#target', (e, v) => { e.value = v }, HAX)
     await wiz.evaluate(() => document.querySelector('#target').dispatchEvent(new Event('change', { bubbles: true })))
     await wiz.evaluate(() => [...document.querySelectorAll('#presets button')][2].click())
+    // a program lab is never in a preset: tick it by hand, as a student would
+    if (args.includes('--cyberalfred')) await wiz.$eval('input[name=labs][value=tcp-handshake-wireshark]', (e) => { if (!e.checked) e.click() })
     await wiz.click('#stepper button[data-goto="2"]')
     await wiz.click('input[name=ai][value=ollama]')
     await wiz.select('#memory', '128')
@@ -420,6 +426,31 @@ if (args.includes('--hax')) {
         await runner.waitForFunction(() => / met\./.test(document.querySelector('#check-status').textContent), { timeout: 30000 })
         check('Check my progress works inside the site', true, await runner.$eval('#check-status', (e) => e.textContent))
       }
+    }
+    // the Wireshark lab: a native Start in cyberAlfred link in the page, never in a frame
+    if (args.includes('--cyberalfred')) {
+      const slug = 'skills/tcp-handshake-wireshark'
+      const site = await siteFrame()
+      await site.goto(site.url().replace(/(\/_sites\/[^/]+\/).*/, '$1') + slug, { waitUntil: 'domcontentloaded' })
+      let page = await siteFrame()
+      for (let i = 0; i < 60 && !page.url().endsWith(slug); i++) {
+        await new Promise((r) => setTimeout(r, 500))
+        page = await siteFrame()
+      }
+      await page.waitForFunction(() => /Practice with cyberAlfred/.test(document.body.innerText), { timeout: 60000 })
+      const found = await page.evaluate(() => {
+        const deep = (root, out = []) => { root.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+        const links = deep(document).filter((e) => e.tagName === 'A' && /^http:\/\/127\.0\.0\.1:8080\//.test(e.getAttribute('href') || ''))
+        const text = document.body.innerText
+        return { links: links.map((a) => ({ href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), text: a.textContent.trim(), inLoader: !!a.closest('iframe-loader') })), notice: deep(document).some((e) => e.tagName === 'STOP-NOTE' && e.getAttribute('title') === 'What cyberAlfred records, and where it goes' && /records your screen/.test(e.textContent)), note: deep(document).some((e) => e.tagName === 'STOP-NOTE' && e.getAttribute('title') === 'Not working? Start cyberAlfred first'), without: /This lab works without it/.test(text), notes: deep(document).filter((e) => e.tagName === 'STOP-NOTE').map((e) => e.getAttribute('title')) }
+      })
+      const want = `http://127.0.0.1:8080/start?lab=${encodeURIComponent(new URL('labs/programs/tcp-handshake-wireshark/cyberalfred.yaml', KIT).href)}`
+      const https = KIT.startsWith('https:')
+      check('Wireshark page in HAX: the cyberAlfred notice, the "Not working?" note, and "works without it"', found.notice && found.note && found.without, JSON.stringify({ notice: found.notice, note: found.note, without: found.without, notes: found.notes }))
+      check(https ? 'Wireshark page in HAX: one plain Start in cyberAlfred link, outside any frame, to the https exercise file' : 'Wireshark page in HAX: no start link from a Kit that is not on https',
+        https ? found.links.length === 1 && found.links[0].href === want && !found.links[0].inLoader && /^Start in cyberAlfred/.test(found.links[0].text) : found.links.length === 0, JSON.stringify(found.links))
+      await page.evaluate(() => { const h = [...document.querySelectorAll('h3')].find((e) => /Practice with cyberAlfred/.test(e.textContent)); if (h) h.scrollIntoView() })
+      await shot(slug)
     }
   })
 }

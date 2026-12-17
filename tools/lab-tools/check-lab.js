@@ -118,13 +118,28 @@ export async function checkLab(root, id, opts = {}) {
       pageLink = true
     } else pages[lab.id] = fs.readFileSync(pageFile, 'utf8')
   }
+  // a companion's public exercise file (docs/result-file.md)
+  const exerciseFiles = {}
+  const companionFile = path.join(dir, 'cyberalfred.yaml')
+  let companionLink = false
+  if (lab.companion !== undefined && present(companionFile)) {
+    const why = plainProblem(root, companionFile)
+    if (why) {
+      problems.push({ file: rel('cyberalfred.yaml'), message: `cyberalfred.yaml is a link (or not a plain file): ${why}.` })
+      companionLink = true
+    } else exerciseFiles[lab.id] = fs.readFileSync(companionFile, 'utf8')
+  } else if (lab.companion === undefined && present(companionFile)) {
+    problems.push({ file: rel('cyberalfred.yaml'), message: 'cyberalfred.yaml is here, but lab.yaml has no companion: cyberalfred. Add it to lab.yaml, or remove the file.' })
+  }
   const kitOrigin = opts.kitOrigin || process.env.LAB_ORIGIN || undefined
-  const known = { builtinPages: [...BUILTIN_PAGES], datasets: SCENARIOS.map((s) => s.id), pages, kitOrigin }
+  const known = { builtinPages: [...BUILTIN_PAGES], datasets: SCENARIOS.map((s) => s.id), pages, exerciseFiles, yaml, kitOrigin }
   for (const p of await validateCatalog(labs, known)) {
     if (!(p.lab === lab.id || (p.lab === '?' && !lab.id))) continue
     if (pageLink && p.problem.startsWith('page.html is missing')) continue
+    if (companionLink && p.problem.startsWith('cyberalfred.yaml is missing')) continue
     // a page.html problem is about that file
     if (p.problem.startsWith('page.html ')) problems.push({ file: rel('page.html'), message: p.problem })
+    else if (p.problem.startsWith('cyberalfred.yaml ')) problems.push({ file: rel('cyberalfred.yaml'), message: p.problem })
     else at(p.problem)
   }
   if (lab.pages === 'generated' || (typeof lab.pages === 'string' && lab.pages.startsWith('builtin:'))) {

@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **Phase 3: cyberAlfred as an optional companion** (pilot: the Wireshark lab).
+  Every lab works without it.
+  - **Result file format, [docs/result-file.md](docs/result-file.md):** a
+    JSON file of at most 16 KB with the lab, its version, a UTC date, each
+    goal's result (`met`, `partly`, `not_yet` or `not_checked`) and short
+    plain-text feedback. No other fields. A kit format that reuses
+    lab-schema's words; not a lab-schema extension.
+  - **My progress: Load a result file.** Read in the browser, never
+    uploaded; 16 KB cap; UTF-8 and strict JSON (no repeated keys); every
+    field checked as untrusted; the lab must be in the library and each goal
+    one of its goals. A text-only preview with **Add to my progress** and
+    **Cancel**. Kept under its own key (`cyberkit.cyberalfred.v1`), checked
+    again when read, labelled "Reported by cyberAlfred" and "Practice, not a
+    grade", and shown apart from the kit's hash-checked answers: it never
+    marks a typed answer as right. "Not checked" is shown as such.
+  - **`companion: cyberalfred`** in lab.yaml (program labs only) and a public
+    exercise file beside it, `cyberalfred.yaml`, served at
+    `/labs/programs/<id>/cyberalfred.yaml` as `application/yaml`. The build
+    and `check:lab` refuse any field cyberAlfred doesn't take from the web
+    (no `check`, `signing_key`, `sources`, `hax_source`) and any answer.
+  - **The lab page** gets "Practice with cyberAlfred (optional)": a plain
+    **Start in cyberAlfred** link to
+    `http://127.0.0.1:8080/start?lab=<encoded https exercise file>`, a "Not
+    working? Start cyberAlfred first" note, and what cyberAlfred records and
+    where it goes. In `page.html`, that exact link is the one plain http
+    address allowed, only on a program lab with the companion.
+  - `scripts/e2e.mjs --cyberalfred` checks the link in a site opened in HAX.
+
 - **Phase 2: make it easy to add a lab.**
   - **One guide, [docs/add-your-lab.md](docs/add-your-lab.md):** what a lab
     is (page, window, program), the steps from nothing to a pull request,

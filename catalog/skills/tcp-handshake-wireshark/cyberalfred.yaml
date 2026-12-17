@@ -1,0 +1,77 @@
+# The public exercise file for cyberAlfred, an optional practice companion
+# (docs/result-file.md). The kit serves it at
+# /labs/programs/tcp-handshake-wireshark/cyberalfred.yaml, and the lab page's
+# "Start in cyberAlfred" link points cyberAlfred at that address.
+#
+# It is public, so it holds only what is safe to publish: no answers (no
+# packet count, packet number, port or address), no file checks, no keys and
+# no sources. cyberAlfred judges each goal from what it sees on the screen;
+# the lab page still checks the typed answers by hash.
+# check:lab and test/cyberalfred.test.js check every field.
+id: tcp-handshake-wireshark
+version: 1
+title: Recognize a TCP handshake in Wireshark
+description: Open a small packet capture in Wireshark and find the parts of the TCP handshake in it.
+instructions: >-
+  Open the capture file from your HAX lab page in Wireshark. Select each
+  packet in the packet list and read its TCP section in the packet details.
+  Find the server's reply, the client's source port and the server's address,
+  then type what you found on your HAX lab page.
+environment:
+  type: gui
+difficulty: open
+expected_outcomes:
+  - id: open-capture
+    description: The capture is open in Wireshark and its packet list is showing
+    type: observed_behavior
+    weight: 25
+    objective_ids: [open-a-capture]
+    success_criteria:
+      - The Wireshark packet list shows the opened capture
+    evidence_requirements:
+      - The Wireshark packet list is visible on the screen
+  - id: syn-ack-packet
+    description: The student selects the packet with both the SYN and ACK flags set and reads its details
+    type: process
+    weight: 25
+    objective_ids: [read-tcp-fields]
+    success_criteria:
+      - A selected packet's TCP details show both the SYN and the ACK flag set
+    evidence_requirements:
+      - The packet details for the selected packet, with its TCP flags visible
+  - id: client-port
+    description: The student reads the TCP source port of the packet that opens the handshake
+    type: process
+    weight: 25
+    objective_ids: [read-tcp-fields]
+    success_criteria:
+      - The TCP details of the packet with only the SYN flag set are shown, with its source port
+    evidence_requirements:
+      - The packet details for the SYN packet, with the TCP source port visible
+  - id: server-address
+    description: The student reads the IP address the handshake is sent to
+    type: process
+    weight: 25
+    objective_ids: [read-tcp-fields]
+    success_criteria:
+      - The IP details of the SYN packet are shown, with its destination address
+    evidence_requirements:
+      - The packet details for the SYN packet, with the IP destination visible
+learning_objectives:
+  - id: open-a-capture
+    description: Open a packet capture in Wireshark
+    measurable_skills:
+      - Load a capture file into Wireshark
+  - id: read-tcp-fields
+    description: Read TCP and IP fields to find the parts of a handshake
+    measurable_skills:
+      - Select packets and read their TCP flags, ports and IP addresses
+acceptable_methods:
+  - Opening the file with File, then Open, or by dragging it onto Wireshark
+  - Selecting packets with the mouse or the arrow keys
+prohibited_behaviors:
+  - Using tshark or another program instead of the Wireshark window
+mentor:
+  allow_questions: true
+  default_help_level: 2
+  reveal_answer: false
