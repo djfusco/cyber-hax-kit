@@ -11,19 +11,26 @@ const SECRET_PATTERNS = [
   /sk-or-v1-[A-Za-z0-9]{8,}/, // OpenRouter
   /sk-(proj-)?[A-Za-z0-9]{20,}/, // OpenAI style
   /ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}/, // GitHub
-  // a real-looking v4 UUID (HEC tokens); a page id (item-<hex in UUID shape>,
-  // src/build-site.js itemId) is made from the slug and can look like one
-  /(?<!item-)\b[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/,
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/, // a real-looking v4 UUID (HEC tokens)
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
 ]
 
 function everything(answers) {
   // both outputs: embedded pages (the default) and editable exercises
+  // The site's own page ids (site.json items, made from each slug by
+  // src/build-site.js itemId) can look like a v4 UUID: those exact ids are
+  // left out before scanning, and nothing else is.
   const site = {}
-  for (const embedsOnly of [true, false]) for (const [p, v] of Object.entries(buildSite({ ...answers, embedsOnly }, { siteId: 'safety', now: 1 }).files)) site[`${embedsOnly ? 'embeds' : 'exercises'}:${p}`] = v
+  const ids = new Set()
+  for (const embedsOnly of [true, false]) {
+    const built = buildSite({ ...answers, embedsOnly }, { siteId: 'safety', now: 1 })
+    for (const item of built.siteJson.items) ids.add(item.id)
+    for (const [p, v] of Object.entries(built.files)) site[`${embedsOnly ? 'embeds' : 'exercises'}:${p}`] = v
+  }
   const cfg = buildConfig(answers)
   const all = { ...site, ...(cfg ? cfg.files : {}) }
-  return Object.fromEntries(Object.entries(all).filter(([, v]) => typeof v === 'string'))
+  const withoutIds = (v) => [...ids].reduce((t, id) => t.split(id).join('item-id'), v)
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => typeof v === 'string').map(([p, v]) => [withoutIds(p), withoutIds(v)]))
 }
 
 for (const [name, machine] of Object.entries(MACHINES)) {

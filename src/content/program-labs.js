@@ -9,7 +9,7 @@
 // packet number), so its text avoids writing any small number at all.
 
 import { SERVICES } from '../data/facts.js'
-import { a, choice, code, collapse, ext, h, h2, note, ol, p, practiceNote, raw, selfCheck, table, ul } from '../html.js'
+import { a, choice, code, collapse, ext, h, h3, note, ol, p, practiceNote, raw, selfCheck, table, ul } from '../html.js'
 
 const hintLadder = (task, ladder) =>
   collapse(task, h(ladder.map((x) => collapse(`Hint: ${x.label}`, typeof x.body === 'string' ? p(x.body) : x.body))))
@@ -30,9 +30,9 @@ export const tcpHandshake = {
   before: () => p('Type each answer under its goal, then press **Check my progress**. You can check as often as you like.'),
   briefing: () => h(
     p('Before computers can talk over TCP, they agree to talk. The client sends a SYN ("let us synchronise"), the server answers with a SYN-ACK ("yes, and I heard you"), and the client confirms with an ACK. This is the TCP handshake: every web page, email and remote login starts with one.'),
-    h2('What you will practise'),
+    h3('What you will practise'),
     ul(['Opening a capture file in Wireshark.', 'Reading the packet list: number, time, source, destination, protocol and info.', 'Telling a SYN, a SYN-ACK and an ACK apart by their flags.', 'Finding which side is the client and which is the server.']),
-    h2('Why it matters'),
+    h3('Why it matters'),
     p('An analyst reads handshakes to see who started a connection, to which service, and whether it worked. Many SYNs with no reply can mean a port scan; a SYN-ACK answered by nothing can mean a broken or blocked connection.'),
   ),
   tasks: () => h(
@@ -96,7 +96,8 @@ export const realSplunk = {
   before: () => p('Type each answer under its goal, then press **Check my progress**. You can check as often as you like.'),
   briefing: () => h(
     p('The suspicious account mission runs in a SOC console in your site: a faithful copy of Splunk that runs in the browser. This lab is the real thing. You run Splunk, the MCP server and an AI analyst in Docker on your own computer, load the same week of logs, and investigate with real Splunk searches.'),
-    h2('What you will practise'),
+    note('info', 'The same incident, on purpose', 'This is the incident from Reading logs and the suspicious account mission. The short extract on the Reading logs page shows who and where; the questions here ask what only the full week of logs shows: how many, which others, and in what order.'),
+    h3('What you will practise'),
     ul(['Running a real security tool stack in Docker.', 'Searching real Splunk with SPL.', 'Checking an AI analyst\'s claims against the events in Splunk.', 'Finding an attack from the first guess to the data leaving.']),
     note('tip', 'Do the mission first', 'The suspicious account mission, in the browser, teaches the same investigation with nothing to install. This lab is its advanced version.'),
   ),
@@ -104,18 +105,17 @@ export const realSplunk = {
     ol([
       'Finish the three Real Splunk lab setup pages, until the health checks pass.',
       'In Splunk Web, open **Search & Reporting**. Every search starts with index=cyberlab.',
-      'Find the failed passwords in the Linux security logs, and the address they came from.',
-      'Find what the attacker did after signing in: look for sudo and new accounts.',
-      'Find the large outbound transfer in the firewall events: where it went, and on which port.',
+      'Count the failed passwords in the Linux security logs over the whole week, and see which accounts they tried.',
+      'Find the second server the attacker moved to, then every firewall connection from it to the address its data went to, in time order.',
       'Ask the AI analyst the same questions in Open WebUI, and check each of its claims with your own search.',
       'Type your answers in the lab and press **Check my progress**.',
     ]),
-    h2('Searches to start from'),
+    h3('Searches to start from'),
     table(['What you want', 'SPL'], [
       ['Every source type, with counts', code('index=cyberlab | stats count by sourcetype')],
       ['Failed sign-ins, by address', code('index=cyberlab sourcetype=linux_secure action=failure | stats count by user, src, host | sort - count')],
       ['What sudo ran', code('index=cyberlab sourcetype=linux_secure action=sudo | table _time, host, user, command')],
-      ['The biggest outbound transfers', code('index=cyberlab sourcetype="cyberlab:firewall" direction=outbound | sort - bytes_out | head 5 | table _time, src_ip, dest_ip, dest_port, bytes_out')],
+      ['The biggest outbound transfers', code('index=cyberlab sourcetype="cyberlab:firewall" direction=outbound | sort - bytes_out | head 10 | table _time, src_ip, dest_ip, dest_port, bytes_out')],
     ], 'Searches to start from'),
   ),
   hints: () => h(
@@ -123,15 +123,17 @@ export const realSplunk = {
       { label: 'the time range', body: 'Set the time picker to All time: the practice data is not from today.' },
       { label: 'the data', body: 'Run make ingest again in the lab folder. The Controls page shows how to check what is loaded.' },
     ]),
-    hintLadder('Where the attacker came from', [
-      { label: 'a nudge', body: 'Addresses inside the company start with 10. Look for one that does not.' },
-      { label: 'where to look', body: 'Count the failed passwords by source address. One outside address stands out, and later signs in.' },
+    hintLadder('Counting the failed passwords', [
+      { label: 'a nudge', body: 'Set the time picker to All time, then count the failures by source address.' },
+      { label: 'where to look', body: 'Search linux_secure with action=failure and add | stats count by src. The address that later signs in is the attacker.' },
     ]),
-    hintLadder('What they left behind', [
-      { label: 'where to look', body: 'Search linux_secure for useradd, or for action=account_created.' },
+    hintLadder('Who else was targeted', [
+      { label: 'where to look', body: 'Keep the same search for the attacker\'s address only, and count by user instead.' },
     ]),
-    hintLadder('Where the data went', [
-      { label: 'where to look', body: 'Sort the outbound firewall events by bytes_out. The largest names its destination and port.' },
+    hintLadder('The connections out of the second server', [
+      { label: 'where to look', body: 'First find the address of the server the attacker moved to: it is where the first server they signed in to connected to on port 22. Then search the outbound firewall events from that address only. Sort them by bytes_out to find where most of its data went, then count the events to that address.' },
+      { label: 'a trap', body: 'The biggest transfer of the whole network is the nightly backup. It is not from that server.' },
+      { label: 'the first one', body: 'Add | sort _time. The first connection comes a few minutes before the largest one; read its bytes_in.' },
     ]),
   ),
   check: () => h(

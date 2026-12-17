@@ -8,6 +8,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import zlib from 'node:zlib'
+import { createHash } from 'node:crypto'
 import yaml from 'js-yaml'
 import fc from 'fast-check'
 import { CATALOG } from '../src/data/catalog.js'
@@ -20,7 +22,9 @@ import { TEMPLATE_INDEX } from '../src/lab-kit/templates.js'
 import { LAB_PAGE_TEMPLATE_FILE, LAB_PAGE_TEMPLATE_ID, labPageTemplate, labPageTemplateHtml } from '../src/lab-page-template.js'
 import { packSkeleton } from '../src/pack.js'
 import { HANDSHAKE, handshakePcap, readHandshakePcap } from '../labs/programs/tcp-handshake-wireshark/pcap.js'
-import { answerHash } from '../labs/shared/hash.js'
+import { answerForms, answerHash, normalizeAnswer, tokens } from '../labs/shared/hash.js'
+import { decideDeterministic } from '../labs/shared/assess.js'
+import { RUNNER_LAYOUT, readRunnerAddress, runnerAddress, showsLabText } from '../labs/shared/runner-address.js'
 import { applyInstallFilter } from '../wizard/lab-filter.js'
 import { HAX_ELEMENTS, HTML_ELEMENTS, buildAndCheck, tagsIn } from './_helpers.js'
 
@@ -66,7 +70,8 @@ test('the library entry: each field gets a plain-language problem', () => {
   one({ needs: ['x'.repeat(LIMITS.need + 1)] }, /too long \(121 characters; keep it to 120\)/)
   one({ needs: [3] }, /needs line 1 must be text, not 3/)
   one({ needs: Array.from({ length: 11 }, (_, i) => `need ${i}`) }, /needs has 11 lines; keep it to 10/)
-  one({ version: 0 }, /version must be a whole number from 1 \(found 0\)/)
+  one({ version: 0 }, /version must be a whole number from 1 to 1000 \(found 0\)/)
+  one({ version: 1001 }, /from 1 to 1000 \(found 1001\)/)
   one({ version: '1' }, /found "1"/)
   one({ version: 1.5 }, /version must be a whole number/)
   one({ author: '' }, /author is empty/)
@@ -285,7 +290,7 @@ test('the Wireshark lab: its contract ids, answers checked by hash from the capt
   assert.ok(html.includes(`href="${kitUrl}labs/programs/tcp-handshake-wireshark/tcp-handshake.pcap"`), 'the capture downloads from the Kit')
   assert.ok(html.includes('href="https://www.wireshark.org/download.html"'), 'links to Wireshark')
   const frames = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(frames, [`${kitUrl}labs/runner/?lab=tcp-handshake-wireshark`], 'only the runner (goals and check) is framed')
+  assert.deepEqual(frames, [`${kitUrl}labs/runner/?lab=tcp-handshake-wireshark&amp;layout=shared`], 'only the runner (goals and check) is framed')
   assert.ok(!html.includes(HANDSHAKE.server.ip.join('.')) && !html.includes(String(HANDSHAKE.client.port)), 'no answer in the page')
 })
 
@@ -323,13 +328,17 @@ test('needs and connections, as the pickers show them', () => {
 test('the "Nothing to install" filter hides program labs, keeps choices, and says what it shows', () => {
   const row = (connection, checked) => ({ dataset: { connection }, hidden: false, querySelector: () => (checked ? {} : null) })
   const rows = [row('page'), row('window', true), row('program', true), row('program')]
-  const list = { querySelectorAll: () => rows }
+  const group = (members) => ({ hidden: false, querySelectorAll: () => members })
+  const groups = [group(rows.slice(0, 3)), group(rows.slice(3))]
+  const list = { querySelectorAll: (sel) => (sel === '[data-lab-group]' ? groups : rows) }
   const status = { textContent: '' }
   applyInstallFilter(list, true, status)
   assert.deepEqual(rows.map((r) => r.hidden), [false, false, true, true])
+  assert.deepEqual(groups.map((g) => g.hidden), [false, true], 'a group whose labs are all hidden hides its heading too')
   assert.equal(status.textContent, 'Showing 2 of 4 labs: only those with nothing to install. 1 lab you chose is hidden, and still chosen.')
   applyInstallFilter(list, false, status)
   assert.deepEqual(rows.map((r) => r.hidden), [false, false, false, false])
+  assert.deepEqual(groups.map((g) => g.hidden), [false, false])
   assert.equal(status.textContent, 'Showing all 4 labs.')
 })
 
@@ -357,10 +366,138 @@ test('sites made before: every old runner address names the same lab, with the s
   }
   // the runner reads only the compiled catalog by id, and ignores the new fields
   const runner = fs.readFileSync(new URL('../labs/runner/runner.js', import.meta.url), 'utf8')
-  assert.match(runner, /CATALOG\.find\(\(l\) => l\.id === params\.get\('lab'\)\)/)
+  assert.match(runner, /CATALOG\.find\(\(l\) => l\.id === address\.lab\)/)
   // old answer sets still build: the Docker add-on, and a goal with no labs
   for (const a of [{ labs: ['suspicious-account'], docker: true, ai: 'openrouter', memoryGb: 16 }, { goal: 'soc' }, { labs: ['log-reading', 'crypto-basics'] }]) {
     const { result } = buildAndCheck(a)
     assert.equal(result.ok, true, JSON.stringify(result.problems))
   }
+})
+
+// ---------------------------------------------------------------- the runner address
+
+test('the runner address: new lab pages say layout=shared; an old address still gets the briefing and hints', () => {
+  assert.equal(runnerAddress('https://k.test/labs/runner/', 'crypto-basics'), 'https://k.test/labs/runner/?lab=crypto-basics&layout=shared')
+  assert.equal(runnerAddress('https://k.test/labs/runner/', 'suspicious-account', { ai: 'ollama' }), 'https://k.test/labs/runner/?lab=suspicious-account&ai=ollama&layout=shared')
+  // an address from a site made before: no marker, so the runner shows the lab's text as it did
+  for (const old of ['?lab=crypto-basics', '?lab=suspicious-account&ai=openrouter', '?lab=x&layout=1', '?lab=x&layout=2', '?lab=x&layout=Shared', '?lab=x&layout=', '']) {
+    const a = readRunnerAddress(old)
+    assert.equal(a.layout, 'before', old)
+    assert.equal(showsLabText(a), true, old)
+  }
+  const now = readRunnerAddress(new URL(runnerAddress('https://k.test/labs/runner/', 'log-reading', { ai: 'none' })).search)
+  assert.deepEqual(now, { lab: 'log-reading', ai: 'none', layout: RUNNER_LAYOUT })
+  assert.equal(showsLabText(now), false)
+  // the runner reads the address only through runner-address.js, and gates both on it
+  const runner = fs.readFileSync(new URL('../labs/runner/runner.js', import.meta.url), 'utf8')
+  assert.match(runner, /readRunnerAddress\(location\.search\)/)
+  assert.match(runner, /if \(withLabText\) \$\('#briefing'\)/)
+  assert.match(runner, /withLabText && hint/)
+  // every lab page this branch writes uses the new address
+  const { files, siteJson } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128 }, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
+  const sources = siteJson.items.flatMap((i) => [...String(files[i.location] || '').matchAll(/<iframe-loader source="([^"]*labs\/runner\/[^"]*)"/g)].map((m) => m[1]))
+  assert.ok(sources.length >= LAB_IDS.length - 3)
+  for (const src of sources) assert.match(src, /&amp;layout=shared$/, src)
+})
+
+// ---------------------------------------------------------------- answer forms
+
+test('answer forms: a label or unit around the answer, number words and thousands commas', () => {
+  const same = { 'no 2': '2', 'No.2': '2', 'no. 2': '2', 'packet #2': '2', 'Packet number 2': '2', '#2': '2', 'frame 2': '2', '3 packets': '3', 'three packets': '3', Three: '3', 'port 49734': '49734', '2,310,000': '2310000', '2310000 bytes': '2310000', '44 events': '44', 'five': '5' }
+  for (const [typed, want] of Object.entries(same)) assert.deepEqual(answerForms(typed), [normalizeAnswer(typed), want], typed)
+  // the typed form always comes first, so every stored hash still matches
+  for (const x of ['no', '2', '203.0.113.10', 'svc-update', 'noisy', 'portal', 'sometimes', 'numbers', 'frame', 'tcp/4444']) assert.deepEqual(answerForms(x), [normalizeAnswer(x)], x)
+})
+
+test('property: answer forms are at most two, the first is the normalized answer, and they are quick', () => {
+  fc.assert(fc.property(fc.oneof(fc.string({ maxLength: 300 }), fc.stringMatching(/^(no|packet|port|#| |\.|[0-9]|,|three|packets)*$/)), (x) => {
+    const f = answerForms(x)
+    assert.ok(f.length === 1 || f.length === 2)
+    assert.equal(f[0], normalizeAnswer(x))
+    if (f.length === 2) assert.ok(f[1] && f[1] !== f[0] && f[1].length <= f[0].length)
+  }), fuzzConfig(2026))
+  const t = Date.now()
+  answerForms('no '.repeat(20000) + 'x')
+  answerForms('packet # '.repeat(20000))
+  answerForms('1 packets '.repeat(20000))
+  assert.ok(Date.now() - t < 500, 'no slow backtracking')
+})
+
+test('the Wireshark lab accepts reasonable forms of each answer, and still refuses wrong ones', async () => {
+  const l = lab('tcp-handshake-wireshark')
+  const check = async (answers) => (await decideDeterministic(l, { answers })).decided
+  const right = [
+    { 'open-capture': '3', 'syn-ack-packet': '2', 'client-port': '49734', 'server-address': '203.0.113.10' },
+    { 'open-capture': 'three packets', 'syn-ack-packet': 'no.2', 'client-port': 'port 49734', 'server-address': '203.0.113.10.' },
+    { 'open-capture': '3 packets', 'syn-ack-packet': 'packet #2', 'client-port': 'Port 49734', 'server-address': ' 203.0.113.10 ' },
+    { 'open-capture': 'Three', 'syn-ack-packet': 'No 2', 'client-port': '49734', 'server-address': '203.0.113.10' },
+  ]
+  for (const answers of right) for (const [g, r] of Object.entries(await check(answers))) assert.equal(r.status, 'met', `${g}: ${answers[g]}`)
+  const wrong = { 'open-capture': 'four packets', 'syn-ack-packet': 'packet #3', 'client-port': 'port 443', 'server-address': '192.0.2.25' }
+  for (const [g, r] of Object.entries(await check(wrong))) assert.equal(r.status, 'not_yet', g)
+})
+
+// ---------------------------------------------------------------- program lab answers stay in the program
+
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+const visibleText = (html) => html.replace(/<[^>]*?\s[a-z-]+="([^"]*)"[^>]*>/gi, (m) => ` ${[...m.matchAll(/="([^"]*)"/g)].map((x) => x[1]).join(' ')} `).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+function pageCandidates(text) {
+  const out = new Set(tokens(text))
+  const words = text.split(/\s+/).filter(Boolean)
+  for (let n = 1; n <= 4; n++) for (let i = 0; i + n <= words.length; i++) out.add(normalizeAnswer(words.slice(i, i + n).join(' ')))
+  for (const t of [...out]) for (const f of answerForms(t)) out.add(f)
+  return out
+}
+
+test('a program lab\'s answers are never in another page of the same site, evidence extracts included', () => {
+  const programLabs = CATALOG.filter((l) => l.connection === 'program')
+  assert.deepEqual(programLabs.map((l) => l.id).sort(), [DOCKER_LAB_ID, 'tcp-handshake-wireshark'])
+  const sites = [
+    buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 128, os: 'macos', docker: true }, { siteId: 's', now: 1 }),
+    buildLabKitSite({ levels: ['beginner', 'intermediate', 'advanced'], labs: LAB_KIT_LAB_IDS }, { siteId: 's', now: 1 }),
+  ]
+  const leaks = []
+  for (const { files } of sites) {
+    for (const [file, body] of Object.entries(files)) {
+      if (typeof body !== 'string' || !/\.(html|json)$/.test(file)) continue
+      // nothing is cut out here: the Reading logs extract is scanned too
+      const cands = pageCandidates(file.endsWith('.html') ? visibleText(body) : body)
+      for (const l of programLabs) {
+        const own = new Set(l.goals.flatMap((g) => g.answer_sha256))
+        // on its own page only a structured value (an address, an account) would be a leak; elsewhere, anything
+        for (const t of cands) if (own.has(sha(`${l.id}:${t}`)) && t.length > 1 && (!file.includes(l.id) || /[.:/@-]/.test(t))) leaks.push(`${file}: ${l.id}`)
+      }
+    }
+  }
+  assert.deepEqual([...new Set(leaks)], [])
+})
+
+test('the real Splunk lab\'s answers are what the full dataset holds, and not what the log extract shows', async () => {
+  const l = lab(DOCKER_LAB_ID)
+  const events = zlib.gunzipSync(fs.readFileSync(new URL('../labs/soc/data/suspicious-account.jsonl.gz', import.meta.url))).toString('utf8').trim().split('\n').map((x) => JSON.parse(x))
+  // the attacker is the outside address that later signs in; the data went to the largest outbound transfer's destination
+  const attacker = events.find((e) => /Accepted password for \S+ from (?!10\.)/.test(e.event)).event.match(/from (\S+)/)[1]
+  const fails = events.filter((e) => e.sourcetype === 'linux_secure' && /Failed password/.test(e.event) && e.event.includes(`from ${attacker} `))
+  const byUser = {}
+  for (const e of fails) { const u = e.event.match(/for (?:invalid user )?(\S+) from/)[1]; byUser[u] = (byUser[u] || 0) + 1 }
+  const ranked = Object.entries(byUser).sort((a, b) => b[1] - a[1]).map(([u]) => u)
+  // app-01's outbound firewall events, in time order (the time leads each line)
+  const fw = events.filter((e) => e.sourcetype === 'cyberlab:firewall' && /direction=outbound/.test(e.event) && /src_ip=10\.20\.2\.20 /.test(e.event))
+    .map((e) => ({ time: e.event.slice(0, 20), ...Object.fromEntries([...e.event.matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]])) }))
+    .sort((a, b) => a.time.localeCompare(b.time))
+  const big = fw.reduce((a, b) => (Number(b.bytes_out) > Number(a.bytes_out) ? b : a))
+  const toDest = fw.filter((x) => x.dest_ip === big.dest_ip)
+  const expected = {
+    failed_attempts: String(fails.length),
+    second_target: ranked[1],
+    outbound_connections: String(toDest.length),
+    first_download_bytes: toDest[0].bytes_in,
+  }
+  assert.ok(toDest[0] !== big && toDest[0].time < big.time, 'the download comes before the transfer')
+  const { decided } = await decideDeterministic(l, { answers: expected })
+  for (const [g, r] of Object.entries(decided)) assert.equal(r.status, 'met', `${g}: ${expected[g]}`)
+  // none of them is in the Reading logs extract (the same incident, cut short)
+  const { LOG_LINES, NORMAL } = await import('../src/data/log-extract.js')
+  const extract = pageCandidates([...LOG_LINES.map((x) => x.line), NORMAL].join('\n'))
+  for (const [g, v] of Object.entries(expected)) assert.ok(!extract.has(v), `${g} is not in the extract`)
 })

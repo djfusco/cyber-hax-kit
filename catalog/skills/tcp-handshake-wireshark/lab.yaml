@@ -32,14 +32,14 @@ goals:
     weight: 25
     evidence: answer
     prompt: How many packets are in the capture?
-    answer_sha256: ['1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02', '38868794f86235006fe351bdd9e1110914046fe0158098df5479888d4ca2bbeb']
+    answer_sha256: ['1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02']
   - id: syn-ack-packet
     title: Find the server's reply
     demonstration: The learner typed the packet number (the No. column) of the SYN-ACK.
     weight: 25
     evidence: answer
     prompt: Which packet number (the No. column) is the SYN-ACK?
-    answer_sha256: ['6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974', 'e5c1ac940aa892b19e21b4af83fa111ac279762c78a09b75253a38ddf7115202', '8283f5be5d98cafac8a3fcabfe2b01739b16ebd41fa5c8c0544e3bff903a9729', '2d635aed0fe9bc4074fe0e10d3cf87c5b5bbf03eabc24fc7ce56eeb8beda2bb2', '3a98b313f7e06dba46c5656e4b5359532e841d1e4eeab8cedaf52650291a289b', '17241c9221096e072ec7ab0dbf98989f43e00dc437a65282d85cafc57ff340dd']
+    answer_sha256: ['6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974']
   - id: client-port
     title: The client's source port
     demonstration: The learner typed the source port the client used.

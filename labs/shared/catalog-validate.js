@@ -91,7 +91,7 @@ export function libraryProblems(lab) {
   }
   // version
   if (!has('version')) out.push('version is missing. A new lab starts at version: 1.')
-  else if (!Number.isInteger(lab.version) || lab.version < 1 || lab.version > LIMITS.version) out.push(`version must be a whole number from 1 (found ${shown(lab.version)}). A new lab starts at 1.`)
+  else if (!Number.isInteger(lab.version) || lab.version < 1 || lab.version > LIMITS.version) out.push(`version must be a whole number from 1 to ${LIMITS.version} (found ${shown(lab.version)}). A new lab starts at 1.`)
   // author
   if (!has('author')) out.push('author is missing. Say who wrote the lab, such as author: djfusco.')
   else {

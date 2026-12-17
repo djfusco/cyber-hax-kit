@@ -110,7 +110,7 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
 .conn-program { border-style: solid; border-color: var(--kit-primary); }
 .filter { margin: 0 0 var(--kit-s3); }
 .filter .help:empty { display: none; }
-.lab[hidden] { display: none; }
+.lab[hidden], [data-lab-group][hidden] { display: none; }
 
 .summary-table { border-collapse: collapse; width: 100%; }
 .summary-table th, .summary-table td { text-align: left; padding: var(--kit-s2); border-bottom: 1px solid var(--kit-line); vertical-align: top; }

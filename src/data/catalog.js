@@ -649,70 +649,69 @@ export const CATALOG = [
     "kits": [
       "cyber-kit-generator"
     ],
-    "instructions": "Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below. Your answers are checked here and saved to your progress.\n",
+    "instructions": "Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below from your searches: the answers are counts and values that only the full week of logs in Splunk shows. Your answers are checked here and saved to your progress.\n",
     "goals": [
       {
-        "id": "attacker_ip",
-        "title": "The external address behind the attack",
-        "demonstration": "The learner typed the external IP address that guessed passwords and then signed in.",
+        "id": "failed_attempts",
+        "title": "How hard the attacker guessed",
+        "demonstration": "The learner counted the failed passwords from the attacker's address in Splunk.",
         "weight": 25,
         "evidence": "answer",
-        "prompt": "Which external IP address guessed passwords, then signed in?",
+        "prompt": "How many failed passwords did the attacker's address send, in the whole week?",
         "answer_sha256": [
-          "5770195546878b50aeeb34e1349ea4d000430062db0a3d1c94d396e1f18e5728"
+          "7413cb11f7188ec408d8dcbc53dc367eb77a5f33a94a92e3979d470f1d3f7155"
         ]
       },
       {
-        "id": "new_account",
-        "title": "The account made for persistence",
-        "demonstration": "The learner typed the name of the local account the attacker created.",
+        "id": "second_target",
+        "title": "Who else was targeted",
+        "demonstration": "The learner found the account the attacker tried most often after the victim's.",
         "weight": 25,
         "evidence": "answer",
-        "prompt": "What local account did the attacker create?",
+        "prompt": "After m.okafor, which account did the attacker try most often?",
         "answer_sha256": [
-          "68632c289ecd7b9b2d2f66aa29fd3a3ad5b25e38c6e454544a4863c364104d5d"
+          "e37402cbdc965ae6c8226b5e27d2b3dc3322c6f5bbb32b1ab04495596b77edc9"
         ]
       },
       {
-        "id": "exfil_destination",
-        "title": "Where the data went",
-        "demonstration": "The learner typed the destination address of the large outbound transfer.",
+        "id": "outbound_connections",
+        "title": "How often the second server called out",
+        "demonstration": "The learner found the server the attacker moved to, where it sent the most data, and counted its connections there.",
         "weight": 25,
         "evidence": "answer",
-        "prompt": "To which IP address did the large outbound transfer go?",
+        "prompt": "After signing in to one server, the attacker moved on to a second. How many firewall connections did that server open to the outside address it sent the most data to?",
         "answer_sha256": [
-          "6fe32e593f34e648c5b9139c2f31d1c64871b222848bb042305cef9598f54d2a"
+          "5e539590fc215a190b3e9abb79ec49618901c9fb8beedff089c8deed44e02e3d"
         ]
       },
       {
-        "id": "exfil_port",
-        "title": "The port it used",
-        "demonstration": "The learner typed the destination port of the large outbound transfer.",
+        "id": "first_download_bytes",
+        "title": "The download before the transfer",
+        "demonstration": "The learner read bytes_in of the first connection to that address, before the large transfer.",
         "weight": 25,
         "evidence": "answer",
-        "prompt": "Which destination port did that transfer use?",
+        "prompt": "Before its largest transfer, that server downloaded a file from the same address. How many bytes came in (bytes_in) on that first connection?",
         "answer_sha256": [
-          "014bdc168457bbd8c6d508114f57962db0e23d5005d19a708077aa01819fa117",
-          "e4cf583ee000e292f4ff261415ebf277b3b12f49c0100095616fd97630cf38a8"
+          "1273d72b6b46c35a754fc30082dac74735afa39a46f69b4976c20e2c2c8f9ccf"
         ]
       }
     ],
     "hints": [
       {
-        "goal": "attacker_ip",
-        "text": "In Splunk Web, search index=cyberlab sourcetype=linux_secure action=failure, and count the events by src."
+        "goal": "failed_attempts",
+        "text": "Search index=cyberlab sourcetype=linux_secure action=failure with All time, and count the events by src."
       },
       {
-        "goal": "new_account",
-        "text": "Search the Linux security logs for useradd, or for action=account_created."
+        "goal": "second_target",
+        "text": "Count the same failures by user, for the attacker's address only."
       },
       {
-        "goal": "exfil_destination",
-        "text": "Search index=cyberlab sourcetype=\"cyberlab:firewall\" direction=outbound and sort by bytes_out, largest first."
+        "goal": "outbound_connections",
+        "text": "Search index=cyberlab sourcetype=\"cyberlab:firewall\" direction=outbound with that server's address as src_ip (where the first server connected to on port 22), sort by bytes_out to find the destination, then count the events to it. The biggest transfer of the whole network is a backup, not this."
       },
       {
-        "goal": "exfil_port",
-        "text": "The same firewall event names the destination port."
+        "goal": "first_download_bytes",
+        "text": "Sort those firewall events by _time. The first one comes a few minutes before the largest; read its bytes_in."
       }
     ],
     "mentor": {
@@ -859,8 +858,7 @@ export const CATALOG = [
         "evidence": "answer",
         "prompt": "How many packets are in the capture?",
         "answer_sha256": [
-          "1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02",
-          "38868794f86235006fe351bdd9e1110914046fe0158098df5479888d4ca2bbeb"
+          "1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02"
         ]
       },
       {
@@ -871,12 +869,7 @@ export const CATALOG = [
         "evidence": "answer",
         "prompt": "Which packet number (the No. column) is the SYN-ACK?",
         "answer_sha256": [
-          "6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974",
-          "e5c1ac940aa892b19e21b4af83fa111ac279762c78a09b75253a38ddf7115202",
-          "8283f5be5d98cafac8a3fcabfe2b01739b16ebd41fa5c8c0544e3bff903a9729",
-          "2d635aed0fe9bc4074fe0e10d3cf87c5b5bbf03eabc24fc7ce56eeb8beda2bb2",
-          "3a98b313f7e06dba46c5656e4b5359532e841d1e4eeab8cedaf52650291a289b",
-          "17241c9221096e072ec7ab0dbf98989f43e00dc437a65282d85cafc57ff340dd"
+          "6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974"
         ]
       },
       {

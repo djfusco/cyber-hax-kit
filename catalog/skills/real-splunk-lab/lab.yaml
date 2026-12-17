@@ -27,47 +27,51 @@ topics: [soc, splunk, incident-response]
 kits: [cyber-kit-generator]
 
 instructions: |
-  Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below. Your answers are checked here and saved to your progress.
+  Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below from your searches: the answers are counts and values that only the full week of logs in Splunk shows. Your answers are checked here and saved to your progress.
 
+# The same incident as the Reading logs skill and the suspicious account
+# mission, on purpose (the advanced version). The questions ask only what the
+# full dataset in Splunk shows, never what the short log extract on the
+# Reading logs page shows (test/library.test.js checks that).
 goals:
-  - id: attacker_ip
-    title: The external address behind the attack
-    demonstration: The learner typed the external IP address that guessed passwords and then signed in.
+  - id: failed_attempts
+    title: How hard the attacker guessed
+    demonstration: The learner counted the failed passwords from the attacker's address in Splunk.
     weight: 25
     evidence: answer
-    prompt: Which external IP address guessed passwords, then signed in?
-    answer_sha256: ['5770195546878b50aeeb34e1349ea4d000430062db0a3d1c94d396e1f18e5728']
-  - id: new_account
-    title: The account made for persistence
-    demonstration: The learner typed the name of the local account the attacker created.
+    prompt: How many failed passwords did the attacker's address send, in the whole week?
+    answer_sha256: ['7413cb11f7188ec408d8dcbc53dc367eb77a5f33a94a92e3979d470f1d3f7155']
+  - id: second_target
+    title: Who else was targeted
+    demonstration: The learner found the account the attacker tried most often after the victim's.
     weight: 25
     evidence: answer
-    prompt: What local account did the attacker create?
-    answer_sha256: ['68632c289ecd7b9b2d2f66aa29fd3a3ad5b25e38c6e454544a4863c364104d5d']
-  - id: exfil_destination
-    title: Where the data went
-    demonstration: The learner typed the destination address of the large outbound transfer.
+    prompt: After m.okafor, which account did the attacker try most often?
+    answer_sha256: ['e37402cbdc965ae6c8226b5e27d2b3dc3322c6f5bbb32b1ab04495596b77edc9']
+  - id: outbound_connections
+    title: How often the second server called out
+    demonstration: The learner found the server the attacker moved to, where it sent the most data, and counted its connections there.
     weight: 25
     evidence: answer
-    prompt: To which IP address did the large outbound transfer go?
-    answer_sha256: ['6fe32e593f34e648c5b9139c2f31d1c64871b222848bb042305cef9598f54d2a']
-  - id: exfil_port
-    title: The port it used
-    demonstration: The learner typed the destination port of the large outbound transfer.
+    prompt: After signing in to one server, the attacker moved on to a second. How many firewall connections did that server open to the outside address it sent the most data to?
+    answer_sha256: ['5e539590fc215a190b3e9abb79ec49618901c9fb8beedff089c8deed44e02e3d']
+  - id: first_download_bytes
+    title: The download before the transfer
+    demonstration: The learner read bytes_in of the first connection to that address, before the large transfer.
     weight: 25
     evidence: answer
-    prompt: Which destination port did that transfer use?
-    answer_sha256: ['014bdc168457bbd8c6d508114f57962db0e23d5005d19a708077aa01819fa117', 'e4cf583ee000e292f4ff261415ebf277b3b12f49c0100095616fd97630cf38a8']
+    prompt: Before its largest transfer, that server downloaded a file from the same address. How many bytes came in (bytes_in) on that first connection?
+    answer_sha256: ['1273d72b6b46c35a754fc30082dac74735afa39a46f69b4976c20e2c2c8f9ccf']
 
 hints:
-  - goal: attacker_ip
-    text: In Splunk Web, search index=cyberlab sourcetype=linux_secure action=failure, and count the events by src.
-  - goal: new_account
-    text: Search the Linux security logs for useradd, or for action=account_created.
-  - goal: exfil_destination
-    text: Search index=cyberlab sourcetype="cyberlab:firewall" direction=outbound and sort by bytes_out, largest first.
-  - goal: exfil_port
-    text: The same firewall event names the destination port.
+  - goal: failed_attempts
+    text: Search index=cyberlab sourcetype=linux_secure action=failure with All time, and count the events by src.
+  - goal: second_target
+    text: Count the same failures by user, for the attacker's address only.
+  - goal: outbound_connections
+    text: Search index=cyberlab sourcetype="cyberlab:firewall" direction=outbound with that server's address as src_ip (where the first server connected to on port 22), sort by bytes_out to find the destination, then count the events to it. The biggest transfer of the whole network is a backup, not this.
+  - goal: first_download_bytes
+    text: Sort those firewall events by _time. The first one comes a few minutes before the largest; read its bytes_in.
 
 mentor:
   help_level: 1

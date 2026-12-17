@@ -32,7 +32,7 @@ import { LEVELS } from '../src/lab-kit/lab-kit.js'
 import { CATALOG } from '../src/data/catalog.js'
 import { LOG_LINES, NORMAL } from '../src/data/log-extract.js'
 import { HASHES_TEXT, INJECTS_TEXT, PHISHING_EMAILS, TABLETOP_BRIEFING, WORDLIST_TEXT } from '../src/data/lab-kit-evidence.js'
-import { normalizeAnswer, tokens } from '../labs/shared/hash.js'
+import { answerForms, normalizeAnswer, tokens } from '../labs/shared/hash.js'
 import { decodeFixture } from '../labs/shared/fixture.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -108,14 +108,10 @@ export function regexRuns(text) {
 }
 
 /** Tokens the runner would try, every 1- to 5-word phrase, and the words inside regex-like text. */
-// A one- or two-digit number inside a longer token (a version such as
-// Apache-2.0, an address, a time) does not show that number as an answer;
-// as a word of its own it still counts. The Wireshark lab's answers are that
-// small (a packet count, a packet number).
-const smallNumber = (w) => /^\d{1,2}$/.test(w)
-
+// Each candidate in every form the checker accepts too (hash.js answerForms):
+// "three packets" on a page gives away "3".
 function candidates(text) {
-  const out = new Set([...tokens(text), ...regexRuns(text).filter((w) => !smallNumber(w))])
+  const out = new Set([...tokens(text), ...regexRuns(text)])
   const words = text.split(/\s+/).filter(Boolean)
   for (let n = 1; n <= 5; n++) {
     for (let i = 0; i + n <= words.length; i++) {
@@ -123,6 +119,7 @@ function candidates(text) {
       if (t) out.add(t)
     }
   }
+  for (const t of [...out]) for (const f of answerForms(t)) out.add(f)
   return out
 }
 
@@ -204,6 +201,10 @@ test('no generated page holds a token that hashes to a lab answer or indicator',
 // command patterns, hints, rubrics, prompts and goal text in exercise.html,
 // and every text field of lab.yaml (the old runner ships it, regexes too).
 // A pattern says how, never an answer: one that names an answer gives it away.
+// Fields that are identifiers, not text a learner reads: an SPDX licence id
+// (Apache-2.0) or a version is not a lab's answer, even when one of its
+// parts is a small number.
+const IDENTIFIERS = new Set(['license', 'version', 'connection', 'kind', 'level', 'tool', 'pages', 'order', 'minutes', 'pass_score', 'weight'])
 function labTexts(lab) {
   const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', lab.id, 'exercise.html')
   const html = fs.readFileSync(file, 'utf8')
@@ -214,7 +215,7 @@ function labTexts(lab) {
   const walk = (v, where) => {
     if (typeof v === 'string') parts.push({ where, text: v })
     else if (Array.isArray(v)) v.forEach((x) => walk(x, where))
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!/sha256$/.test(k)) walk(x, `lab.yaml ${k}`)
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!/sha256$/.test(k) && !IDENTIFIERS.has(k)) walk(x, `lab.yaml ${k}`)
   }
   walk(lab, 'lab.yaml')
   return parts
@@ -244,6 +245,22 @@ test('the per-lab check catches an answer hidden in a pattern', () => {
   const lab = CATALOG.find((l) => l.id === 'dispatch-bin')
   const planted = String.raw`\b(un` + 'x' + String.raw`z)\b|\b` + 'x' + String.raw`z\s+-[a-zA-Z]*d`
   assert.ok(labLeaks(lab, [{ where: 'planted pattern', text: planted }]).length > 0)
+})
+
+test('small-number answers are caught inside other text, and in the forms the checker accepts', () => {
+  // the Wireshark lab's answers are a packet count and a packet number; the
+  // dispatch-bin row count is a number too. Built here, not written out.
+  const ws = CATALOG.find((l) => l.id === 'tcp-handshake-wireshark')
+  const count = String(1 + 2)
+  const synAck = String(1 + 1)
+  for (const planted of [`No.${synAck}`, `the ${count}-way handshake`, `${count === '3' ? 'three' : count} packets`, `packet #${synAck}`, `(${count})`]) {
+    assert.ok(labLeaks(ws, [{ where: 'planted', text: planted }]).length > 0, planted)
+  }
+  const db = CATALOG.find((l) => l.id === 'dispatch-bin')
+  assert.ok(labLeaks(db, [{ where: 'planted', text: `rows:${5 * 5}` }]).length > 0, 'a row count inside a token')
+  assert.ok(labLeaks(db, [{ where: 'planted', text: `\\d{${5 * 5}}` }]).length > 0, 'a row count inside a pattern')
+  // an SPDX licence id is an identifier, not text: lab.yaml's license is not scanned
+  assert.ok(!labTexts(ws).some((x) => x.where === 'lab.yaml license'))
 })
 
 // The committed fixtures (fixtures/*.json, not *.private.json) are public

@@ -12,7 +12,7 @@
 // two the same).
 
 import { CONNECTIONS } from './kit.js'
-import { a, choice, collapse, h, h2, note, ol, p, practiceNote, raw, ul } from './html.js'
+import { a, choice, collapse, h, h2, h3, note, ol, p, practiceNote, raw, ul } from './html.js'
 import { reflection } from './content/catalog-pages.js'
 
 export const LAB_PAGE_TEMPLATE_ID = 'cyber-lab-page'
@@ -23,7 +23,8 @@ export function labPageTemplateHtml() {
   const html = h(
     p('Say in one line what the student will do, the level, about how long it takes, and which lab to do first.'),
     h2('What you need'),
-    p(`Keep the one line that fits, and delete the others. **${CONNECTIONS.page.label}.** ${CONNECTIONS.page.hint} **${CONNECTIONS.window.label}.** ${CONNECTIONS.window.hint} **${CONNECTIONS.program.label}.** ${CONNECTIONS.program.hint}`),
+    p('Keep the one line that fits, and delete the others.'),
+    ul(['page', 'window', 'program'].map((c) => `**${CONNECTIONS[c].label}.** ${CONNECTIONS[c].hint}`)),
     ul(['Write each thing a student needs, one per line, such as a program, an account or a kind of computer.', 'When a web browser is enough, say only that.']),
     h2('The lab'),
     note('info', 'How to open it (a program lab only)', h(
@@ -33,7 +34,7 @@ export function labPageTemplateHtml() {
     p('Say in one line what to do in the lab below, then press **Check my progress**.'),
     note('info', 'Add the lab here', 'Add the lab itself here: in the editor, an Iframe block with the lab runner address from the Kit (it holds the tool, the goals and Check my progress). Everything else on this page is yours to write.'),
     h2('Briefing and steps'),
-    collapse('About this lab', h(p('Set the scene: what happened, and why it matters.'), h2('What you will practise'), ul(['Write a skill.', 'Write another skill.']))),
+    collapse('About this lab', h(p('Set the scene: what happened, and why it matters.'), h3('What you will practise'), ul(['Write a skill.', 'Write another skill.']))),
     collapse('Step by step', ol(['Write the first step.', 'Write the next step.', 'Say when to press Check my progress.'])),
     h2('Hints'),
     p('Open one only when you are stuck. Each gives away a little more.'),

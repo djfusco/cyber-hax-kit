@@ -2,7 +2,8 @@
 // data-connection (page, window or program, from lab.yaml); with the filter
 // on, the program labs are hidden. The status line is a polite live region,
 // so a screen reader hears how many labs are shown when the filter changes.
-// A hidden lab that is ticked stays ticked, and the status says so.
+// A hidden lab that is ticked stays ticked, and the status says so. A group
+// of rows ([data-lab-group], with its heading) is hidden when all its labs are.
 
 /**
  * @param {HTMLElement} list the element holding the lab rows
@@ -18,6 +19,10 @@ export function applyInstallFilter(list, on, status) {
     row.hidden = hide
     if (!hide) shown++
     else if (row.querySelector('input:checked')) hiddenChosen++
+  }
+  for (const g of list.querySelectorAll('[data-lab-group]')) {
+    const inGroup = [...g.querySelectorAll('[data-connection]')]
+    g.hidden = inGroup.length > 0 && inGroup.every((r) => r.hidden)
   }
   const labs = (n) => `${n} lab${n === 1 ? '' : 's'}`
   const text = on

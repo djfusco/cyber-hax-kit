@@ -126,14 +126,15 @@ function renderAdvice() {
 }
 
 function renderLabs() {
-  const group = (kind, heading, intro) => [
+  // a group with its heading: the install filter hides it when it hides all its labs
+  const group = (kind, heading, intro) => el('div', { 'data-lab-group': kind },
     el('h3', { text: heading }),
     el('p', { class: 'help', text: intro }),
     ...LAB_IDS.filter((id) => LAB_INFO[id].kind === kind).map(labRow),
-  ]
+  )
   $('#labs').replaceChildren(
-    ...group('skill', 'Skills', 'Guided labs that teach a tool or technique.'),
-    ...group('mission', 'Missions', 'Problems to solve as an analyst, using your skills.'),
+    group('skill', 'Skills', 'Guided labs that teach a tool or technique.'),
+    group('mission', 'Missions', 'Problems to solve as an analyst, using your skills.'),
   )
   applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
 }

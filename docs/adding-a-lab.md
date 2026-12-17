@@ -86,8 +86,12 @@ Every lab page in both Kits has the same layout (`src/content/catalog-pages.js`,
 6. **Check your understanding** (practice questions, when the lab has them);
 7. **Look back**: reflection prompts.
 
-The runner no longer shows the briefing, instructions or hints: they are on
-the page, where they can be edited in HAX.
+The lab pages embed the runner as `labs/runner/?lab=<id>&layout=shared`
+(`labs/shared/runner-address.js`, the one place that writes and reads the
+runner's address). With `layout=shared` the runner shows only the tool, the
+goals and Check my progress: the briefing, steps and hints are on the page,
+where they can be edited in HAX. An address without it, from a site made
+before, still gets the briefing, the steps and the hints in the runner.
 
 The same layout, empty, is a HAX page template, `cyber-lab-page`
 (`src/lab-page-template.js`). It is a site-scope template record
@@ -115,10 +119,20 @@ documentation addresses only), and a test checks the committed
 match what the capture holds. Small answers (a packet count) are easy to
 guess: these labs are practice.
 
+A typed answer is checked as typed, and also without a label in front or a
+unit after, with a number word as digits and thousands commas dropped
+(`labs/shared/hash.js`, `answerForms`): "packet #2", "no.2" and "three
+packets" match the stored "2" and "3". Store the plain form's hash only.
+
 `catalog/skills/real-splunk-lab` is the other: Splunk, the MCP server and
 Open WebUI in Docker. It was the wizard's Docker add-on; choosing it adds the
 Real Splunk lab setup pages at their old addresses, and an old answer set's
-`docker: true` still means it. It is in the Cyber HAX Kit only.
+`docker: true` still means it. It is in the Cyber HAX Kit only. It is the same
+incident as Reading logs and the suspicious account mission, on purpose,
+so it asks only what the full week of logs in Splunk shows (counts, other
+accounts, the order of connections), never what the short extract on the
+Reading logs page shows. A test fails if a program lab's answer appears in
+any page of a site that carries it, extracts included.
 
 ## 1. Write the lab in HAX
 

@@ -1,7 +1,8 @@
 // Lab runner: one catalog lab (?lab=<id>), its goals and the tool you work
-// in, side by side, with Check my progress. Only those: the briefing, steps
-// and hints are native HAX content on the lab's page in the site (the shared
-// lab layout, Phase 1), so the runner does not repeat them. DOM only; the logic is in
+// in, side by side, with Check my progress. From a page with the shared lab
+// layout (layout=shared, runner-address.js) that is all it shows: the briefing,
+// steps and hints are on the page. From an older site's address it also
+// shows them, as before. DOM only; the logic is in
 // labs/shared (assess, progress, work, ai-settings), which the tests cover.
 // Every piece of text from a lab, the learner or the AI is shown with
 // textContent. No <form> submissions: HAX embeds this page in a sandboxed
@@ -13,6 +14,7 @@ import * as progress from '../shared/progress.js'
 import * as work from '../shared/work.js'
 import { forPart, load as loadAi, urlDefaults } from '../shared/ai-settings.js'
 import { chatOnce } from '../soc/ai.js'
+import { readRunnerAddress, showsLabText } from '../shared/runner-address.js'
 
 const $ = (s) => document.querySelector(s)
 const el = (tag, attrs = {}, ...kids) => {
@@ -39,8 +41,33 @@ function limited(field, max) {
   return [field, msg]
 }
 
+// A tiny, safe text renderer for lab instructions: paragraphs, "1." lists, `code`.
+function textBlock(md) {
+  const root = el('div', { class: 'md' })
+  const inline = (line) => {
+    const p = []
+    line.split(/(`[^`]+`)/).forEach((part) => p.push(part.startsWith('`') && part.endsWith('`') && part.length > 1 ? el('code', { text: part.slice(1, -1) }) : document.createTextNode(part)))
+    return p
+  }
+  let list = null
+  for (const raw of String(md || '').split('\n')) {
+    const line = raw.trim()
+    const item = /^\d+\.\s+(.*)$/.exec(line)
+    if (item) {
+      if (!list) root.append((list = el('ol')))
+      list.append(el('li', {}, inline(item[1])))
+      continue
+    }
+    list = null
+    if (line) root.append(el('p', {}, inline(line)))
+  }
+  return root
+}
+
 const params = new URLSearchParams(location.search)
-const lab = CATALOG.find((l) => l.id === params.get('lab'))
+const address = readRunnerAddress(location.search)
+const lab = CATALOG.find((l) => l.id === address.lab)
+const withLabText = showsLabText(address)
 const STATUS = { met: { icon: '✓', text: 'Met' }, partly: { icon: '◐', text: 'Partly' }, not_yet: { icon: '○', text: 'Not yet' } }
 
 if (!lab) {
@@ -58,6 +85,12 @@ function start() {
   let draft = work.loadAll()[lab.id] || { answers: {}, finals: {}, notes: '' }
   const saveDraft = () => { draft = work.saveLab(lab.id, draft) }
 
+  // briefing (missions) and instructions
+  if (withLabText) $('#briefing').replaceChildren(
+    ...(lab.kind === 'mission' ? [el('details', {}, el('summary', { text: 'The briefing' }), textBlock(lab.briefing))] : []),
+    el('details', {}, el('summary', { text: 'What to do, in full' }), textBlock(lab.instructions)),
+  )
+
   // goals
   const goals = goalsOf(lab)
   const rec = () => progress.load().labs[lab.id] || { goals: {} }
@@ -73,6 +106,8 @@ function start() {
           ...limited(el('input', { id, type: 'text', autocomplete: 'off', spellcheck: 'false', value: draft.answers[g.id] || '', oninput: (e) => { draft.answers[g.id] = e.target.value; saveDraft() }, onkeydown: (e) => { if (e.key === 'Enter') runCheck() } }), work.LIMITS.answer))
       }
       if (r.note) kids.push(el('p', { class: 'note help', text: r.note }))
+      const hint = (lab.hints || []).find((h) => h.goal === g.id)
+      if (withLabText && hint && r.status !== 'met') kids.push(el('details', {}, el('summary', { text: 'Hint' }), el('p', { class: 'help', text: hint.text })))
       return el('li', { class: `goal ${r.status}` }, ...kids)
     }))
     const s = saved

@@ -28,6 +28,7 @@
 .score.done { color: var(--ok); }
 .done-banner { border-left: 6px solid var(--ok); background: var(--surface); padding: var(--s2) var(--s3); border-radius: 4px; font-weight: 700; }
 .done-banner::before { content: "✓ "; }
+#briefing .brief { white-space: pre-wrap; }
 textarea { width: 100%; font: inherit; }
 .md p { margin: var(--s2) 0; }
 .md code { font-family: var(--mono); font-size: 14px; background: var(--surface); padding: 0 4px; border-radius: 3px; }

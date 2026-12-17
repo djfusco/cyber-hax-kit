@@ -15,14 +15,20 @@
     Kits' sites, in the file Kit (`build.config.templates`) and as
     `catalog/templates/cyber-lab-page.html`. The Lab Kit's "empty lab
     page" template is replaced by it.
-  - **The runner** shows only the tool, the goals and Check my progress.
-    The briefing, instructions and hints it used to repeat are on the page.
+  - **The runner** shows only the tool, the goals and Check my progress
+    when the page has the shared layout (`layout=shared` in its address).
+    Addresses in sites made before still show the briefing, steps and
+    hints there.
+  - **Answer forms.** A typed answer also matches without a label or unit
+    ("packet #2", "three packets", "port 49734", "2,310,000"). Stored
+    hashes are unchanged.
   - **Pickers.** Both Kits show each lab's connection and needs, with a
     "Nothing to install" filter (a checkbox, announced in a live region).
     Labs that need a program are never ticked for the learner.
   - **The real Splunk lab is a library lab** (`real-splunk-lab`, program,
     Cyber HAX Kit only), no longer a checkbox under the mission. Its setup
-    pages keep their addresses; `docker: true` still adds it.
+    pages keep their addresses; `docker: true` still adds it. Its questions
+    ask what only the full week of logs shows, not the Reading logs extract.
   - **New program lab: Recognize a TCP handshake in Wireshark**
     (`tcp-handshake-wireshark`, both Kits). Its capture comes from
     `npm run build:pcap`, with documentation addresses; answers are checked

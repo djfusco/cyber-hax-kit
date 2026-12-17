@@ -15,6 +15,7 @@
 // The same layout, empty, is the page template every site carries
 // (src/lab-page-template.js).
 
+import { runnerAddress } from '../../labs/shared/runner-address.js'
 import { CONNECTIONS, LAB_INFO, labById, labSlug } from '../kit.js'
 import { LABS } from './labs.js'
 import { EXERCISES } from '../data/exercises.js'
@@ -40,9 +41,9 @@ export const offersOllama = (plan) => Boolean(plan.uses && plan.uses.ollama)
 /** The lab runner embed for one lab. */
 export function runnerEmbed(plan, id) {
   const lab = labById(id)
-  const q = new URLSearchParams({ lab: id })
-  if (lab.ai_part) q.set('ai', aiForLab(plan, id))
-  return embed(`${plan.kit.runner}?${q.toString()}`, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
+  // layout=shared: this page has the shared layout, so the runner shows only the tool, goals and check
+  const source = runnerAddress(plan.kit.runner, id, { ai: lab.ai_part ? aiForLab(plan, id) : '' })
+  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
 }
 
 /**
