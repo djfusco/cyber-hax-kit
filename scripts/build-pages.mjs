@@ -5,8 +5,8 @@
 //   node scripts/build-pages.mjs --base /kit   to serve the Kit under a sub-path
 //   node scripts/build-pages.mjs --skip-linux    reuse the last terminal build (faster)
 //   node scripts/build-pages.mjs --origin https://labs.example.edu
-//                                                the origin the manifest names (see
-//                                                labOrigin in scripts/hax-lab-manifest.mjs)
+//                                                the origin the supplier file names (see
+//                                                labOrigin in scripts/lab-supplier.mjs)
 //
 // dist/
 //   index.html, wizard/, src/, vendor/   the wizard
@@ -15,7 +15,8 @@
 //   labs/linux/                           the browser Linux terminal (static export)
 //   labs/cyberchef/                       CyberChef (pinned release, checksum checked)
 //   labs/soc-docker/local-ai-cyberlab.zip the real Docker lab, to download
-//   .well-known/hax-lab.json              the lab manifest (Tier 1, version 1): lists the SOC console
+//   .well-known/lab-supplier.json         the lab supplier file (lab spec version 1): lists the SOC console
+//   .well-known/hax-lab.json              the same lab as a draft 0 file, for sites built before version 1
 //   .well-known/kit-supplier.json         the Kit supplier definition (kit-schema), and kit-icon.svg
 import fs from 'node:fs'
 import os from 'node:os'
@@ -25,9 +26,9 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { unzipSync, zipSync } from '../vendor/fflate.js'
 import { SCENARIOS } from '../src/data/facts.js'
-import { labOrigin, labManifest } from './hax-lab-manifest.mjs'
-import { ICON_PATH, KIT_ICON_SVG, SUPPLIER_PATH, kitSupplier } from '../src/kit-supplier.js'
-import { MANIFEST_PATH, validateManifest } from '../labs/shared/hax-lab-manifest.js'
+import { draft0File, labOrigin, labSupplierFile } from './lab-supplier.mjs'
+import { ICON_PATH, KIT_ICON_SVG, SUPPLIER_PATH as KIT_SUPPLIER_PATH, kitSupplier } from '../src/kit-supplier.js'
+import { DRAFT_0_PATH, SUPPLIER_PATH, validateSupplier } from '../labs/shared/lab-supplier.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -122,22 +123,27 @@ if (keepLinux) {
 
 copy('labs/linux/SOURCES.md', 'labs/linux/SOURCES.md')
 
-// 6. the lab manifest (version 1, the SOC console only), checked before it is written. It lives at
-//    the origin's root; with --base the host must serve it from there.
+// 6. the lab supplier file (version 1, the SOC console only), checked before it
+//    is written, and the draft 0 file older sites read. Both live at the
+//    origin's root; with --base the host must serve them from there.
 {
   const origin = labOrigin({ flag: opt('--origin', '') })
   const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-  const manifest = labManifest({ origin, base, version })
-  const check = validateManifest(manifest, `${origin}${MANIFEST_PATH}`, { strict: true })
-  if (!check.ok) throw new Error(`hax-lab.json: ${check.errors.join('; ')}`)
+  const supplier = labSupplierFile({ origin, base, version })
+  const check = validateSupplier(supplier, `${origin}${SUPPLIER_PATH}`, { strict: true })
+  if (!check.ok) throw new Error(`lab-supplier.json: ${check.errors.join('; ')}`)
+  const draft0 = draft0File({ origin, base, version })
+  const old = validateSupplier(draft0, `${origin}${DRAFT_0_PATH}`, { strict: true })
+  if (!old.ok) throw new Error(`hax-lab.json: ${old.errors.join('; ')}`)
   fs.mkdirSync(path.join(dist, '.well-known'), { recursive: true })
-  fs.writeFileSync(path.join(dist, '.well-known/hax-lab.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  fs.writeFileSync(path.join(dist, SUPPLIER_PATH.slice(1)), `${JSON.stringify(supplier, null, 2)}\n`)
+  fs.writeFileSync(path.join(dist, DRAFT_0_PATH.slice(1)), `${JSON.stringify(draft0, null, 2)}\n`)
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(dist, 'LICENSE.txt'))
-  // the supplier definition Open in HAX names (kit.supplier); like the
-  // manifest it lives at the origin's root. ACAO * is set in vercel.json.
+  // the Kit supplier definition Open in HAX names (kit.supplier); like the
+  // lab supplier file it lives at the origin's root. ACAO * is set in vercel.json.
   const kitBase = `${origin}${base}/`
-  fs.writeFileSync(path.join(dist, SUPPLIER_PATH.slice(1)), `${JSON.stringify(kitSupplier(kitBase), null, 2)}\n`)
+  fs.writeFileSync(path.join(dist, KIT_SUPPLIER_PATH.slice(1)), `${JSON.stringify(kitSupplier(kitBase), null, 2)}\n`)
   fs.writeFileSync(path.join(dist, ICON_PATH), KIT_ICON_SVG)
-  log(`lab manifest for ${origin}${base ? ` (serve it at ${origin}${MANIFEST_PATH})` : ''}`)
+  log(`lab supplier file for ${origin} (machineName ${supplier.identity.machineName})${base ? `, serve it at ${origin}${SUPPLIER_PATH}` : ''}`)
 }
 log(`done: dist/ (base path '${base || '/'}')`)

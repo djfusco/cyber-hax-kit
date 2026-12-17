@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/haxtheweb/lab-schema/main/schemas/message.schema.json",
+  "title": "hax-lab protocol message",
+  "description": "One postMessage of the hax-lab protocol, version 1, as a sender must send it. The total evidence cap and unique goal ids are in scripts/rules.mjs. See SPEC.md, Tier 2.",
+  "type": "object",
+  "required": ["protocol", "version", "type"],
+  "properties": {
+    "protocol": {
+      "const": "hax-lab"
+    },
+    "version": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "ready",
+        "context",
+        "resize",
+        "outcome",
+        "request-evidence",
+        "evidence"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "description": "ready, from the lab. Says the lab is listening, and which goals it can report on.",
+      "type": "object",
+      "required": ["protocol", "version", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": true,
+        "version": true,
+        "type": {
+          "const": "ready"
+        },
+        "goals": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/goal"
+          }
+        }
+      }
+    },
+    {
+      "description": "context, from the lab block. The page's theme and locale, and an opaque learner id. Nothing else: no AI settings, keys or progress.",
+      "type": "object",
+      "required": ["protocol", "version", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": true,
+        "version": true,
+        "type": {
+          "const": "context"
+        },
+        "theme": {
+          "enum": ["light", "dark"]
+        },
+        "locale": {
+          "type": "string",
+          "maxLength": 35,
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}$"
+        },
+        "learner": {
+          "description": "Opaque: never a name or email address.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_.:-]+$"
+        }
+      }
+    },
+    {
+      "description": "resize, from the lab. How tall the lab wants its frame, in pixels.",
+      "type": "object",
+      "required": ["protocol", "version", "type", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": true,
+        "version": true,
+        "type": {
+          "const": "resize"
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    {
+      "description": "outcome, from the lab. The result of one check the lab made. A claim, not proof.",
+      "type": "object",
+      "required": ["protocol", "version", "type", "goal", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": true,
+        "version": true,
+        "type": {
+          "const": "outcome"
+        },
+        "goal": {
+          "$ref": "#/$defs/goalId"
+        },
+        "result": {
+          "enum": ["met", "partly", "not_yet"]
+        },
+        "evidence": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "maxLength": 1000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "description": "request-evidence, from the lab block. Asks what the learner did so far.",
+      "type": "object",
+      "required": ["protocol", "version", "type", "request"],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": true,
+        "version": true,
+        "type": {
+          "const": "request-evidence"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        }
+      }
+    },
+    {
+      "description": "evidence, from the lab. The answer to one request-evidence, with its id. Untrusted text.",
+      "type": "object",
+      "required": ["protocol", "version", "type", "request"],
+      "additionalProperties": false,
+      "properties": {
+        "protocol": true,
+        "version": true,
+        "type": {
+          "const": "evidence"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "commands": {
+          "$ref": "#/$defs/items"
+        },
+        "queries": {
+          "$ref": "#/$defs/items"
+        },
+        "notes": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "maxLength": 20000
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "description": "Plain text: tab and newline allowed; no other control characters, no bidi marks or overrides, no zero-width characters, no Unicode line or paragraph separators.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*$"
+    },
+    "goalId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+    },
+    "goal": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/goalId"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff][^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*$",
+          "minLength": 1,
+          "description": "One line of plain text with something in it, the same as a goal label in a supplier file."
+        }
+      }
+    },
+    "request": {
+      "description": "A short random id that ties an evidence answer to its request.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}$"
+    },
+    "items": {
+      "description": "Commands or queries, oldest first. At most 200, each up to 2,000 characters.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/text"
+          },
+          {
+            "maxLength": 2000
+          }
+        ]
+      }
+    }
+  }
+}

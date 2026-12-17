@@ -3,12 +3,16 @@
 // these: each returns a list of problems, as plain strings, and an empty
 // list means the value keeps every rule here.
 //
-//   manifestProblems(manifest, manifestUrl)  a manifest, given where it was fetched
-//   messageProblems(message)                 one protocol message
+//   supplierProblems(file, fileUrl)  a lab supplier file, given where it was fetched
+//   messageProblems(message)         one protocol message
 //
 // See SPEC.md.
 
-export const MANIFEST_PATH = "/.well-known/hax-lab.json";
+/** Where a lab supplier serves its file. */
+export const SUPPLIER_PATH = "/.well-known/lab-supplier.json";
+
+/** Where draft 0 served its single-lab file, read only during the move. */
+export const DRAFT_0_PATH = "/.well-known/hax-lab.json";
 
 /**
  * The protocol's caps. A character is a UTF-16 code unit, as JavaScript's
@@ -134,6 +138,9 @@ export function isLocalHost(hostname) {
   return false;
 }
 
+/** A value from the file, safe to put in a problem: any non-string, even one with no prototype, is named by its type. */
+const show = (v) => (typeof v === "string" ? JSON.stringify(v) : typeof v);
+
 /** Problems with one text value: a lone surrogate, or more than max UTF-16 code units. */
 function textProblems(at, v, max, problems) {
   if (typeof v !== "string") return;
@@ -143,22 +150,22 @@ function textProblems(at, v, max, problems) {
   }
 }
 
-export function manifestProblems(m, manifestUrl) {
+export function supplierProblems(m, fileUrl) {
   const problems = [];
-  const where = parse(manifestUrl);
+  const where = parse(fileUrl);
   if (!where || !isOrigin(where.origin) || where.username || where.password) {
     return [
-      "the manifest's own address must be https (or http on this computer)",
+      "the supplier file's own address must be https (or http on this computer)",
     ];
   }
   const origin = where.origin;
   const local = isLoopback(where);
-  if (where.pathname !== MANIFEST_PATH) {
-    problems.push(`the manifest must be served at ${MANIFEST_PATH}`);
+  if (where.pathname !== SUPPLIER_PATH) {
+    problems.push(`the supplier file must be served at ${SUPPLIER_PATH}`);
   }
   if (!m || typeof m !== "object" || !Array.isArray(m.labs)) return problems;
 
-  // Every address: https, or http on this computer only in a manifest that is too.
+  // Every address: https, or http on this computer only in a file that is too.
   const address = (at, value, own) => {
     const u = parse(value);
     if (!u) return problems.push(`${at} is not an address`);
@@ -172,21 +179,44 @@ export function manifestProblems(m, manifestUrl) {
     }
     if (own && u.origin !== origin) {
       problems.push(
-        `${at} must be on the manifest's own origin (${origin}), not ${u.origin}`,
+        `${at} must be on the supplier's own origin (${origin}), not ${u.origin}`,
       );
     }
   };
 
-  if (m.publisher && typeof m.publisher.url === "string") {
-    address("publisher.url", m.publisher.url, false);
+  const identity = m.identity;
+  if (identity && typeof identity === "object") {
+    // machineName is the host the file is served from, so a supplier can't
+    // take another's name, and <machineName>#<id> always leads back here
+    if (
+      typeof identity.machineName === "string" &&
+      identity.machineName !== where.hostname
+    ) {
+      problems.push(
+        `identity.machineName must be ${where.hostname}, the host this file is served from`,
+      );
+    }
+    textProblems("identity.name", identity.name, 60, problems);
+    textProblems("identity.description", identity.description, 280, problems);
+    textProblems("identity.owner", identity.owner, 200, problems);
+    textProblems("identity.author", identity.author, 200, problems);
+    // the logo is loaded, so it stays on this origin
+    if (typeof identity.icon === "string") {
+      address("identity.icon", identity.icon, true);
+    }
+    // reference links may point anywhere
+    for (const k of ["url", "source", "terms", "privacy", "plans"]) {
+      if (typeof identity[k] === "string") {
+        address(`identity.${k}`, identity[k], false);
+      }
+    }
   }
-  if (m.publisher)
-    textProblems("publisher.name", m.publisher.name, 200, problems);
   const ids = new Set();
   m.labs.forEach((lab, i) => {
     if (!lab || typeof lab !== "object") return;
     const at = `labs[${i}]`;
-    if (ids.has(lab.id)) problems.push(`${at}.id ${lab.id} is listed twice`);
+    if (ids.has(lab.id))
+      problems.push(`${at}.id ${show(lab.id)} is listed twice`);
     ids.add(lab.id);
     textProblems(`${at}.name`, lab.name, 120, problems);
     textProblems(`${at}.description`, lab.description, 500, problems);
@@ -199,7 +229,9 @@ export function manifestProblems(m, manifestUrl) {
       // checked with a version in place, the way a host builds it
       const built = lab.versions.replaceAll(
         "{version}",
-        encodeURIComponent(lab.version || "0.0.0"),
+        encodeURIComponent(
+          typeof lab.version === "string" ? lab.version : "0.0.0",
+        ),
       );
       address(`${at}.versions`, built, true);
     }
@@ -229,13 +261,16 @@ export function manifestProblems(m, manifestUrl) {
       lab.goals.forEach((g, j) => {
         if (!g || typeof g !== "object") return;
         if (seen.has(g.id)) {
-          problems.push(`${at}.goals[${j}].id ${g.id} is listed twice`);
+          problems.push(`${at}.goals[${j}].id ${show(g.id)} is listed twice`);
         }
         seen.add(g.id);
         textProblems(`${at}.goals[${j}].label`, g.label, 200, problems);
       });
     }
   });
+  if (m.default !== undefined && !ids.has(m.default)) {
+    problems.push(`default ${show(m.default)} is not one of labs`);
+  }
   return problems;
 }
 
@@ -246,7 +281,7 @@ export function messageProblems(msg) {
     const seen = new Set();
     msg.goals.forEach((g, i) => {
       if (g && seen.has(g.id)) {
-        problems.push(`goals[${i}].id ${g.id} is listed twice`);
+        problems.push(`goals[${i}].id ${show(g.id)} is listed twice`);
       }
       if (g) seen.add(g.id);
       if (g)

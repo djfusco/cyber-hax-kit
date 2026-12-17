@@ -1,0 +1,90 @@
+{
+  "$schema": "https://raw.githubusercontent.com/haxtheweb/lab-schema/main/schemas/lab-supplier.schema.json",
+  "labSupplier": 1,
+  "identity": {
+    "name": "Example Labs",
+    "machineName": "labs.example.org",
+    "description": "Browser labs for security courses: a SOC console and a Linux terminal.",
+    "icon": "https://labs.example.org/icon.svg",
+    "owner": "Example Labs",
+    "author": null,
+    "url": "https://www.example.org/about/",
+    "source": "https://code.example.org/example-labs",
+    "terms": "https://www.example.org/terms",
+    "privacy": "https://www.example.org/privacy",
+    "plans": null
+  },
+  "default": "soc",
+  "labs": [
+    {
+      "id": "soc",
+      "name": "SOC console",
+      "description": "Investigate practice security logs in your browser, by hand or with an AI analyst that uses read-only tools.",
+      "icon": "https://labs.example.org/soc/icon.svg",
+      "author": {
+        "name": "Jane Doe",
+        "url": "https://janedoe.example.net/"
+      },
+      "license": {
+        "id": "Apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "cost": "free",
+      "version": "1.2.0",
+      "url": "https://labs.example.org/soc/1.2.0/",
+      "versions": "https://labs.example.org/soc/{version}/",
+      "size": {
+        "minHeight": 600
+      },
+      "needs": {
+        "network": ["self", "https://ai.example.com"],
+        "localAI": true,
+        "camera": false
+      },
+      "protocol": [1],
+      "goals": [
+        {
+          "id": "find-patient-zero",
+          "label": "Find patient zero"
+        },
+        {
+          "id": "name-the-technique",
+          "label": "Name the attack technique"
+        }
+      ]
+    },
+    {
+      "id": "linux-terminal",
+      "name": "Linux terminal",
+      "description": "A small Linux machine that runs in your browser, with nothing to install.",
+      "icon": "https://labs.example.org/terminal/icon.svg",
+      "author": {
+        "name": "Example Labs"
+      },
+      "license": {
+        "id": "GPL-2.0-only",
+        "url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
+      },
+      "cost": "free",
+      "version": "2.0.1",
+      "url": "https://labs.example.org/terminal/2.0.1/",
+      "versions": "https://labs.example.org/terminal/{version}/",
+      "size": {
+        "minHeight": 400,
+        "aspect": "16:9"
+      },
+      "needs": {
+        "network": ["self"],
+        "localAI": false,
+        "camera": false
+      },
+      "protocol": [1],
+      "goals": [
+        {
+          "id": "find_world_writable",
+          "label": "Find the world-writable file"
+        }
+      ]
+    }
+  ]
+}

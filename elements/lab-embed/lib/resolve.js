@@ -1,23 +1,25 @@
 // Where a lab lives, what it says it needs, and the iframe's attributes.
 // Pure: no DOM, no element. Tested in Node (test/lab-embed*.test.js).
 //
-//   resolveLab({ manifest, lab, version, src }, { pageOrigin, fetchImpl })
+//   resolveLab({ supplier, lab, version, src, approved }, { pageOrigin, fetchImpl })
 //   needsOf(resolved)                      what the lab says it needs
 //   mayStartWithoutAsking(resolved, flag)  the author's opt-in, if it applies
 //   frameAttributes({ ... })               sandbox, allow, src
 //
-// A manifest lists its origin's labs (version 1); `lab` names one, and may
-// be left out when only one is listed. Every rule below applies to that
-// lab's entry.
+// A lab supplier file lists its origin's labs (the lab spec, version 1);
+// `lab` is the page's <machineName>#<id> reference, and a page saved
+// without one gets the supplier's `default`. Every rule below applies to
+// that lab's entry. `approved` is what the author approved (lib/workbench.js);
+// a lab that now needs more is not loaded.
 //
-// Tier 1 (a manifest) speaks the hax-lab protocol. Tier 0 (a plain `src`)
-// never does: no `hax-lab-host`, no connectLab (specs/lab-embed.md).
+// Tier 1 (a supplier file) speaks the hax-lab protocol. Tier 0 (a plain
+// `src`) never does: no `hax-lab-host`, no connectLab.
 //
 // Nothing here knows about goals' answers, AI settings, keys or progress,
 // and nothing here sends them.
 
 import { isOrigin } from '../../../labs/shared/hax-lab.js'
-import { LAB_ID, MANIFEST_PATH, isVersion, pickLab, validateManifest } from '../../../labs/shared/hax-lab-manifest.js'
+import { DRAFT_0_PATH, SUPPLIER_PATH, isVersion, needsGrowth, needsOfLab, parseApproved, parseLabRef, pickLab, validateSupplier } from '../../../labs/shared/lab-supplier.js'
 
 /** The same sandbox iframe-loader gives a cross-origin frame (docs/hosting.md). */
 export const SANDBOX = 'allow-scripts allow-same-origin'
@@ -25,13 +27,13 @@ export const SANDBOX = 'allow-scripts allow-same-origin'
 export const ALLOW = 'clipboard-write'
 /**
  * Also the lab's own AI reaching Ollama on this computer, only when its
- * manifest says needs.localAI: the older permission name and the two newer
+ * entry in the supplier file says needs.localAI: the older permission name and the two newer
  * ones, as iframe-loader gives them (the lab spec's allow list).
  */
 export const ALLOW_LOCAL_AI = 'clipboard-write; local-network-access; local-network; loopback-network'
 export const REFERRER = 'strict-origin-when-cross-origin'
-/** The largest manifest we read, in characters (the lab spec's 64 KB cap). */
-export const MANIFEST_MAX = 64 * 1024
+/** The largest supplier file we read, in characters (the lab spec's 64 KB cap). */
+export const SUPPLIER_MAX = 64 * 1024
 export const FETCH_TIMEOUT = 10000
 /** Frame heights we accept, in pixels. */
 export const HEIGHT = Object.freeze({ min: 240, max: 2000 })
@@ -70,11 +72,14 @@ export function labUrl(s, { pageOrigin = '' } = {}) {
   return u
 }
 
-/** True when the URL is a Tier 1 manifest. */
-export const isManifestUrl = (s) => {
+/**
+ * True when the URL is a Tier 1 supplier file: /.well-known/lab-supplier.json,
+ * or, during the move, draft 0's /.well-known/hax-lab.json.
+ */
+export const isSupplierUrl = (s) => {
   // the shape only: loopback is allowed here, and checked again against the page when resolved
   const u = labUrl(s, { pageOrigin: 'http://localhost' })
-  return !!u && u.pathname === MANIFEST_PATH
+  return !!u && (u.pathname === SUPPLIER_PATH || u.pathname === DRAFT_0_PATH)
 }
 
 /** Read a body, giving up past `max` characters. */
@@ -106,11 +111,11 @@ async function readCapped(res, max) {
 }
 
 /**
- * Fetch a manifest: no cookies, no redirects, a size cap and a time limit.
- * Returns { ok: true, manifest } or { ok: false, error }.
+ * Fetch a supplier file: no cookies, no redirects, a size cap and a time
+ * limit. Returns { ok: true, file } or { ok: false, error }.
  */
-export async function fetchManifest(href, { fetchImpl = globalThis.fetch, timeoutMs = FETCH_TIMEOUT } = {}) {
-  if (typeof fetchImpl !== 'function') return { ok: false, error: 'manifest-fetch' }
+export async function fetchSupplier(href, { fetchImpl = globalThis.fetch, timeoutMs = FETCH_TIMEOUT } = {}) {
+  if (typeof fetchImpl !== 'function') return { ok: false, error: 'supplier-fetch' }
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null
   try {
@@ -122,25 +127,42 @@ export async function fetchManifest(href, { fetchImpl = globalThis.fetch, timeou
       headers: { Accept: 'application/json' },
       ...(ctrl ? { signal: ctrl.signal } : {}),
     })
-    if (!res || !res.ok) return { ok: false, error: 'manifest-fetch' }
-    const body = await readCapped(res, MANIFEST_MAX)
-    if (body === null) return { ok: false, error: 'manifest-invalid' }
-    let manifest
+    if (!res || !res.ok) return { ok: false, error: 'supplier-fetch' }
+    const body = await readCapped(res, SUPPLIER_MAX)
+    if (body === null) return { ok: false, error: 'supplier-invalid' }
+    let file
     try {
-      manifest = JSON.parse(body)
+      file = JSON.parse(body)
     } catch {
-      // an HTML error page served as 200, say: it is not a manifest we could load
-      return { ok: false, error: 'manifest-fetch' }
+      // an HTML error page served as 200, say: it is not a file we could load
+      return { ok: false, error: 'supplier-fetch' }
     }
-    return { ok: true, manifest }
+    return { ok: true, file }
   } catch {
-    return { ok: false, error: 'manifest-fetch' }
+    return { ok: false, error: 'supplier-fetch' }
   } finally {
     if (timer) clearTimeout(timer)
   }
 }
 
-/** `size` from a checked manifest: a capped minimum height, and an aspect ratio. */
+/**
+ * Check a supplier file's address against the page, fetch it and check it.
+ * Returns { ok: true, url, file, checked } or { ok: false, error }.
+ */
+export async function loadSupplier(supplierUrl, { pageOrigin = '', fetchImpl = globalThis.fetch, timeoutMs } = {}) {
+  if (!supplierUrl) return { ok: false, error: 'no-lab' }
+  const u = labUrl(supplierUrl, { pageOrigin })
+  if (!u) return { ok: false, error: 'bad-url' }
+  if (pageOrigin && u.origin === pageOrigin) return { ok: false, error: 'same-origin' }
+  if (u.pathname !== SUPPLIER_PATH && u.pathname !== DRAFT_0_PATH) return { ok: false, error: 'supplier-url' }
+  const got = await fetchSupplier(u.href, { fetchImpl, timeoutMs })
+  if (!got.ok) return got
+  const checked = validateSupplier(got.file, u.href)
+  if (!checked.ok) return { ok: false, error: 'supplier-invalid', details: checked.errors.slice(0, 5) }
+  return { ok: true, url: u, file: got.file, checked }
+}
+
+/** `size` from a checked lab: a capped minimum height, and an aspect ratio. */
 export function sizeOf(m) {
   const s = m && m.size && typeof m.size === 'object' ? m.size : {}
   const minHeight = Number.isInteger(s.minHeight) && s.minHeight > 0 ? Math.min(s.minHeight, HEIGHT.max) : 0
@@ -152,16 +174,13 @@ export function sizeOf(m) {
   return { minHeight, aspect }
 }
 
-/** What a checked manifest says it needs. `known` is false when it says nothing. */
+/** What a checked lab says it needs. `known` is false when it says nothing. */
 function needsFrom(m) {
-  const n = m && m.needs && typeof m.needs === 'object' && !Array.isArray(m.needs) ? m.needs : null
-  if (!n) return { known: false, network: null, localAI: false, camera: false }
-  let network = null
-  if (Array.isArray(n.network)) network = [...new Set(n.network.filter((x) => typeof x === 'string'))].slice(0, 20)
-  return { known: true, network, localAI: n.localAI === true, camera: n.camera === true }
+  const n = needsOfLab(m)
+  return { known: n.stated, network: n.network, localAI: n.localAI, camera: n.camera }
 }
 
-const TIER0 = { mode: 'plain', lab: '', protocol: false, name: '', version: '', minHeight: 0, aspect: null, note: '', localAI: false, goals: [], needs: { known: false, network: null, localAI: false, camera: false } }
+const TIER0 = { mode: 'plain', lab: '', ref: '', approvedOk: false, protocol: false, name: '', version: '', minHeight: 0, aspect: null, note: '', localAI: false, goals: [], needs: { known: false, network: null, localAI: false, camera: false } }
 
 /** A Tier 0 lab: a plain address, framed but never spoken to. */
 export function resolvePlain(src, { pageOrigin = '' } = {}) {
@@ -173,31 +192,35 @@ export function resolvePlain(src, { pageOrigin = '' } = {}) {
 }
 
 /**
- * A Tier 1 lab, from its manifest. `lab` is the lab's id in the manifest's
- * list; it may be empty when the manifest lists one lab. The entry's
- * addresses must be on the manifest's own origin (validateManifest), and so
- * must the versioned URL built from its `versions`: it is checked again
- * after the version goes in.
+ * A Tier 1 lab, from its supplier file. `lab` is the page's reference
+ * (pickLab). The entry's addresses must be on the supplier's own origin
+ * (validateSupplier), and so must the versioned URL built from its
+ * `versions`: it is checked again after the version goes in.
+ * `approved` is the page's approval record (a JSON string, or an object
+ * from parseApproved). When it is for this lab and the lab now needs more,
+ * the lab is refused ('lab-changed'): the author approves again first.
  */
-export async function resolveManifest(manifestUrl, version = '', { lab: labId = '', pageOrigin = '', fetchImpl = globalThis.fetch, timeoutMs } = {}) {
-  if (!manifestUrl) return { ok: false, error: 'no-lab' }
-  const u = labUrl(manifestUrl, { pageOrigin })
-  if (!u) return { ok: false, error: 'bad-url' }
-  if (pageOrigin && u.origin === pageOrigin) return { ok: false, error: 'same-origin' }
-  if (u.pathname !== MANIFEST_PATH) return { ok: false, error: 'manifest-url' }
+export async function resolveSupplier(supplierUrl, version = '', { lab: labRef = '', approved = '', pageOrigin = '', fetchImpl = globalThis.fetch, timeoutMs } = {}) {
+  if (!supplierUrl) return { ok: false, error: 'no-lab' }
+  // the address first, before any fetch (loadSupplier checks it again)
+  const at = labUrl(supplierUrl, { pageOrigin })
+  if (!at) return { ok: false, error: 'bad-url' }
+  if (pageOrigin && at.origin === pageOrigin) return { ok: false, error: 'same-origin' }
+  if (at.pathname !== SUPPLIER_PATH && at.pathname !== DRAFT_0_PATH) return { ok: false, error: 'supplier-url' }
   const want = String(version == null ? '' : version).trim()
   // a pinned version must match the spec's version pattern: no v1, latest or +build
   if (want && !isVersion(want)) return { ok: false, error: 'version' }
-  const wantLab = typeof labId === 'string' ? labId.trim() : ''
-  if (wantLab && !LAB_ID.test(wantLab)) return { ok: false, error: 'lab-unknown' }
-  const got = await fetchManifest(u.href, { fetchImpl, timeoutMs })
-  if (!got.ok) return got
-  const check = validateManifest(got.manifest, u.href)
-  if (!check.ok) return { ok: false, error: 'manifest-invalid', details: check.errors.slice(0, 5) }
-  const picked = pickLab(check.labs, wantLab)
+  if (typeof labRef === 'string' && labRef.trim() && !parseLabRef(labRef)) return { ok: false, error: 'lab-unknown' }
+  const loaded = await loadSupplier(supplierUrl, { pageOrigin, fetchImpl, timeoutMs })
+  if (!loaded.ok) return loaded
+  const { url: u, checked } = loaded
+  const picked = pickLab(checked, labRef)
   if (!picked.ok) return { ok: false, error: picked.error }
   // from here on, every rule is about this one lab's entry
   const m = picked.lab
+  const ok = typeof approved === 'string' ? parseApproved(approved) : approved && typeof approved === 'object' ? approved : null
+  const record = ok && ok.lab === picked.ref ? ok : null
+  if (record && needsGrowth(record.needs, m, u.origin).length) return { ok: false, error: 'lab-changed', ref: picked.ref }
   let href = m.url
   let used = m.version
   let note = ''
@@ -210,19 +233,25 @@ export async function resolveManifest(manifestUrl, version = '', { lab: labId = 
     }
   }
   const lab = labUrl(href, { pageOrigin })
-  if (!lab || lab.origin !== u.origin) return { ok: false, error: 'manifest-invalid' }
+  if (!lab || lab.origin !== u.origin) return { ok: false, error: 'supplier-invalid' }
   if (pageOrigin && lab.origin === pageOrigin) return { ok: false, error: 'same-origin' }
   const needs = needsFrom(m)
   return {
     ok: true,
-    mode: 'manifest',
+    mode: 'supplier',
     lab: m.id,
+    ref: picked.ref,
+    draft0: checked.draft0 === true,
+    supplierName: String(checked.identity.name).trim().slice(0, 60),
+    machineName: checked.identity.machineName,
+    // the author approved this lab, and it asks for no more than they did
+    approvedOk: !!record,
     protocol: Array.isArray(m.protocol) && m.protocol.includes(1),
     labUrl: lab.href,
     labOrigin: lab.origin,
     name: String(m.name).trim().slice(0, 120),
     version: used,
-    // the version the needs describe: a manifest describes its current version only
+    // the version the needs describe: a supplier file describes the current version only
     currentVersion: m.version,
     ...sizeOf(m),
     note,
@@ -232,27 +261,32 @@ export async function resolveManifest(manifestUrl, version = '', { lab: labId = 
   }
 }
 
+/** Errors that never fall back to a plain embed: the author must act first. */
+const NO_FALLBACK = new Set(['lab-changed'])
+
 /**
- * The lab for an element's settings. A manifest wins. If there is none, or
- * it fails, a plain `src` gives Tier 0, with `fallbackFrom` saying why the
- * manifest was not used. Never throws.
+ * The lab for an element's settings. A supplier file wins. If there is
+ * none, or it fails, a plain `src` gives Tier 0, with `fallbackFrom` saying
+ * why the file was not used; except when the lab changed since the author
+ * approved it, which is never loaded another way. Never throws.
  */
-export async function resolveLab({ manifest = '', lab = '', version = '', src = '' } = {}, opts = {}) {
-  if (!manifest && !src) return { ok: false, error: 'no-lab' }
-  if (!manifest) return resolvePlain(src, opts)
-  const r = await resolveManifest(manifest, version, { ...opts, lab })
-  if (r.ok || !src) return r
+export async function resolveLab({ supplier = '', lab = '', version = '', src = '', approved = '' } = {}, opts = {}) {
+  if (!supplier && !src) return { ok: false, error: 'no-lab' }
+  if (!supplier) return resolvePlain(src, opts)
+  const r = await resolveSupplier(supplier, version, { ...opts, lab, approved })
+  if (r.ok || !src || NO_FALLBACK.has(r.error)) return r
   const plain = resolvePlain(src, opts)
-  return plain.ok ? { ...plain, fallbackFrom: r.error } : { ...plain, manifestError: r.error }
+  return plain.ok ? { ...plain, fallbackFrom: r.error } : { ...plain, supplierError: r.error }
 }
 
 /**
- * `<cyber-lab tool="…" tool-lab="…">`: a manifest address is Tier 1, with
- * `opts.lab` naming the lab in it; any other address is Tier 0 (a plain
- * embed that never speaks the protocol, so `lab` is not used).
+ * `<cyber-lab tool="…" tool-lab="…" tool-approved="…">`: a supplier file
+ * address is Tier 1, with `opts.lab` the lab's reference; any other address
+ * is Tier 0 (a plain embed that never speaks the protocol, so `lab` and
+ * `approved` are not used).
  */
-export const resolveTool = (tool, version = '', { lab = '', ...opts } = {}) =>
-  resolveLab(isManifestUrl(tool) ? { manifest: tool, lab, version } : { src: tool || '' }, opts)
+export const resolveTool = (tool, version = '', { lab = '', approved = '', ...opts } = {}) =>
+  resolveLab(isSupplierUrl(tool) ? { supplier: tool, lab, version, approved } : { src: tool || '' }, opts)
 
 /** What the lab says it needs, for the needs panel. */
 export function needsOf(resolved) {
@@ -272,13 +306,14 @@ export function needsOf(resolved) {
 
 /**
  * "Start without asking" is the author's opt-in, off by default. It applies
- * only to a Tier 1 lab whose manifest names its needs, and they are only its
- * own origin: no other origins, no local AI, no camera, and only for the
- * manifest's current version, since its needs describe that version only.
- * Anything else asks.
+ * only to a Tier 1 lab whose entry names its needs, and they are only its
+ * own origin: no other origins, no local AI, no camera; only for the
+ * current version, since its needs describe that version only; and only
+ * when the site stored the needs the author approved and the lab asks for
+ * no more. Anything else asks.
  */
 export function mayStartWithoutAsking(resolved, flag) {
-  return flag === true && !!resolved && resolved.ok === true && resolved.mode === 'manifest' && resolved.version === resolved.currentVersion && needsOf(resolved).onlySelf
+  return flag === true && !!resolved && resolved.ok === true && resolved.mode === 'supplier' && resolved.approvedOk === true && resolved.version === resolved.currentVersion && needsOf(resolved).onlySelf
 }
 
 /** The lab URL with ?hax-lab-host=<our origin>, so the lab knows whom to talk to. */

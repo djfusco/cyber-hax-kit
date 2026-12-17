@@ -48,11 +48,67 @@ The site is https://cyber-hax-kit.vercel.app/, the Vercel project
 - **Deploying by hand:** `vercel deploy --prod` from the repo root.
 - **Deploying on every push:** connect the GitHub repo to the project once, in
   Vercel's dashboard (Project, Settings, Git).
-- **Well-known files.** `dist/.well-known/hax-lab.json` (the origin's lab
-  manifest, version 1: it lists the SOC console as `soc`; the Linux terminal
-  and CyberChef are left out until phase 5 makes them speak the protocol) and `dist/.well-known/kit-supplier.json` (the Kit supplier
-  definition that Open in HAX names) must be served from the origin's root, as
-  JSON, with `Access-Control-Allow-Origin: *`. `vercel.json` sets both.
+- **Well-known files.** These must be served from the origin's root, as
+  JSON, with `Access-Control-Allow-Origin: *`. `vercel.json` sets all three.
+  - `dist/.well-known/lab-supplier.json`: the lab supplier file (the lab
+    spec, version 1). It lists the SOC console as `soc`, its `default`; the
+    Linux terminal and CyberChef are left out until phase 5 makes them speak
+    the protocol.
+  - `dist/.well-known/hax-lab.json`: the same lab as a draft 0 file, for
+    sites built before version 1 (below).
+  - `dist/.well-known/kit-supplier.json`: the Kit supplier definition that
+    Open in HAX names. The lab supplier file uses its `identity`, so the two
+    agree on who the supplier is.
+- **The wizard's address.** The wizard passes its own address to the builder, so
+  sites embed labs from wherever the Kit is served. Change
+  `KIT.defaultUrl` in `src/data/facts.js` only if the main address changes.
+
+## machineName, previews and this computer
+
+The lab spec makes a supplier's `identity.machineName` the host name its
+file is served from, and a lab block refuses a file whose `machineName` is
+another host. Pages name a lab as `<machineName>#<id>`, so the name must
+lead back to one origin.
+
+The build sets `machineName` from the origin it builds for (`--origin`,
+`LAB_ORIGIN`, then Vercel's address). In production that is
+`cyber-hax-kit.vercel.app`, and sites the Kit builds name the SOC console
+`cyber-hax-kit.vercel.app#soc`.
+
+- **Vercel previews.** A preview builds for its own deployment address
+  (`VERCEL_URL`, such as `cyber-hax-kit-abc123-djfuscos-projects.vercel.app`),
+  so its file names that host and works there. The same deployment opened at
+  its branch address (`cyber-hax-kit-git-<branch>-….vercel.app`) is a
+  different host: its lab block refuses the file, and the lab is not loaded.
+  (Its lab addresses are on the deployment host too, so they would be
+  refused anyway.) A site built from a preview names the preview's host, and
+  stops working when the preview is deleted. Build real sites from
+  production.
+- **This computer.** `npm start` builds for `http://127.0.0.1:5173`, so the
+  local file's `machineName` is `127.0.0.1`, which the spec allows, and a
+  site built locally names `127.0.0.1#soc`. Opened as `localhost:5173`, it
+  is refused, for the same reason as a branch address. Use `127.0.0.1`.
+- **Tests** pass the host they expect: a file built for
+  `cyber-hax-kit.vercel.app` is checked as served from there, and checked
+  again to be refused from a preview address and from this computer
+  (`test/lab-schema.test.js`).
+
+None of this loosens the rule: a file is only ever read from the host it
+names.
+
+## Sites built before version 1
+
+Sites built before the lab spec merged (December 17) carry the lab elements
+of that time and read `/.well-known/hax-lab.json`, with `tool-lab="soc"` or
+no lab id. Those elements read a draft 0 file (`"haxLab": 0`, one lab at the
+top level) as well as the earlier list, so the Kit now serves the SOC console
+there as draft 0, the shape the spec names. Every version of the elements
+reads it (`test/lab-supplier.test.js` checks the older code, kept in
+`test/fixtures/sites-before-v1`). The new elements read it too, as the spec
+allows during the move. When an author next approves the lab in the
+Workbench, the page moves to `lab-supplier.json` and the full reference.
+
+Remove `hax-lab.json` once those sites are rebuilt or edited (CHANGELOG).
 - **The wizard's address.** The wizard passes its own address to the builder, so
   sites embed labs from wherever the Kit is served. Change
   `KIT.defaultUrl` in `src/data/facts.js` only if the main address changes.
@@ -88,7 +144,8 @@ computer" (`local-network`, webcomponents#1788), which is off by default. The
 Kit turns it on only for a lab page whose AI may be the learner's own Ollama,
 and for the AI settings page, when the site offers Ollama. Chrome then asks the
 learner once, and Ollama must still list the Kit's origin in `OLLAMA_ORIGINS`.
-`<lab-embed>` does the same when a lab's manifest says `needs.localAI`.
+`<lab-embed>` does the same when a lab's entry in its supplier file says
+`needs.localAI`.
 
 Each lab page has an "Open … in its own tab" link under the embed for all of
 these cases. `docs/v2-elements.md` lists the `iframe-loader` changes that would

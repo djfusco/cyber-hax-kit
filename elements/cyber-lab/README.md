@@ -17,18 +17,20 @@ results are feedback for the learner, not proof for anyone else.
      later, each goal with answers says "These answers were set for lab X.
      Type them again for this lab.", and learners see that the goal can't be
      checked until you do. The new answers replace the old ones.
-   - **Tool address**: the tool's lab description, an address that ends in
-     `/.well-known/hax-lab.json`, or the tool's own address. The tool must be
-     on a different site from your course. With its own address only, the
-     tool is a plain embed: it can't send the lab your work, so only typed
-     answers are checked. Before phase 3 a plain address still tried the
-     protocol; if a page of yours relied on that, give it the tool's
-     `/.well-known/hax-lab.json` address instead.
-   - **Tool lab**: which lab in the tool's description, by its id, such as
-     `soc` for the SOC console. One description lists every lab on its
-     site. Leave it empty when it lists only one. Pages saved before this
-     setting existed have none, and keep working while their tool's
-     description lists one lab.
+   - **Tool address**: the tool's lab supplier file, an address that ends
+     in `/.well-known/lab-supplier.json`, or the tool's own address. The
+     tool must be on a different site from your course. With its own
+     address only, the tool is a plain embed: it can't send the lab your
+     work, so only typed answers are checked.
+   - **Tool lab**: the lab, as `<supplier>#<id>`, such as
+     `cyber-hax-kit.vercel.app#soc` for the SOC console. Leave it empty for
+     the supplier's default lab. **Check the lab**, in the block while you
+     edit, fills it in: it shows the supplier's labs with their tags and
+     what each says it needs, and **Approve and use** stores the lab and
+     what you approved (`tool-approved`). If the lab later needs more, the
+     published page doesn't load it until you approve it again. Pages saved
+     before version 1 (`/.well-known/hax-lab.json`, `tool-lab="soc"` or
+     none) keep working, and Check the lab moves them to the new file.
    - **Tool version**: such as `1.2.0`, so the lab keeps working the same
      way. Leave it empty for the tool's current version.
    - **Title**: shown at the top of the lab.
@@ -109,7 +111,7 @@ trying each one. That is fine for practice. Don't use these labs for grades.
 ## How it is built (for developers)
 
 ```html
-<cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/hax-lab.json" tool-lab="linux" tool-version="1.2.0">
+<cyber-lab lab-id="linux-file-permissions" tool="https://labs.example.edu/.well-known/lab-supplier.json" tool-lab="labs.example.edu#linux" tool-version="1.2.0">
   <h3 slot="title">Find the world-writable file</h3>
   <cyber-lab-goal goal-id="find-file" match="sha256:…" match-lab="linux-file-permissions" prompt="Which file?">Find the file anyone can write to.</cyber-lab-goal>
   <cyber-lab-goal goal-id="explain" kind="judgement">Explain why it is a risk.</cyber-lab-goal>
@@ -122,14 +124,20 @@ scaffold makes. Content stays in light DOM, so it reads as plain HTML
 without HAX. Checking needs the element's JavaScript.
 
 **The tool is a `<lab-embed>`** (`elements/lab-embed/`) that `<cyber-lab>`
-renders in its own shadow DOM from `tool`, `tool-lab` and `tool-version`. It is not
+renders in its own shadow DOM from `tool`, `tool-lab`, `tool-version` and
+`tool-approved`. It is not
 nested in light DOM, because it is runtime, not content: saved pages keep
 exactly the markup they had, HAX never offers it as a separate block that
 could be moved or deleted, and `tool` stays the one place the address is
-set. An address ending in `/.well-known/hax-lab.json` becomes
-`manifest`, with `tool-lab` as its `lab`; any other address becomes `src`,
-a Tier 0 plain embed that never speaks the protocol (and `tool-lab` is not
-used). The catalog's SOC mission names its lab: `tool-lab="soc"`. `<cyber-lab>` listens for `lab-embed-ready`, and
+set. A lab supplier file address (`/.well-known/lab-supplier.json`, or
+draft 0's `/.well-known/hax-lab.json`) becomes `supplier`, with `tool-lab`
+as its `lab` and `tool-approved` as its `approved`; any other address
+becomes `src`, a Tier 0 plain embed that never speaks the protocol (and
+`tool-lab` is not used). The catalog's SOC mission names its lab:
+`tool-lab="cyber-hax-kit.vercel.app#soc"`. While HAX is editing, the lab
+block shows Check the lab (`.editing`), and `<cyber-lab>` cancels its
+`lab-embed-approve` event and stores the approval on itself, where HAX
+saves it. `<cyber-lab>` listens for `lab-embed-ready`, and
 on Check my progress calls the embed's `requestEvidence()`. It ignores
 `lab-embed-outcome`: what the tool says about itself is shown under the
 tool, never counted.
@@ -158,7 +166,7 @@ HAX would ship a bring-your-own-key store: "Remember my key" keeps the key
 where anything on the site's address can read it, and on Make every site
 shares that address. It would also ship its own xAPI recording. Both need
 deciding first. And it imports `labs/shared/` from outside its folder, so it
-needs packaging as a normal element. Lab manifests go into `iframe-loader`
+needs packaging as a normal element. Lab supplier files go into `iframe-loader`
 instead (haxtheweb/issues#3496).
 
 ### Security rules
@@ -227,7 +235,7 @@ instead (haxtheweb/issues#3496).
   cross-origin isolated page. A tool on the site's own origin is refused,
   and so are `blob:` and other non-web addresses. `allow` is
   `clipboard-write`, plus `local-network-access; local-network;
-  loopback-network` only when the tool's entry in its manifest says
+  loopback-network` only when the tool's entry in its supplier file says
   `needs.localAI: true`. The learner sees what the tool says it needs and
   presses Start the lab before it loads. See `elements/lab-embed/README.md`.
 - **Goal ids are keys.** Results and answers are looked up with
@@ -267,7 +275,7 @@ edit mode.
 
 - `test/cyber-lab.test.js`: light-DOM parsing, hashing, checks, the xAPI
   statement (validated against xAPI 1.0.3), restore, the tool frame and
-  manifest handling (now in `elements/lab-embed/lib/resolve.js`), the AI
+  supplier file handling (now in `elements/lab-embed/lib/resolve.js`), the AI
   call's destinations, and source checks.
 - `test/lab-embed*.test.js`: the tool's embed; see
   `elements/lab-embed/README.md`.
@@ -299,7 +307,7 @@ Duplicate and copied the blocks: the copy, the tray's form, the copied
 markup, the saved HTML and storage held no typed answer. It also checked
 Discard this answer, the stale-answers message after changing the lab id,
 that the AI key is in no storage and is gone after a reload, and that
-`local-network-access` is there only because the SOC manifest asks for it. The demo is
+`local-network-access` is there only because the SOC console's entry asks for it. The demo is
 throwaway and not in this repo. The screenshots are in
 `screenshots/cyber-lab/`. Phase 3 ran a full check again with the tool in
 `<lab-embed>`, behind Start the lab (`screenshots/lab-embed/cyber-lab-*`).

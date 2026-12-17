@@ -17,11 +17,12 @@ import { QUOTE_MIN, answerEvidence, checkLab, groundIn, needsAi, toolEvidence } 
 import { AnswerKeyWriter } from '../elements/cyber-lab/lib/answer-key.js'
 import { XAPI_VOCABULARY, metFromResponse, outcomeStatement, restoreResults, engagementDetail } from '../elements/cyber-lab/lib/outcome.js'
 // the tool frame moved into <lab-embed> (phase 3); <cyber-lab> maps `tool` to it with resolveTool
-import { ALLOW, ALLOW_LOCAL_AI, MANIFEST_MAX, SANDBOX, frameAttributes, isManifestUrl, resolveTool, withHost } from '../elements/lab-embed/lib/resolve.js'
+import { ALLOW, ALLOW_LOCAL_AI, SUPPLIER_MAX, SANDBOX, frameAttributes, isSupplierUrl, resolveTool, withHost } from '../elements/lab-embed/lib/resolve.js'
 import { aiReady, complete, OPENROUTER_URL } from '../elements/cyber-lab/lib/ai-complete.js'
 import { validateStatement } from './xapi/xapi-conformance.mjs'
 import { el } from './_dom-fakes.js'
-import { labManifest } from '../scripts/hax-lab-manifest.mjs'
+import { draft0File, labSupplierFile } from '../scripts/lab-supplier.mjs'
+import { approvalOf } from '../labs/shared/lab-supplier.js'
 import { parseHtml } from './_html.js'
 
 // buildStatement names the page and site from location, as in a browser
@@ -33,7 +34,7 @@ const ACTOR = { objectType: 'Agent', account: { homePage: 'https://site.example.
 async function sampleLab() {
   const h = await answerHash('linux-perms', '/srv/share/notes.txt')
   const h2 = await answerHash('linux-perms', 'notes.txt')
-  return el('cyber-lab', { 'lab-id': 'linux-perms', tool: 'https://labs.example.edu/.well-known/hax-lab.json', 'tool-version': '1.2.0' },
+  return el('cyber-lab', { 'lab-id': 'linux-perms', tool: 'https://labs.example.edu/.well-known/lab-supplier.json', 'tool-lab': 'labs.example.edu#linux', 'tool-version': '1.2.0', 'tool-approved': '{"lab":"labs.example.edu#linux","needs":null}' },
     el('h3', { slot: 'title' }, 'Find the world-writable file'),
     el('p', {}, 'Some instructions.'),
     el('cyber-lab-goal', { 'goal-id': 'find-file', match: `sha256:${h} sha256:${h2}`, prompt: 'Which file?' }, 'Find the file anyone can write to.'),
@@ -48,8 +49,10 @@ test('reads the lab, its goals, title and tool from light DOM', async () => {
   const lab = readLab(await sampleLab())
   assert.equal(lab.id, 'linux-perms')
   assert.equal(lab.title, 'Find the world-writable file')
-  assert.equal(lab.tool, 'https://labs.example.edu/.well-known/hax-lab.json')
+  assert.equal(lab.tool, 'https://labs.example.edu/.well-known/lab-supplier.json')
+  assert.equal(lab.toolLab, 'labs.example.edu#linux')
   assert.equal(lab.toolVersion, '1.2.0')
+  assert.equal(lab.toolApproved, '{"lab":"labs.example.edu#linux","needs":null}')
   assert.deepEqual(lab.goals.map((g) => [g.id, g.kind]), [['find-file', 'answer'], ['explain', 'judgement']])
   assert.equal(lab.goals[0].hashes.length, 2)
   assert.equal(lab.goals[0].prompt, 'Which file?')
@@ -411,83 +414,102 @@ test('every element define is guarded, so a second copy (or HAX core) never stop
 
 // ------------------------------------------------------------ tool frame
 
-const manifest = (over = {}) => ({ haxLab: 0, id: 'linux', name: 'Linux VM', version: '1.2.0', url: 'https://labs.example.edu/v1.2.0/linux/', versions: 'https://labs.example.edu/v{version}/linux/', protocol: [1], size: { minHeight: 600 }, ...over })
+const linux = (over = {}) => ({ id: 'linux', name: 'Linux VM', version: '1.2.0', url: 'https://labs.example.edu/v1.2.0/linux/', versions: 'https://labs.example.edu/v{version}/linux/', protocol: [1], size: { minHeight: 600 }, ...over })
+const manifest = (over = {}, top = {}) => ({ labSupplier: 1, identity: { name: 'Labs', machineName: 'labs.example.edu', owner: 'Labs' }, labs: [linux(over)], ...top })
 const fetchJson = (body, status = 200) => async () => ({ ok: status === 200, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) })
+const M = 'https://labs.example.edu/.well-known/lab-supplier.json'
+const D0 = 'https://labs.example.edu/.well-known/hax-lab.json'
 
-test('resolveTool: a manifest, a pinned version, and a plain URL fallback', async () => {
-  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
+test('resolveTool: a supplier file, a pinned version, and a plain URL fallback', async () => {
   let r = await resolveTool(M, '1.2.0', { fetchImpl: fetchJson(manifest()), pageOrigin: 'https://site.example.edu' })
-  assert.deepEqual([r.ok, r.mode, r.labUrl, r.labOrigin, r.minHeight], [true, 'manifest', 'https://labs.example.edu/v1.2.0/linux/', 'https://labs.example.edu', 600])
+  assert.deepEqual([r.ok, r.mode, r.labUrl, r.labOrigin, r.minHeight], [true, 'supplier', 'https://labs.example.edu/v1.2.0/linux/', 'https://labs.example.edu', 600])
   r = await resolveTool(M, '1.0.0', { fetchImpl: fetchJson(manifest()) })
   assert.equal(r.labUrl, 'https://labs.example.edu/v1.0.0/linux/')
   r = await resolveTool(M, '1.0.0', { fetchImpl: fetchJson(manifest({ versions: undefined })) })
   assert.equal(r.note, 'version-unavailable')
   r = await resolveTool('https://labs.example.edu/cyberchef/', '', { fetchImpl: () => { throw new Error('no fetch for a plain URL') } })
   assert.deepEqual([r.ok, r.mode, r.labOrigin], [true, 'plain', 'https://labs.example.edu'])
-  assert.ok(isManifestUrl(M) && !isManifestUrl('https://labs.example.edu/x'))
+  assert.ok(isSupplierUrl(M) && isSupplierUrl(D0) && !isSupplierUrl('https://labs.example.edu/x'))
 })
 
-test('tool-lab: names the lab in a list manifest; an old page without it works against a one-lab manifest', async () => {
-  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
-  const { haxLab, ...linux } = manifest()
-  const one = { haxLab: 1, publisher: { name: 'Labs' }, labs: [linux] }
-  const two = { ...one, labs: [linux, { ...linux, id: 'soc', name: 'SOC', url: 'https://labs.example.edu/soc/', versions: undefined }] }
-  // saved before tool-lab existed: no lab id
-  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(one) })).lab, 'linux')
-  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest()) })).lab, 'linux', 'and against a draft-0 manifest')
+test('tool-lab: the lab\'s <machineName>#<id> reference; a page saved without one gets the default', async () => {
+  const soc = linux({ id: 'soc', name: 'SOC', url: 'https://labs.example.edu/soc/', versions: undefined })
+  const two = manifest({}, { labs: [linux(), soc] })
+  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest()) })).lab, 'linux', 'one lab: no id needed')
   assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(two) })).error, 'lab-needed')
-  const soc = await resolveTool(M, '', { lab: 'soc', fetchImpl: fetchJson(two) })
-  assert.deepEqual([soc.lab, soc.labUrl, soc.name], ['soc', 'https://labs.example.edu/soc/', 'SOC'])
-  assert.equal((await resolveTool(M, '1.0.0', { lab: 'linux', fetchImpl: fetchJson(two) })).labUrl, 'https://labs.example.edu/v1.0.0/linux/')
-  assert.equal((await resolveTool(M, '', { lab: 'nope', fetchImpl: fetchJson(two) })).error, 'lab-unknown')
-  // the Kit's own manifest, as built: tool-lab="soc", or none, both reach the SOC console
-  const kit = labManifest({ origin: 'https://labs.example.edu', version: '1.0.0' })
-  for (const lab of ['soc', '']) assert.equal((await resolveTool(M, '', { lab, fetchImpl: fetchJson(kit) })).labUrl, 'https://labs.example.edu/labs/soc/', lab || 'no tool-lab')
-  // the element passes tool-lab to <lab-embed> as lab, for a manifest tool only
+  assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson({ ...two, default: 'soc' }) })).lab, 'soc', 'no id: the default')
+  const s = await resolveTool(M, '', { lab: 'labs.example.edu#soc', fetchImpl: fetchJson(two) })
+  assert.deepEqual([s.lab, s.labUrl, s.name], ['soc', 'https://labs.example.edu/soc/', 'SOC'])
+  assert.equal((await resolveTool(M, '1.0.0', { lab: 'labs.example.edu#linux', fetchImpl: fetchJson(two) })).labUrl, 'https://labs.example.edu/v1.0.0/linux/')
+  assert.equal((await resolveTool(M, '', { lab: 'labs.example.edu#nope', fetchImpl: fetchJson(two) })).error, 'lab-unknown')
+  assert.equal((await resolveTool(M, '', { lab: 'other.example#soc', fetchImpl: fetchJson(two) })).error, 'lab-other-supplier')
+  // the Kit's own supplier file, as built: its reference, or none (the default), both reach the SOC console
+  const kit = labSupplierFile({ origin: 'https://labs.example.edu', version: '1.0.0' })
+  for (const lab of ['labs.example.edu#soc', '']) assert.equal((await resolveTool(M, '', { lab, fetchImpl: fetchJson(kit) })).labUrl, 'https://labs.example.edu/labs/soc/', lab || 'no tool-lab')
+  // the element passes tool-lab and tool-approved to <lab-embed>, for a supplier file tool only
   const src = fs.readFileSync(path.join(root, 'elements/cyber-lab/cyber-lab.js'), 'utf8')
   assert.match(src, /toolLab: \{ type: String, attribute: "tool-lab" \}/)
-  assert.match(src, /\.lab="\$\{isManifestUrl\(this\.tool\) \? this\.toolLab \|\| "" : ""\}"/)
-  assert.match(src, /changed\.has\("toolLab"\)/)
-  // and the model reads it
-  assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M, 'tool-lab': ' soc ' })).toolLab, 'soc')
+  assert.match(src, /toolApproved: \{ type: String, attribute: "tool-approved" \}/)
+  assert.match(src, /\.lab="\$\{isSupplierUrl\(this\.tool\) \? this\.toolLab \|\| "" : ""\}"/)
+  assert.match(src, /\.approved="\$\{isSupplierUrl\(this\.tool\) \? this\.toolApproved \|\| "" : ""\}"/)
+  assert.match(src, /\["tool", "toolLab", "toolVersion", "toolApproved"\]\.some/)
+  // and the model reads them
+  assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M, 'tool-lab': ' labs.example.edu#soc ' })).toolLab, 'labs.example.edu#soc')
   assert.equal(readLab(el('cyber-lab', { 'lab-id': 'x', tool: M })).toolLab, '', 'an old page has none')
 })
 
-test('pinned: a page saved without tool-lab gets lab-needed once the manifest lists two labs', async () => {
-  // why the Kit's manifest keeps listing only the SOC console (docs/hax-lab-protocol.md):
-  // a second lab breaks <cyber-lab> pages saved without tool-lab, and a host never guesses
-  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
-  const kit = labManifest({ origin: 'https://labs.example.edu', version: '1.0.0' })
-  const old = fs.readFileSync(path.join(root, 'catalog/missions/suspicious-account/exercise.html'), 'utf8').replace(/ tool-lab="[^"]*"/, '')
+test('pages built before version 1 keep working: the draft 0 file, tool-lab="soc", or none', async () => {
+  // what a site built before the lab spec merged carries (Dave tested one, Dec 17)
+  const kit = draft0File({ origin: 'https://labs.example.edu', version: '1.0.0' })
+  const old = fs.readFileSync(path.join(root, 'catalog/missions/suspicious-account/exercise.html'), 'utf8')
+    .replace(/tool="[^"]*"/, `tool="${D0}"`).replace(/tool-lab="[^"]*"/, 'tool-lab="soc"')
   const x = readLab(parseHtml(old)[0])
-  assert.equal(x.toolLab, '', 'the old page names no lab')
-  assert.equal((await resolveTool(M, '', { lab: x.toolLab, fetchImpl: fetchJson(kit) })).lab, 'soc', 'one lab listed: it works')
-  const two = { ...kit, labs: [...kit.labs, { ...kit.labs[0], id: 'linux', name: 'Linux terminal', url: 'https://labs.example.edu/labs/linux/' }] }
-  assert.equal((await resolveTool(M, '', { lab: x.toolLab, fetchImpl: fetchJson(two) })).error, 'lab-needed', 'two labs listed: it breaks')
-  assert.equal((await resolveTool(M, '', { lab: 'soc', fetchImpl: fetchJson(two) })).lab, 'soc', 'a page with tool-lab keeps working')
-  // and the Kit's manifest lists one lab, so old pages keep working
-  assert.equal(kit.labs.length, 1)
+  assert.deepEqual([x.tool, x.toolLab], [D0, 'soc'])
+  for (const lab of [x.toolLab, '', 'labs.example.edu#soc']) {
+    const r = await resolveTool(x.tool, '', { lab, fetchImpl: fetchJson(kit) })
+    assert.deepEqual([r.ok, r.lab, r.labUrl, r.protocol, r.localAI], [true, 'soc', 'https://labs.example.edu/labs/soc/', true, true], lab || 'no tool-lab')
+  }
+  // the new page: the version 1 file, its reference
+  const now = readLab(parseHtml(fs.readFileSync(path.join(root, 'catalog/missions/suspicious-account/exercise.html'), 'utf8'))[0])
+  assert.deepEqual([now.tool, now.toolLab], ['https://cyber-hax-kit.vercel.app/.well-known/lab-supplier.json', 'cyber-hax-kit.vercel.app#soc'])
 })
 
-test('local network access only when the manifest says needs.localAI', async () => {
-  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
+test('a lab that now needs more than was approved is not loaded', async () => {
+  const approved = JSON.stringify(approvalOf('labs.example.edu#linux', linux({ needs: { network: ['self'] } }), ''))
+  assert.equal((await resolveTool(M, '', { lab: 'labs.example.edu#linux', approved, fetchImpl: fetchJson(manifest({ needs: { network: ['self'] } })) })).approvedOk, true)
+  assert.equal((await resolveTool(M, '', { lab: 'labs.example.edu#linux', approved, fetchImpl: fetchJson(manifest({ needs: { network: ['self'], localAI: true } })) })).error, 'lab-changed')
+  // a plain tool has nothing to approve
+  assert.equal((await resolveTool('https://labs.example.edu/x/', '', { approved })).mode, 'plain')
+})
+
+test('in the Workbench, the tool\'s lab block checks and approves the lab, and <cyber-lab> stores it on itself', () => {
+  const src = fs.readFileSync(path.join(root, 'elements/cyber-lab/cyber-lab.js'), 'utf8')
+  assert.match(src, /\.editing="\$\{this\._editing\}"/)
+  assert.match(src, /@lab-embed-approve="\$\{this\._onToolApprove\}"/)
+  const handler = src.slice(src.indexOf('_onToolApprove(e) {'), src.indexOf('_onToolError(e) {'))
+  assert.match(handler, /e\.preventDefault\(\)/)
+  assert.match(handler, /if \(!this\._editing/)
+  for (const a of ['tool', 'tool-lab', 'tool-approved']) assert.ok(handler.includes(`this.setAttribute("${a}", `), a)
+})
+
+test('local network access only when the lab says needs.localAI', async () => {
   assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest()) })).localAI, false)
   assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest({ needs: { localAI: false } })) })).localAI, false)
   assert.equal((await resolveTool(M, '', { fetchImpl: fetchJson(manifest({ needs: { localAI: true } })) })).localAI, true)
   assert.equal((await resolveTool('https://labs.example.edu/x/', '')).localAI, false, 'a plain URL never gets it')
 })
 
-test('resolveTool refuses the site origin, insecure or bad URLs, and bad manifests', async () => {
-  const M = 'https://labs.example.edu/.well-known/hax-lab.json'
+test('resolveTool refuses the site origin, insecure or bad URLs, and bad supplier files', async () => {
   const err = async (...a) => (await resolveTool(...a)).error
   assert.equal(await err(''), 'no-lab')
   assert.equal(await err('http://labs.example.edu/x'), 'bad-url')
   assert.equal(await err('javascript:alert(1)'), 'bad-url')
   assert.equal(await err('https://site.example.edu/labs/x', '', { pageOrigin: 'https://site.example.edu' }), 'same-origin')
-  assert.equal(await err(M, '', { fetchImpl: fetchJson(manifest({ url: 'https://evil.example/' })) }), 'manifest-invalid')
-  assert.equal(await err(M, '', { fetchImpl: fetchJson('x'.repeat(MANIFEST_MAX + 1)) }), 'manifest-invalid')
-  assert.equal(await err(M, '', { fetchImpl: fetchJson('not json') }), 'manifest-fetch')
-  assert.equal(await err(M, '', { fetchImpl: fetchJson({}, 404) }), 'manifest-fetch')
+  assert.equal(await err(M, '', { fetchImpl: fetchJson(manifest({ url: 'https://evil.example/' })) }), 'supplier-invalid')
+  assert.equal(await err(M, '', { fetchImpl: fetchJson(manifest({}, { identity: { name: 'X', machineName: 'evil.example', owner: 'X' } })) }), 'supplier-invalid')
+  assert.equal(await err(M, '', { fetchImpl: fetchJson('x'.repeat(SUPPLIER_MAX + 1)) }), 'supplier-invalid')
+  assert.equal(await err(M, '', { fetchImpl: fetchJson('not json') }), 'supplier-fetch')
+  assert.equal(await err(M, '', { fetchImpl: fetchJson({}, 404) }), 'supplier-fetch')
   assert.equal(await err(M, '../../x', { fetchImpl: fetchJson(manifest()) }), 'version')
 })
 
@@ -496,7 +518,7 @@ test('the frame: iframe-loader sandbox, credentialless only when isolated, our o
   assert.equal(a.sandbox, SANDBOX)
   assert.equal(SANDBOX, 'allow-scripts allow-same-origin')
   assert.equal(a.allow, ALLOW)
-  assert.equal(ALLOW, 'clipboard-write', 'no local network access unless the manifest asks')
+  assert.equal(ALLOW, 'clipboard-write', 'no local network access unless the lab asks')
   assert.equal(frameAttributes({ labUrl: 'https://l.example/', hostOrigin: 'https://s.example', title: '', localAI: true, protocol: true }).allow, ALLOW_LOCAL_AI)
   assert.equal(ALLOW_LOCAL_AI, 'clipboard-write; local-network-access; local-network; loopback-network')
   assert.equal(a.credentialless, false)

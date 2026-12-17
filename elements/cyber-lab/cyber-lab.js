@@ -19,7 +19,7 @@ import { CHANGED as AI_CHANGED, openAiSettings } from "./lib/cyber-lab-settings.
 import { AiError, PART, aiReady, complete } from "./lib/ai-complete.js";
 import { checkLab, needsAi } from "./lib/check.js";
 import "../lab-embed/lab-embed.js";
-import { isManifestUrl } from "../lab-embed/lib/resolve.js";
+import { isSupplierUrl } from "../lab-embed/lib/resolve.js";
 import { readLab } from "./lib/model.js";
 import {
   XAPI_VOCABULARY,
@@ -78,6 +78,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
     this.tool = "";
     this.toolLab = "";
     this.toolVersion = "";
+    this.toolApproved = "";
     this._lab = readLab(null);
     this._results = {};
     this._answers = {};
@@ -113,6 +114,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
       tool: { type: String },
       toolLab: { type: String, attribute: "tool-lab" },
       toolVersion: { type: String, attribute: "tool-version" },
+      toolApproved: { type: String, attribute: "tool-approved" },
       _lab: { type: Object, state: true },
       _results: { type: Object, state: true },
       _status: { type: String, state: true },
@@ -161,7 +163,7 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
 
   willUpdate(changed) {
     if (super.willUpdate) super.willUpdate(changed);
-    if (changed.has("tool") || changed.has("toolLab") || changed.has("toolVersion")) {
+    if (["tool", "toolLab", "toolVersion", "toolApproved"].some((k) => changed.has(k))) {
       this._toolState = { phase: this.tool ? "waiting" : "none" };
     }
   }
@@ -261,13 +263,17 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
 
   // ----------------------------------------------------------------- tool
   //
-  // The tool is a <lab-embed> that this element renders in its own shadow
-  // DOM, from its `tool`, `tool-lab` and `tool-version` attributes. `tool-lab`
-  // names the lab in the manifest's list; a page saved before it existed
-  // has none, which works while the manifest lists one lab. It is runtime, not
-  // content: nothing about it is saved, and HAX never sees it as a block.
-  // A manifest address is Tier 1 (it speaks the hax-lab protocol); any other
-  // address is Tier 0, a plain embed that can't send evidence.
+  // The tool is a <lab-embed> (a lab block) that this element renders in its
+  // own shadow DOM, from its `tool`, `tool-lab`, `tool-version` and
+  // `tool-approved` attributes. `tool` is a lab supplier file's address;
+  // `tool-lab` is the lab's <machineName>#<id> reference (a page saved
+  // without one gets the supplier's default, and a draft 0 page's bare id
+  // still works). `tool-approved` is what the author approved in the
+  // Workbench: the lab block refuses a lab that now needs more. The lab
+  // block itself is runtime: HAX never sees it as a block, and only the
+  // attributes above are saved, on this element.
+  // A supplier file address is Tier 1 (it speaks the hax-lab protocol); any
+  // other address is Tier 0, a plain embed that can't send evidence.
 
   _embed() {
     return this.shadowRoot && this.shadowRoot.querySelector("lab-embed");
@@ -289,6 +295,19 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
 
   _onToolClosed() {
     this._toolState = { phase: this.tool ? "waiting" : "none" };
+  }
+
+  /** The author approved a lab in the Workbench: store it on this element, which HAX saves. */
+  _onToolApprove(e) {
+    e.preventDefault();
+    const d = e.detail || {};
+    if (!this._editing || typeof d.supplier !== "string" || typeof d.lab !== "string" || typeof d.approved !== "string") return;
+    this.setAttribute("tool", d.supplier);
+    this.setAttribute("tool-lab", d.lab);
+    this.setAttribute("tool-approved", d.approved);
+    this.tool = d.supplier;
+    this.toolLab = d.lab;
+    this.toolApproved = d.approved;
   }
 
   _onToolError(e) {
@@ -686,26 +705,25 @@ export class CyberLab extends DDDSuper(I18NMixin(LitElement)) {
         ${this._editing ? this.renderProblems(lab) : nothing}
         <section aria-labelledby="tool-h">
           <h4 id="tool-h">${this.t.toolHeading}</h4>
-          ${this._editing
-            ? html`<p class="placeholder">
-                ${this.tool
-                  ? fill(this.t.toolEditing, { where: this.tool })
-                  : this.t.toolEditingNone}
-              </p>`
+          ${this._editing && !this.tool
+            ? html`<p class="placeholder">${this.t.toolEditingNone}</p>`
             : nothing}
-          <div id="tool" ?hidden="${this._editing}">
-            ${this._editing || !this.tool
+          <div id="tool">
+            ${!this.tool
               ? nothing
               : html`<lab-embed
-                  .manifest="${isManifestUrl(this.tool) ? this.tool : ""}"
-                  .src="${isManifestUrl(this.tool) ? "" : this.tool}"
-                  .lab="${isManifestUrl(this.tool) ? this.toolLab || "" : ""}"
+                  .editing="${this._editing}"
+                  .supplier="${isSupplierUrl(this.tool) ? this.tool : ""}"
+                  .src="${isSupplierUrl(this.tool) ? "" : this.tool}"
+                  .lab="${isSupplierUrl(this.tool) ? this.toolLab || "" : ""}"
+                  .approved="${isSupplierUrl(this.tool) ? this.toolApproved || "" : ""}"
                   .version="${this.toolVersion || ""}"
                   .hideOutcomes="${true}"
                   @lab-embed-outcome="${this._onToolOutcome}"
                   @lab-embed-ready="${this._onToolReady}"
                   @lab-embed-error="${this._onToolError}"
                   @lab-embed-closed="${this._onToolClosed}"
+                  @lab-embed-approve="${this._onToolApprove}"
                 ></lab-embed>`}
           </div>
           ${this._editing ? nothing : this.renderToolStatus()}

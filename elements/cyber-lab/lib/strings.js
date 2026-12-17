@@ -17,7 +17,6 @@ export const LAB_STRINGS = Object.freeze({
   toolHeading: 'The tool',
   toolConnected: 'When you press Check my progress, the tool sends this page what you did in it.',
   toolNone: 'This lab has no tool. Answer the goals below.',
-  toolEditing: 'The tool loads here for learners: {where}.',
   toolEditingNone: 'No tool is set. Add the tool\'s address in this block\'s settings.',
   toolNoEvidence: 'The tool did not send your work, so only your typed answers were checked.',
   toolCut: 'The tool left out {cut} characters of your older work.',

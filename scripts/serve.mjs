@@ -37,8 +37,8 @@ http
       // HAX serves site pages with COEP credentialless, so an embedded lab
       // page must opt in to being embedded across origins (see docs/hosting.md).
       if (rel.startsWith('labs/')) Object.assign(headers, { 'Cross-Origin-Embedder-Policy': 'credentialless', 'Cross-Origin-Resource-Policy': 'cross-origin' })
-      // the lab manifest is public and read across origins (specs/lab-embed.md)
-      if (rel === '.well-known/hax-lab.json' || rel === '.well-known/kit-supplier.json') headers['Access-Control-Allow-Origin'] = '*'
+      // the supplier files are public and read across origins (the lab spec, kit-schema)
+      if (['.well-known/lab-supplier.json', '.well-known/hax-lab.json', '.well-known/kit-supplier.json'].includes(rel)) headers['Access-Control-Allow-Origin'] = '*'
       res.writeHead(200, headers)
       res.end(data)
     })

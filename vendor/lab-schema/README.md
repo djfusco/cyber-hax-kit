@@ -1,14 +1,14 @@
-# lab-schema (pinned copy of a draft)
+# lab-schema (pinned copy)
 
-The manifest schema and rules from the HAX lab spec, haxtheweb/lab-schema
-(Apache-2.0), at the commit in `PINNED.json`, with each file's sha256:
+The schemas and rules from the HAX lab spec, haxtheweb/lab-schema
+(Apache-2.0), version 1, at the `main` commit in `PINNED.json`, with each
+file's sha256:
 
-- `hax-lab.schema.json`: the manifest's JSON Schema;
-- `rules.mjs`: the rules a schema can't express (`manifestProblems`).
+- `lab-supplier.schema.json`: the lab supplier file's JSON Schema;
+- `message.schema.json`: the hax-lab protocol's messages;
+- `rules.mjs`: the rules a schema can't express (`supplierProblems`,
+  `messageProblems`, `SUPPLIER_PATH`, `DRAFT_0_PATH`).
 
-The spec is public, and version 1 is its PR #1 (branch `spec/v1`), not yet
-merged. These files are copied from that branch's head. Re-pin to `main`
-once it merges.
-
-`test/lab-schema.test.js` checks the Kit's own manifest against both, and
-fails if a copied file drifts from its pin.
+`test/lab-schema.test.js` checks the Kit's own supplier file and the
+messages it sends against these, and fails if a copied file drifts from its
+pin. To re-pin, copy the files from the new commit and update `PINNED.json`.

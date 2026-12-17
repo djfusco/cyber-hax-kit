@@ -49,18 +49,24 @@ test('a site carries the bundle only with exercise pages', () => {
   assert.deepEqual(plan({ labs: ['dispatch-bin', 'log-reading', 'crypto-basics', 'suspicious-account', 'linux-file-permissions'], embedsOnly: false }).exercises, ['log-reading', 'crypto-basics', 'suspicious-account'])
 })
 
-test('exerciseHtml moves only the tool attribute, and only from the default lab origin', () => {
+test('exerciseHtml moves only the tool and its lab reference, and only from the default lab origin', () => {
   const p = (url) => ({ kit: kitLinks(url) })
   assert.equal(exerciseHtml(p(), 'crypto-basics'), EXERCISES['crypto-basics'].html.trim(), 'default Kit: unchanged')
+  assert.equal(exerciseHtml(p(), 'suspicious-account'), EXERCISES['suspicious-account'].html.trim(), 'default Kit: unchanged')
   const local = exerciseHtml(p('http://127.0.0.1:5173/'), 'suspicious-account')
-  assert.match(local, /^<cyber-lab lab-id="suspicious-account" tool="http:\/\/127\.0\.0\.1:5173\/\.well-known\/hax-lab\.json" tool-lab="soc">/)
-  assert.equal(local.replace(/tool="[^"]*"/, ''), EXERCISES['suspicious-account'].html.trim().replace(/tool="[^"]*"/, ''), 'everything else as authored')
+  assert.match(local, /^<cyber-lab lab-id="suspicious-account" tool="http:\/\/127\.0\.0\.1:5173\/\.well-known\/lab-supplier\.json" tool-lab="127\.0\.0\.1#soc">/)
+  assert.equal(local.replace(/tool(-lab)?="[^"]*"/g, ''), EXERCISES['suspicious-account'].html.trim().replace(/tool(-lab)?="[^"]*"/g, ''), 'everything else as authored')
+  // a goal's text naming the host is never touched
+  assert.equal((local.match(/127\.0\.0\.1/g) || []).length, 2)
   // an author who points a lab at another tool keeps it
   const other = { kit: kitLinks('https://k.example/') }
   const saved = EXERCISES['log-reading'].html
   try {
-    EXERCISES['log-reading'].html = '<cyber-lab lab-id="log-reading" tool="https://tools.example.edu/.well-known/hax-lab.json"></cyber-lab>'
-    assert.match(exerciseHtml(other, 'log-reading'), /tool="https:\/\/tools\.example\.edu\//)
+    EXERCISES['log-reading'].html = '<cyber-lab lab-id="log-reading" tool="https://tools.example.edu/.well-known/lab-supplier.json" tool-lab="tools.example.edu#x"></cyber-lab>'
+    assert.match(exerciseHtml(other, 'log-reading'), /tool="https:\/\/tools\.example\.edu\/\.well-known\/lab-supplier\.json" tool-lab="tools\.example\.edu#x"/)
+    // a reference to another supplier stays, even when the tool moves
+    EXERCISES['log-reading'].html = '<cyber-lab lab-id="log-reading" tool="https://cyber-hax-kit.vercel.app/.well-known/lab-supplier.json" tool-lab="tools.example.edu#x"></cyber-lab>'
+    assert.match(exerciseHtml(other, 'log-reading'), /tool="https:\/\/k\.example\/\.well-known\/lab-supplier\.json" tool-lab="tools\.example\.edu#x"/)
     EXERCISES['log-reading'].html = '<cyber-lab lab-id="log-reading" tool="https://cyber-hax-kit.vercel.app/labs/cyberchef/?a=1&amp;b=&quot;x"></cyber-lab>'
     const moved = exerciseHtml(other, 'log-reading')
     assert.match(moved, /tool="https:\/\/k\.example\/labs\/cyberchef\/\?a=1&amp;b=%22x"/, 'escaped, never breaking out of the attribute')

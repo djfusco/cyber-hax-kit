@@ -13,7 +13,7 @@ export function needsPanel(resolved, { name, t }) {
   const host = hostOf(resolved.labOrigin)
   if (resolved.mode === 'plain') {
     const intro = resolved.fallbackFrom
-      ? fill(t.plainFallback, { reason: REASONS[resolved.fallbackFrom] || REASONS['manifest-invalid'], host })
+      ? fill(t.plainFallback, { reason: REASONS[resolved.fallbackFrom] || REASONS['supplier-invalid'], host })
       : fill(t.plainIntro, { host })
     return { intro, items: [], claim: '' }
   }

@@ -134,7 +134,8 @@ site's own HAX.
   - The labs without tool-checked goals use their exercises too: log reading
     (no tool), and crypto basics with CyberChef as a plain embed.
   - The exercise's tool address moves to the Kit the site was built from:
-    `.well-known/` manifests at the Kit's origin, `labs/` pages under its base.
+    `.well-known/` supplier files at the Kit's origin (with the lab
+    reference's `machineName` moved to that host), `labs/` pages under its base.
 - **Terminal labs keep the lab runner.** The terminal doesn't send evidence
   until phase 5, so its command goals can't be checked through `<cyber-lab>`.
 - **The site's own code.** `custom/build/custom.es6.js` is added only when a

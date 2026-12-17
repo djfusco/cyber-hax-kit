@@ -40,24 +40,34 @@ export function runnerEmbed(plan, id) {
 
 /**
  * A lab's exercise HTML for this site, with its tool moved from the default
- * lab origin to the Kit the site was built from. A manifest
+ * lab origin to the Kit the site was built from. A supplier file
  * (/.well-known/...) lives at the Kit's origin root; a lab page (labs/...)
- * lives under the Kit's base, which may be a sub-path. Only the tool
- * attribute of <cyber-lab> changes; the rest is as authored.
+ * lives under the Kit's base, which may be a sub-path. A moved supplier
+ * file's lab reference (tool-lab, <machineName>#<id>) moves with it, since
+ * machineName is the host the file is served from. Only the tool and
+ * tool-lab attributes of <cyber-lab> change; the rest is as authored.
  */
 export function exerciseHtml(plan, id) {
   const x = EXERCISES[id]
   if (!x) return ''
-  return x.html.replace(/(<cyber-lab\b[^>]*?\stool=")([^"]*)(")/, (all, a1, value, a3) => {
-    let u
-    try {
-      u = new URL(value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
-    } catch {
-      return all
-    }
-    if (u.origin !== DEFAULT_LAB_ORIGIN) return all
-    const moved = u.pathname.startsWith('/.well-known/') ? new URL(u.pathname + u.search, plan.kit.origin) : new URL(u.pathname.slice(1) + u.search, plan.kit.base)
-    return `${a1}${moved.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}${a3}`
+  const from = new URL(DEFAULT_LAB_ORIGIN).hostname
+  const to = new URL(plan.kit.origin).hostname
+  return x.html.replace(/<cyber-lab\b[^>]*>/, (open) => {
+    let movedSupplier = false
+    const out = open.replace(/(\stool=")([^"]*)(")/, (all, a1, value, a3) => {
+      let u
+      try {
+        u = new URL(value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
+      } catch {
+        return all
+      }
+      if (u.origin !== DEFAULT_LAB_ORIGIN) return all
+      movedSupplier = u.pathname.startsWith('/.well-known/')
+      const moved = movedSupplier ? new URL(u.pathname + u.search, plan.kit.origin) : new URL(u.pathname.slice(1) + u.search, plan.kit.base)
+      return `${a1}${moved.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}${a3}`
+    })
+    if (!movedSupplier) return out
+    return out.replace(/(\stool-lab=")([^"#]*)(#[^"]*")/, (all, a1, host, rest) => (host === from ? `${a1}${to}${rest}` : all))
   }).trim()
 }
 

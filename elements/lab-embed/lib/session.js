@@ -18,7 +18,11 @@ import { clampHeight, frameAttributes, mayStartWithoutAsking, resolveLab } from 
 const LOCALE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4}$/
 const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k)
 
-/** What the host tells the lab: theme and locale only. No learner id, no AI settings. */
+/**
+ * What the lab block tells the lab: theme and locale only. No AI settings,
+ * and no learner id: the spec sends one only on a site launched to a
+ * Waypoint that signs visitors in, and these sites have no sign-in.
+ */
 export function pageContext(win = globalThis, doc = globalThis.document) {
   let dark = false
   try {
@@ -37,7 +41,7 @@ export function pageContext(win = globalThis, doc = globalThis.document) {
  * Tier 0, or if the origin can't be connected to).
  */
 export function mountFrame(container, resolved, { title, context, onReady, onOutcome, win = globalThis, doc = globalThis.document } = {}) {
-  const speaks = resolved.mode === 'manifest' && resolved.protocol === true
+  const speaks = resolved.mode === 'supplier' && resolved.protocol === true
   const a = frameAttributes({
     labUrl: resolved.labUrl,
     hostOrigin: win.location.origin,
@@ -120,22 +124,22 @@ export class LabSession {
    * Resolve the lab. Returns the new state. `autoStart` is true when the
    * author's opt-in applies (mayStartWithoutAsking); the caller then mounts.
    */
-  async resolve({ manifest = '', lab = '', version = '', src = '', startWithoutAsking = false } = {}) {
+  async resolve({ supplier = '', lab = '', version = '', src = '', approved = '', startWithoutAsking = false } = {}) {
     this.close()
     const gen = ++this._gen
     this.outcomes = {}
-    if (!manifest && !src) {
+    if (!supplier && !src) {
       this._set({ phase: 'idle' })
       return this.state
     }
     this._set({ phase: 'resolving' })
     const r = await resolveLab(
-      { manifest, lab, version, src },
+      { supplier, lab, version, src, approved },
       { pageOrigin: this.win.location.origin, ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}) },
     )
     if (gen !== this._gen) return this.state
     if (!r.ok) {
-      this._set({ phase: 'error', error: r.error, manifestError: r.manifestError || '' })
+      this._set({ phase: 'error', error: r.error, supplierError: r.supplierError || '' })
       this._emit('lab-embed-error', { error: r.error, fallback: false })
       return this.state
     }
