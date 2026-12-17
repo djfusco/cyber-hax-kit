@@ -29,6 +29,9 @@ import { SCENARIOS } from '../src/data/facts.js'
 import { draft0File, labOrigin, labSupplierFile } from './lab-supplier.mjs'
 import { ICON_PATH, KIT_ICON_SVG, SUPPLIER_PATH as KIT_SUPPLIER_PATH, kitSupplier } from '../src/kit-supplier.js'
 import { DRAFT_0_PATH, SUPPLIER_PATH, validateSupplier } from '../labs/shared/lab-supplier.js'
+import yaml from 'js-yaml'
+import { FILE_MAX_BYTES, LAB_ID, fileNameProblem, readLabYaml } from '../labs/shared/catalog-validate.js'
+import { plainProblem } from '../tools/lab-tools/plain-files.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -61,17 +64,23 @@ copy('labs/runner', 'labs/runner')
 copy('labs/progress', 'labs/progress')
 // program labs' files a learner downloads (the Wireshark lab's capture); the generator script stays behind
 copy('labs/programs', 'labs/programs', (src) => !src.endsWith('.js'))
-// a library lab's data files (lab.yaml files:, in its files/ folder), served as downloads from labs/files/<id>/
+// a library lab's data files, served as downloads from labs/files/<id>/: only
+// those lab.yaml lists under files:, with a name fileNameProblem allows, each
+// a plain file (no link) at most FILE_MAX_BYTES (check:lab says why one is left out)
 for (const group of ['skills', 'missions']) {
   const groupDir = path.join(root, 'catalog', group)
   if (!fs.existsSync(groupDir)) continue
   for (const id of fs.readdirSync(groupDir).sort()) {
-    const filesDir = path.join(groupDir, id, 'files')
-    if (!fs.existsSync(filesDir)) continue
-    if (!fs.lstatSync(filesDir).isDirectory()) throw new Error(`catalog/${group}/${id}/files is not a folder`)
-    for (const name of fs.readdirSync(filesDir).sort()) {
-      const from = path.join(filesDir, name)
-      if (name.startsWith('.') || !fs.lstatSync(from).isFile()) continue // check:lab says why
+    const labDir = path.join(groupDir, id)
+    if (!fs.lstatSync(labDir).isDirectory() || !LAB_ID.test(id)) continue
+    const yamlFile = path.join(labDir, 'lab.yaml')
+    if (plainProblem(root, yamlFile)) continue
+    const { lab } = readLabYaml(fs.readFileSync(yamlFile, 'utf8'), yaml)
+    if (!lab || lab.id !== id || !Array.isArray(lab.files)) continue
+    for (const name of lab.files) {
+      if (fileNameProblem(name)) continue
+      const from = path.join(labDir, 'files', name)
+      if (plainProblem(root, from) || fs.lstatSync(from).size > FILE_MAX_BYTES) continue
       fs.mkdirSync(path.join(dist, 'labs/files', id), { recursive: true })
       fs.copyFileSync(from, path.join(dist, 'labs/files', id, name))
     }

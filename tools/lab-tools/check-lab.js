@@ -21,6 +21,7 @@ import { labToExercise } from '../../src/convert-lab.js'
 import { KIT_OWN_LABS } from '../../src/kit.js'
 import { checkToolOnline } from './tool-headers.js'
 import { siteLeakProblems } from './site-leaks.js'
+import { parseJson, plainProblem } from './plain-files.js'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const GROUPS = ['skills', 'missions']
@@ -37,7 +38,7 @@ function validateLineage(value) {
   return lineageSchema.errors.slice(0, 5).map((e) => `${e.instancePath || 'the list'} ${e.message}`)
 }
 
-/** Every lab.yaml under root's catalog, read as untrusted text. */
+/** Every lab.yaml under root's catalog, read as untrusted text, following no link. */
 export function readCatalog(root) {
   const labs = []
   for (const group of GROUPS) {
@@ -45,16 +46,20 @@ export function readCatalog(root) {
     if (!fs.existsSync(dir)) continue
     for (const name of fs.readdirSync(dir).sort()) {
       const file = path.join(dir, name, 'lab.yaml')
-      if (!fs.existsSync(file)) continue
-      const read = readLabYaml(fs.readFileSync(file, 'utf8'), yaml)
+      if (!fs.lstatSync(file, { throwIfNoEntry: false }) && !fs.lstatSync(path.join(dir, name)).isSymbolicLink()) continue
+      const why = plainProblem(root, file)
+      const read = why ? { lab: null, problem: `can't be read: ${why}` } : readLabYaml(fs.readFileSync(file, 'utf8'), yaml)
       labs.push({ group, name, file: `catalog/${group}/${name}/lab.yaml`, lab: read.lab, problem: read.problem })
     }
   }
   return labs
 }
 
+/** A lab file that is there (even as a link), so it is checked rather than skipped. */
+const present = (abs) => Boolean(fs.lstatSync(abs, { throwIfNoEntry: false }))
+
 /** Folders under catalog/ named id. */
-const foldersFor = (root, id) => GROUPS.filter((g) => fs.existsSync(path.join(root, 'catalog', g, id, 'lab.yaml')))
+const foldersFor = (root, id) => GROUPS.filter((g) => present(path.join(root, 'catalog', g, id)) && (present(path.join(root, 'catalog', g, id, 'lab.yaml')) || fs.lstatSync(path.join(root, 'catalog', g, id)).isSymbolicLink()))
 
 /**
  * Check one lab.
@@ -105,10 +110,11 @@ export async function checkLab(root, id, opts = {}) {
   const pages = {}
   const pageFile = path.join(dir, 'page.html')
   let pageLink = false
-  if (lab.pages === 'html' && fs.existsSync(pageFile)) {
+  if (lab.pages === 'html' && present(pageFile)) {
     // a link could pull in a file from anywhere: the page is a plain file in the folder
-    if (!fs.lstatSync(pageFile).isFile()) {
-      problems.push({ file: rel('page.html'), message: 'page.html is a link (or not a plain file). Put the page itself in the lab\'s folder.' })
+    const why = plainProblem(root, pageFile)
+    if (why) {
+      problems.push({ file: rel('page.html'), message: `page.html is a link (or not a plain file): ${why}.` })
       pageLink = true
     } else pages[lab.id] = fs.readFileSync(pageFile, 'utf8')
   }
@@ -133,8 +139,8 @@ export async function checkLab(root, id, opts = {}) {
   // data files: in files/, listed under files:, plain files, small
   const filesDir = path.join(dir, 'files')
   const listed = Array.isArray(lab.files) ? lab.files.filter((f) => typeof f === 'string') : []
-  const filesOk = fs.existsSync(filesDir) && fs.lstatSync(filesDir).isDirectory()
-  if (fs.existsSync(filesDir) && !filesOk) problems.push({ file: rel('files'), message: 'files is a link (or not a folder). Make files/ a plain folder in the lab\'s folder.' })
+  const filesOk = present(filesDir) && !plainProblem(root, filesDir, 'dir')
+  if (present(filesDir) && !filesOk) problems.push({ file: rel('files'), message: 'files is a link (or not a folder). Make files/ a plain folder in the lab\'s folder.' })
   const there = filesOk ? fs.readdirSync(filesDir).filter((f) => !f.startsWith('.')).sort() : []
   for (const f of listed) {
     const file = path.join(filesDir, f)
@@ -157,14 +163,13 @@ export async function checkLab(root, id, opts = {}) {
 
   // lineage.json: kit-schema lineage, and the same author and licence
   const lineageFile = path.join(dir, 'lineage.json')
-  if (!fs.existsSync(lineageFile)) problems.push({ file: rel('lineage.json'), message: 'lineage.json is missing. It says where the lab came from and its licence. npm run new:lab writes one; copy its shape.' })
+  const lineageWhy = present(lineageFile) ? plainProblem(root, lineageFile) : ''
+  if (lineageWhy) problems.push({ file: rel('lineage.json'), message: `lineage.json can't be read: ${lineageWhy}.` })
+  else if (!present(lineageFile)) problems.push({ file: rel('lineage.json'), message: 'lineage.json is missing. It says where the lab came from and its licence. npm run new:lab writes one; copy its shape.' })
   else {
-    let lineage
-    try {
-      lineage = JSON.parse(fs.readFileSync(lineageFile, 'utf8'))
-    } catch (e) {
-      problems.push({ file: rel('lineage.json'), message: `lineage.json is not valid JSON (${e.message}). Check its commas and quotes.` })
-    }
+    const parsed = parseJson(fs.readFileSync(lineageFile, 'utf8'))
+    const lineage = parsed.value
+    if (parsed.problem) problems.push({ file: rel('lineage.json'), message: `lineage.json ${parsed.problem}. Check its commas and quotes.` })
     if (lineage !== undefined) {
       for (const why of validateLineage(lineage)) problems.push({ file: rel('lineage.json'), message: `lineage.json does not fit kit-schema's lineage: ${why}.` })
       if (Array.isArray(lineage) && lineage.length) for (const why of lineageProblems(lab, lineage)) problems.push({ file: rel('lineage.json'), message: why })
@@ -173,7 +178,9 @@ export async function checkLab(root, id, opts = {}) {
 
   // exercise.html: the <cyber-lab> made from lab.yaml, used by the code-carrying site
   const exerciseFile = path.join(dir, 'exercise.html')
-  if (!fs.existsSync(exerciseFile)) problems.push({ file: rel('exercise.html'), message: 'exercise.html is missing. Make it from lab.yaml: node scripts/convert-catalog.mjs' })
+  const exerciseWhy = present(exerciseFile) ? plainProblem(root, exerciseFile) : ''
+  if (exerciseWhy) problems.push({ file: rel('exercise.html'), message: `exercise.html can't be read: ${exerciseWhy}.` })
+  else if (!present(exerciseFile)) problems.push({ file: rel('exercise.html'), message: 'exercise.html is missing. Make it from lab.yaml: node scripts/convert-catalog.mjs' })
   else {
     const html = fs.readFileSync(exerciseFile, 'utf8')
     for (const why of exerciseTagProblems(html)) problems.push({ file: rel('exercise.html'), message: `exercise.html ${why}` })
@@ -188,13 +195,25 @@ export async function checkLab(root, id, opts = {}) {
 
   // fixtures: sample evidence run through the checks
   const fdir = path.join(dir, 'fixtures')
-  if (fs.existsSync(fdir)) {
+  const fdirWhy = present(fdir) ? plainProblem(root, fdir, 'dir') : ''
+  if (fdirWhy) problems.push({ file: rel('fixtures'), message: `fixtures can't be read: ${fdirWhy}.` })
+  else if (present(fdir)) {
     for (const f of fs.readdirSync(fdir).filter((x) => x.endsWith('.json')).sort()) {
+      const why = plainProblem(root, path.join(fdir, f))
+      if (why) {
+        problems.push({ file: rel(`fixtures/${f}`), message: `can't be read: ${why}.` })
+        continue
+      }
+      const parsed = parseJson(fs.readFileSync(path.join(fdir, f), 'utf8'))
+      if (parsed.problem) {
+        problems.push({ file: rel(`fixtures/${f}`), message: `${parsed.problem}. Check its commas and quotes.` })
+        continue
+      }
       let data
       try {
-        data = decodeFixture(JSON.parse(fs.readFileSync(path.join(fdir, f), 'utf8')))
-      } catch (e) {
-        problems.push({ file: rel(`fixtures/${f}`), message: `is not valid JSON (${e.message}).` })
+        data = decodeFixture(parsed.value)
+      } catch {
+        problems.push({ file: rel(`fixtures/${f}`), message: 'is not a fixture the kit can read.' })
         continue
       }
       for (const why of await checkFixture(lab, data)) problems.push({ file: rel(`fixtures/${f}`), message: `${why}. Fix the fixture, or the goal it tests.` })

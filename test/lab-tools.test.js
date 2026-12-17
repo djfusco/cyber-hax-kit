@@ -17,10 +17,11 @@ import fc from 'fast-check'
 import { askMissing, createLab, existingIds, FLAGS, newLabProblems, parseNewLabArgs, starterPageHtml } from '../tools/lab-tools/new-lab.js'
 import { checkAll, checkLab, report } from '../tools/lab-tools/check-lab.js'
 import { siteLeakProblems } from '../tools/lab-tools/site-leaks.js'
+import { parseJson, plainProblem } from '../tools/lab-tools/plain-files.js'
 import { labFilesMoved, webToolLink } from '../src/content/catalog-pages.js'
 import { allowsEveryHttpsSite, checkToolOnline, embedVerdict, frameAncestors } from '../tools/lab-tools/tool-headers.js'
 import {
-  FILE_MAX_BYTES, LAB_ID, LAB_ID_MAX, PAGE_ATTRS, PAGE_HAX_ELEMENTS, fileNameProblem, registrableDomain, validateCatalog, PAGE_HTML_ELEMENTS, PAGE_SECTIONS, httpsProblem, labIdProblem, pageHtmlProblems, pageUrlProblem, readTags, toolUrlProblem,
+  FILE_MAX_BYTES, LAB_ID, imageSourceProblem, pageTree, sectionAt, LAB_ID_MAX, PAGE_ATTRS, PAGE_HAX_ELEMENTS, fileNameProblem, registrableDomain, validateCatalog, PAGE_HTML_ELEMENTS, PAGE_SECTIONS, httpsProblem, labIdProblem, pageHtmlProblems, pageUrlProblem, readTags, toolUrlProblem,
 } from '../labs/shared/catalog-validate.js'
 import { labToExercise, toolAddress } from '../src/convert-lab.js'
 import { CATALOG } from '../src/data/catalog.js'
@@ -528,14 +529,14 @@ test('page links: entity tricks and every URL attribute of the allowed blocks ar
   // every attribute an allowed block may have is listed; any other is refused
   for (const [tag, attrs] of Object.entries(PAGE_ATTRS)) {
     assert.ok(PAGE_HAX_ELEMENTS.has(tag) || PAGE_HTML_ELEMENTS.has(tag), tag)
-    for (const [name, kind] of Object.entries(attrs)) assert.ok(kind === 'text' || kind === 'flag' || kind === 'url' || Array.isArray(kind), `${tag} ${name}`)
+    for (const [name, kind] of Object.entries(attrs)) assert.ok(kind === 'text' || kind === 'flag' || kind === 'url' || kind === 'image' || Array.isArray(kind), `${tag} ${name}`)
   }
   for (const tag of ['<a href="https://a.example/" ping="https://track.example/">x</a>', '<media-image source="https://a.example/x.png" full-source="javascript:alert(1)" alt="x"></media-image>', '<stop-note image="javascript:x" title="x"></stop-note>', '<p formaction="x">a</p>', '<a href="https://a.example/" style="color:red">x</a>', '<p onclick="x">a</p>', '<a href="#a" href="javascript:x">x</a>', '<stop-note status="evil" title="x"></stop-note>', '<a href="https://a.example/" target="_top">x</a>']) {
     assert.ok(pageHtmlProblems(pageWith(tag), pageLab).length > 0, tag)
   }
   // what the kit writes itself still passes
-  for (const tag of ['<a href="https://a.example/" target="_blank" rel="noopener noreferrer">x</a>', '<simple-cta link="my-notebook" label="Notebook"></simple-cta>', '<stop-note status="tip" title="Note" url="https://a.example/"></stop-note>', '<media-image source="https://a.example/x.png" alt="A chart" caption="It"></media-image>']) {
-    assert.deepEqual(pageHtmlProblems(pageWith(tag), pageLab), [], tag)
+  for (const tag of ['<a href="https://a.example/" target="_blank" rel="noopener noreferrer">x</a>', '<simple-cta link="my-notebook" label="Notebook"></simple-cta>', '<stop-note status="tip" title="Note" url="https://a.example/"></stop-note>', '<media-image source="files/chart.png" alt="A chart" caption="It"></media-image>']) {
+    assert.deepEqual(pageHtmlProblems(pageWith(tag), { ...pageLab, files: ['chart.png'] }), [], tag)
   }
 })
 
@@ -624,9 +625,8 @@ test('a lab\'s data file: in files/, listed, a plain file, small, and served as 
   assert.equal(labFilesMoved('<a href="files/words.txt">w</a>', { kit: { base: 'https://kit.example.org/k/' } }, id), `<a href="https://kit.example.org/k/labs/files/${id}/words.txt">w</a>`)
   const vercel = JSON.parse(fs.readFileSync(path.join(repo, 'vercel.json'), 'utf8'))
   const rule = vercel.headers.find((h) => h.source === '/labs/files/(.*)')
-  assert.deepEqual(Object.fromEntries(rule.headers.map((x) => [x.key, x.value])), { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment' })
+  assert.deepEqual(Object.fromEntries(rule.headers.map((x) => [x.key, x.value])), { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'Content-Security-Policy': "default-src 'none'; sandbox" })
   assert.ok(vercel.headers.find((h) => h.source === '/labs/(.*)').headers.some((x) => x.key === 'X-Content-Type-Options' && x.value === 'nosniff'))
-  assert.match(fs.readFileSync(path.join(repo, 'scripts/serve.mjs'), 'utf8'), /labs\/files\/.*attachment/)
   assert.match(fs.readFileSync(path.join(repo, 'scripts/build-pages.mjs'), 'utf8'), /labs\/files/)
 })
 
@@ -646,7 +646,10 @@ test('a symlinked page.html is refused, by check:lab and by build-catalog', asyn
   fs.symlinkSync(real, file)
   const r = await checkLab(root, id)
   assert.ok(r.problems.some((p) => p.file.endsWith('page.html') && /is a link/.test(p.message)), messages(r))
-  assert.match(fs.readFileSync(path.join(repo, 'scripts/build-catalog.mjs'), 'utf8'), /lstatSync\(file\)\.isFile\(\)/)
+  fs.mkdirSync(path.join(root, 'src/data'), { recursive: true })
+  const b = spawnSync(process.execPath, [path.join(repo, 'scripts/build-catalog.mjs'), '--root', root], { encoding: 'utf8' })
+  assert.equal(b.status, 1)
+  assert.match(b.stderr, /page\.html is a link/)
 })
 
 test('check:lab finds an answer shown in another page of a built site, in its own words', async () => {
@@ -707,4 +710,133 @@ test('CI builds the catalog and runs check:lab, read-only, and runs no untrusted
     for (const job of Object.values(w.jobs || {})) if (job.permissions) for (const v of Object.values(typeof job.permissions === 'string' ? { all: job.permissions } : job.permissions)) assert.ok(v === 'read' || v === 'none', `${f}: a job's permissions must be read or none`)
     assert.doesNotMatch(body, /\bwrite-all\b|:\s*write\b|actions\/github-script|workflow_run|pull_request_target/, `${f} runs nothing that writes, and no untrusted trigger`)
   }
+})
+
+// ---------------------------------------------------------------- second review: the page can't move the lab, links, served files
+
+test('the lab goes before the real Briefing and steps heading, never inside an attribute or a block', () => {
+  const page = starterPageHtml({ connection: 'page' })
+  const moved = [
+    `<a href="https://ok.example/" rel="<h2>Briefing and steps</h2>">x</a>`,
+    `<a href='https://ok.example/' title='<h2>Briefing and steps</h2>'>x</a>`,
+    '<template>',
+    '<a11y-collapse heading="x">',
+    '<p>open',
+    '<div><h2>Briefing and steps</h2></div>',
+    '<p/>',
+    '</p>',
+    '<br></br>',
+    '<em><strong>x</em></strong>',
+  ]
+  for (const bad of moved) {
+    const html = page.replace('<h2>The lab</h2>', `<h2>The lab</h2>\n${bad}`)
+    assert.ok(pageHtmlProblems(html, pageLab).length > 0, bad)
+  }
+  // the kit finds the heading by the page's tree, not a search
+  const tricky = page.replace('<h2>The lab</h2>', '<h2>The lab</h2>\n<p>See &lt;h2&gt;Briefing and steps&lt;/h2&gt; below.</p>')
+  assert.deepEqual(pageHtmlProblems(tricky, pageLab), [])
+  assert.equal(sectionAt(tricky, 'Briefing and steps'), tricky.indexOf('<h2>Briefing and steps</h2>'))
+  assert.equal(sectionAt('<div><h2>Briefing and steps</h2></div>', 'Briefing and steps'), -1)
+  assert.deepEqual(pageTree('<p>a<br>b<input type="checkbox"></p>').problems, [])
+  assert.deepEqual(pageTree(page).problems, [])
+})
+
+test('property: whatever a page holds, a page that passes has its lab heading at the top level (fixed seed)', () => {
+  const page = starterPageHtml({ connection: 'page' })
+  const piece = fc.constantFrom('<p>', '</p>', '<template>', '</template>', '<a11y-collapse heading="x">', '</a11y-collapse>', '<h2>Briefing and steps</h2>', '<div>', '</div>', '<br/>', '<p/>', 'text', ' rel="<h2>"', '<a href="#x">', '</a>')
+  fc.assert(fc.property(fc.array(piece, { maxLength: 8 }).map((a) => a.join('')), (bit) => {
+    const html = page.replace('<h2>The lab</h2>', `<h2>The lab</h2>\n${bit}`)
+    if (pageHtmlProblems(html, pageLab).length) return
+    const at = sectionAt(html, 'Briefing and steps')
+    assert.ok(at > 0)
+    // everything before the cut is balanced: the lab put there sits at the top level
+    assert.deepEqual(pageTree(html.slice(0, at)).problems, [], bit)
+  }), fuzzConfig(2212))
+})
+
+test('images come from the lab\'s own files or the site, never another host; rel takes fixed values', () => {
+  for (const ok of ['files/chart.png', 'files/a.jpg', 'files/a.webp', 'files/a.gif', 'my-notebook-image']) assert.equal(imageSourceProblem(ok), '', ok)
+  for (const bad of ['https://tracker.example/p.gif?u=1', 'https://a.example/x.png', 'files/x.svg', 'files/x.txt', 'javascript:x', '#x', '']) assert.notEqual(imageSourceProblem(bad), '', bad)
+  const lab = { ...pageLab, files: ['chart.png'] }
+  assert.ok(pageHtmlProblems(pageWith('<media-image source="https://tracker.example/p.gif?u=1" alt="x"></media-image>'), lab).some((m) => /another site/.test(m)))
+  assert.ok(pageHtmlProblems(pageWith('<media-image source="files/other.png" alt="x"></media-image>'), lab).some((m) => /doesn't list/.test(m)))
+  for (const rel of ['opener', 'noopener opener', 'nofollow', '']) assert.ok(pageHtmlProblems(pageWith(`<a href="https://a.example/" rel="${rel}">x</a>`), pageLab).length > 0, rel)
+  for (const rel of ['noopener noreferrer', 'noreferrer', 'noopener']) assert.deepEqual(pageHtmlProblems(pageWith(`<a href="https://a.example/" rel="${rel}">x</a>`), pageLab), [], rel)
+})
+
+test('a linked lab folder, exercise.html, lineage.json or fixture is refused, and a parse error never shows the file', async () => {
+  const secret = 'SECRET-OUTSIDE-THE-REPO'
+  const outside = tmp()
+  fs.writeFileSync(path.join(outside, 'x.html'), `<p>${secret}</p>`)
+  fs.writeFileSync(path.join(outside, 'x.json'), `{"a": "${secret}"}`)
+  for (const target of ['exercise.html', 'lineage.json', 'fixtures/bad.json']) {
+    const root = await guideRoot()
+    const dir = path.join(root, 'catalog/skills/count-failed-sign-ins')
+    if (target.startsWith('fixtures')) fs.mkdirSync(path.join(dir, 'fixtures'), { recursive: true })
+    fs.rmSync(path.join(dir, target), { force: true })
+    fs.symlinkSync(path.join(outside, target.endsWith('.html') ? 'x.html' : 'x.json'), path.join(dir, target))
+    const r = await checkLab(root, 'count-failed-sign-ins', { siteLeaks: false })
+    assert.ok(r.problems.some((p) => /is a link/.test(p.message)), `${target}: ${messages(r)}`)
+    assert.ok(!messages(r).includes(secret), target)
+    // build-catalog stops, writes nothing, and doesn't print the file
+    fs.mkdirSync(path.join(root, 'src/data'), { recursive: true })
+    const b = spawnSync(process.execPath, [path.join(repo, 'scripts/build-catalog.mjs'), '--root', root], { encoding: 'utf8' })
+    assert.equal(b.status, 1, target)
+    assert.match(b.stderr, /is a link/, target)
+    assert.ok(!`${b.stdout}${b.stderr}`.includes(secret), target)
+    assert.ok(!fs.existsSync(path.join(root, 'src/data/exercises.js')), target)
+  }
+  // the lab folder itself as a link
+  const root = await guideRoot()
+  const real = path.join(outside, 'lab')
+  fs.renameSync(path.join(root, 'catalog/skills/count-failed-sign-ins'), real)
+  fs.symlinkSync(real, path.join(root, 'catalog/skills/count-failed-sign-ins'))
+  const r = await checkLab(root, 'count-failed-sign-ins', { siteLeaks: false })
+  assert.ok(r.problems.some((p) => /is a link/.test(p.message)), messages(r))
+  fs.mkdirSync(path.join(root, 'src/data'), { recursive: true })
+  const b = spawnSync(process.execPath, [path.join(repo, 'scripts/build-catalog.mjs'), '--root', root], { encoding: 'utf8' })
+  assert.equal(b.status, 1)
+  assert.match(b.stderr, /is a link/)
+  // broken JSON: where, never what
+  const bad = parseJson(`{\n"a": "${secret}",,\n}`)
+  assert.match(bad.problem, /^is not valid JSON near line 2$/)
+  assert.ok(!bad.problem.includes(secret))
+  assert.equal(plainProblem(root, path.join(root, 'catalog')), 'catalog is not a plain file')
+})
+
+test('the local server serves every labs/files path as a download, however the address is written', async () => {
+  // serve.mjs serves folders inside the repository only: test-results/ is git-ignored
+  const dist = path.join(repo, 'test-results', `serve-${process.pid}`)
+  fs.mkdirSync(path.join(dist, 'labs/files/x'), { recursive: true })
+  fs.writeFileSync(path.join(dist, 'labs/files/x/e.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+  const { spawn } = await import('node:child_process')
+  const port = 5600 + Math.floor(Math.random() * 300)
+  const server = spawn(process.execPath, [path.join(repo, 'scripts/serve.mjs'), String(port), dist], { stdio: ['ignore', 'pipe', 'inherit'] })
+  try {
+    await new Promise((resolve, reject) => {
+      server.stdout.once('data', resolve)
+      server.once('exit', (code) => reject(new Error(`serve.mjs exited (${code})`)))
+    })
+    for (const p of ['/labs/files/x/e.svg', '/labs//files/x/e.svg', '/labs/./files/x/e.svg', '/labs/files//x/e.svg', '/labs/%66iles/x/e.svg']) {
+      const res = await fetch(`http://127.0.0.1:${port}${p}`)
+      assert.equal(res.status, 200, p)
+      assert.equal(res.headers.get('content-type'), 'application/octet-stream', p)
+      assert.equal(res.headers.get('content-disposition'), 'attachment', p)
+      assert.equal(res.headers.get('x-content-type-options'), 'nosniff', p)
+      assert.match(res.headers.get('content-security-policy'), /sandbox/, p)
+      await res.arrayBuffer()
+    }
+  } finally {
+    server.kill()
+    fs.rmSync(dist, { recursive: true, force: true })
+  }
+})
+
+test('the build copies only listed data files with allowed names', () => {
+  const src = fs.readFileSync(path.join(repo, 'scripts/build-pages.mjs'), 'utf8')
+  const block = src.slice(src.indexOf("// a library lab's data files"), src.indexOf('// the practice data is generated'))
+  assert.match(block, /for \(const name of lab\.files\)/)
+  assert.match(block, /fileNameProblem\(name\)/)
+  assert.match(block, /plainProblem\(root, from\)/)
+  assert.doesNotMatch(block, /readdirSync\(filesDir\)/)
 })

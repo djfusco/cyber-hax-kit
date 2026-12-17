@@ -277,7 +277,7 @@ export const CONNECTION_LABELS = Object.freeze({ page: 'In the page.', window: '
  * refused. slot is allowed everywhere (HAX's own slots).
  */
 export const PAGE_ATTRS = Object.freeze({
-  a: { href: 'url', target: ['_blank'], rel: 'text' },
+  a: { href: 'url', target: ['_blank'], rel: ['noopener noreferrer', 'noreferrer', 'noopener'] },
   'a11y-collapse': { heading: 'text', 'heading-button': 'flag', expanded: 'flag' },
   'code-sample': { 'copy-clipboard-button': 'flag', type: 'text' },
   template: { 'preserve-content': 'text' },
@@ -285,7 +285,7 @@ export const PAGE_ATTRS = Object.freeze({
   'ddd-steps-list-item': { step: 'text', title: 'text' },
   'lrndesign-sidenote': { label: 'text', icon: 'text' },
   'mark-the-words': { question: 'text', statement: 'text' },
-  'media-image': { source: 'url', alt: 'text', caption: 'text' },
+  'media-image': { source: 'image', alt: 'text', caption: 'text' },
   'multiple-choice': { question: 'text', 'single-option': 'flag', randomize: 'flag' },
   input: { type: ['checkbox'], value: 'text', 'data-correct': ['true'] },
   'self-check': { title: 'text' },
@@ -336,10 +336,28 @@ export function pageUrlProblem(value) {
   return why ? `${why}` : ''
 }
 
+/** Image kinds a lab's files/ may hold for a page to show (never svg, which can carry code). */
+export const IMAGE_TYPES = Object.freeze(['png', 'jpg', 'jpeg', 'webp', 'gif'])
+/**
+ * Why an image source is not allowed, or ''. A page shows only the lab's own
+ * image files (files/<name>.png) or a page of the site: an image from another
+ * host would load as the page opens, and could track who reads it.
+ */
+export function imageSourceProblem(value) {
+  const why = pageUrlProblem(value)
+  if (why) return why
+  const v = String(value)
+  if (!v || v.startsWith('#') || /^https:/i.test(v)) return 'is an image from another site, which would load as the page opens. Put the image in the lab\'s files/ folder and use files/<name>'
+  if (/^files\//.test(v) && !IMAGE_TYPES.includes(v.split('.').pop().toLowerCase())) return `is not an image the page may show. Use a ${IMAGE_TYPES.join(', ')} file in files/`
+  return ''
+}
+
 /**
  * Read a page's tags, fail closed: anything that looks like a tag but can't
  * be read is a problem, and so is a comment.
- * @returns {{ tags: {name: string, attrs: [string, string][], close: boolean, at: number}[], problems: string[] }}
+ * Reading goes on after each tag's end, so nothing in an attribute value is
+ * read as a tag; a < or > in a value is a problem.
+ * @returns {{ tags: {name: string, attrs: [string, string][], close: boolean, selfClose: boolean, at: number, end: number}[], problems: string[] }}
  */
 export function readTags(html) {
   const tags = []
@@ -358,8 +376,10 @@ export function readTags(html) {
     if (next === '/') {
       CLOSE.lastIndex = i
       const m = CLOSE.exec(text)
-      if (m) tags.push({ name: m[1].toLowerCase(), attrs: [], close: true, at: i })
-      else problems.push(`has a closing tag that can't be read near ${JSON.stringify(text.slice(i, i + 30))}.`)
+      if (m) {
+        tags.push({ name: m[1].toLowerCase(), attrs: [], close: true, selfClose: false, at: i, end: i + m[0].length })
+        i += m[0].length - 1
+      } else problems.push(`has a closing tag that can't be read near ${JSON.stringify(text.slice(i, i + 30))}.`)
       continue
     }
     if (!/[a-zA-Z]/.test(next)) continue // a < in text, such as 3 < 4
@@ -370,7 +390,10 @@ export function readTags(html) {
       continue
     }
     const attrs = [...m[2].matchAll(ATTR)].map((a) => [a[1].toLowerCase(), unq(a[2])])
-    tags.push({ name: m[1].toLowerCase(), attrs, close: false, at: i })
+    const name = m[1].toLowerCase()
+    for (const [an, av] of attrs) if (/[<>]/.test(av)) problems.push(`<${name}> ${an}= holds < or >. Write them as &lt; and &gt;, or leave them out.`)
+    tags.push({ name, attrs, close: false, selfClose: m[0].endsWith('/>'), at: i, end: i + m[0].length })
+    i += m[0].length - 1
   }
   return { tags, problems }
 }
@@ -380,7 +403,57 @@ export function pageText(html) {
   return decodeEntities(String(html).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
 }
 
-const sectionRe = (name) => new RegExp(`<h2\\b[^>]*>\\s*${name}\\s*</h2>`, 'gi')
+/** Elements with no closing tag. */
+export const VOID_ELEMENTS = Object.freeze(new Set(['br', 'input']))
+
+/**
+ * Walk a page's tags as a tree: every opened tag closed, properly nested, and
+ * no /> on an element that needs a closing tag. Returns the problems, and the
+ * level 2 headings, with where each starts and whether it is at the top level
+ * (not inside another element), which is where a section heading must be.
+ * @returns {{ problems: string[], headings: { text: string, at: number, top: boolean }[] }}
+ */
+export function pageTree(html) {
+  const { tags } = readTags(html)
+  const problems = []
+  const headings = []
+  const stack = []
+  for (const t of tags) {
+    if (!t.close) {
+      if (VOID_ELEMENTS.has(t.name)) continue
+      if (t.selfClose) {
+        problems.push(`writes <${t.name} ... />. Only ${[...VOID_ELEMENTS].join(' and ')} may end in />; write <${t.name}>...</${t.name}>.`)
+        continue
+      }
+      stack.push(t)
+      continue
+    }
+    if (VOID_ELEMENTS.has(t.name)) {
+      problems.push(`has </${t.name}>, but <${t.name}> has no closing tag. Remove it.`)
+      continue
+    }
+    const top = stack.at(-1)
+    if (top && top.name === t.name) {
+      stack.pop()
+      if (t.name === 'h2') headings.push({ text: pageText(String(html).slice(top.end, t.at)), at: top.at, top: stack.length === 0 })
+      continue
+    }
+    const open = stack.map((x) => x.name).lastIndexOf(t.name)
+    if (open === -1) problems.push(`has </${t.name}> with no <${t.name}> open. Remove it, or open the tag.`)
+    else {
+      problems.push(`closes </${t.name}> while <${top.name}> is still open. Close <${top.name}> first.`)
+      stack.length = open
+    }
+  }
+  for (const t of stack) problems.push(`never closes <${t.name}>. Add </${t.name}>.`)
+  return { problems, headings }
+}
+
+/** Where a section's heading starts: a top-level <h2> with just that text, or -1. */
+export function sectionAt(html, name) {
+  const h = pageTree(html).headings.find((x) => x.top && x.text === name)
+  return h ? h.at : -1
+}
 
 /**
  * Check a lab's page.html. Pure and synchronous; pageLeakProblems checks answers.
@@ -412,6 +485,10 @@ export function pageHtmlProblems(html, lab) {
         const why = pageUrlProblem(value)
         if (why) out.push(`<${t.name}> ${name}=${JSON.stringify(value.slice(0, 60))} ${why}.`)
         else if (/^files\//.test(value) && isObj(lab) && !list(lab.files).includes(value.slice(6))) out.push(`<${t.name}> ${name}="${value}" links a file lab.yaml doesn't list. Put the file in the lab's files/ folder and list it under files: in lab.yaml.`)
+      } else if (kind === 'image') {
+        const why = imageSourceProblem(value)
+        if (why) out.push(`<${t.name}> ${name}=${JSON.stringify(value.slice(0, 60))} ${why}.`)
+        else if (/^files\//.test(value) && isObj(lab) && !list(lab.files).includes(value.slice(6))) out.push(`<${t.name}> ${name}="${value}" links a file lab.yaml doesn't list. Put the file in the lab's files/ folder and list it under files: in lab.yaml.`)
       } else if (Array.isArray(kind) && !kind.includes(value)) out.push(`<${t.name}> ${name}=${JSON.stringify(value.slice(0, 40))} must be one of ${kind.join(', ')}.`)
     }
   }
@@ -420,13 +497,18 @@ export function pageHtmlProblems(html, lab) {
       ? `holds <${name}>. A lab page has no frame of its own: the kit adds the lab (and a web tool, from tool_url) when it builds a site. Remove it.`
       : `holds <${name}>, which a lab page may not use. Use the HAX blocks ${[...PAGE_HAX_ELEMENTS].join(', ')}, and plain text, lists, links, tables and headings. Ask in your pull request if you need another block from the HAX registry.`)
   }
-  // the shared layout's sections, once each, in order
+  // every tag closed and nested, then the shared layout's sections: top-level
+  // level 2 headings, once each, in order (the kit puts the lab before one)
+  const tree = pageTree(html)
+  out.push(...tree.problems)
   const at = []
   for (const name of PAGE_SECTIONS) {
-    const found = [...html.matchAll(sectionRe(name))]
-    if (!found.length) out.push(`has no "${name}" section. Every lab page has ${PAGE_SECTIONS.join(', ')}, as level 2 headings, in that order.`)
-    else if (found.length > 1) out.push(`has the "${name}" heading ${found.length} times. Keep one.`)
-    at.push(found.length ? found[0].index : -1)
+    const found = tree.headings.filter((x) => x.text === name)
+    const top = found.filter((x) => x.top)
+    if (found.length > top.length) out.push(`has the "${name}" heading inside another element. Section headings sit at the top of the page, not in a block.`)
+    if (!top.length) out.push(`has no "${name}" section. Every lab page has ${PAGE_SECTIONS.join(', ')}, as level 2 headings, in that order.`)
+    else if (top.length > 1) out.push(`has the "${name}" heading ${top.length} times. Keep one.`)
+    at.push(top.length ? top[0].at : -1)
   }
   if (at.every((x) => x >= 0) && at.some((x, i) => i > 0 && x < at[i - 1])) out.push(`has its sections out of order. Keep them as ${PAGE_SECTIONS.join(', ')}.`)
   // What you need: honest, and the same as lab.yaml

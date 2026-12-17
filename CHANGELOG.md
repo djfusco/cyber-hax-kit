@@ -50,6 +50,15 @@
     step, and runs `check:lab --all`; the workflow test requires read-only
     permissions and no `workflow_run`, `pull_request_target` or
     `github-script`.
+  - **Second review.** Sections are found as top-level `<h2>` tags in the
+    page's tree, and every tag must be closed and nested, so a page can't
+    move or hide the lab (a heading inside an attribute, an unclosed
+    `<template>`). No `<` or `>` in attribute values; `rel` takes fixed
+    values. Images come only from the lab's `files/` (png, jpg, webp, gif)
+    or the site. build-catalog and check:lab read no linked file or folder,
+    and parse errors never show the file. The local server decides headers
+    from the resolved path, and every `labs/files` file is a download with
+    a sandbox CSP (also on Vercel); the build copies only listed files.
   - **hash-answer** labels each answer with its hash and prints the
     `answer_sha256` line for one goal. Goal ids in the starter use dashes,
     and a mission's `final_questions` ids may too.

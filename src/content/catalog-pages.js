@@ -23,7 +23,7 @@ import { LABS } from './labs.js'
 import { EXERCISES } from '../data/exercises.js'
 import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
 import { a, collapse, cta, embed, ext, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
-import { LAB_GOES_BEFORE } from '../../labs/shared/catalog-validate.js'
+import { LAB_GOES_BEFORE, sectionAt } from '../../labs/shared/catalog-validate.js'
 import { LAB_PAGES } from '../data/lab-pages.js'
 
 /** The provider this lab's AI part starts with. */
@@ -218,7 +218,8 @@ export function labPage(plan, id, page) {
   // itself put in just before Briefing and steps (catalog-validate checks it has the sections)
   if (lab.pages === 'html' && Object.hasOwn(LAB_PAGES, id)) {
     const body = labFilesMoved(LAB_PAGES[id].trim(), plan, id)
-    const cut = body.search(new RegExp(`<h2\\b[^>]*>\\s*${LAB_GOES_BEFORE}\\s*</h2>`, 'i'))
+    // the real top-level heading (catalog-validate checks there is one, and that every tag is closed)
+    const cut = sectionAt(body, LAB_GOES_BEFORE)
     const theLab = h(exercise ? null : webTool(id), exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id))
     const at = cut < 0 ? body.length : cut
     return page(labSlug(id), info.title, `${info.label}. ${info.summary}`, raw(`${body.slice(0, at).trimEnd()}\n${theLab}\n${body.slice(at)}`))

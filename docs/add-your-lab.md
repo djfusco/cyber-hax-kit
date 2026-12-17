@@ -169,7 +169,9 @@ A program lab often needs a file to open, such as a capture for Wireshark.
   `files: [capture.pcap]`. Up to 5 files, 5 MB each. Names are lower case
   letters, digits, `-` and `_`, with an extension. No `.html`, `.js`, `.svg`
   or other file a browser would run.
-- Link it from `page.html` as `files/capture.pcap`. The kit links its own
+- Link it from `page.html` as `files/capture.pcap`. An image for the page
+  goes here too (png, jpg, webp or gif), shown with
+  `<media-image source="files/chart.png">`. The kit links its own
   copy, at `labs/files/<id>/capture.pcap`, and serves it as a download
   (`application/octet-stream`, `Content-Disposition: attachment`, `nosniff`).
 - It takes the lab's licence. Make it yourself, or use one whose licence
@@ -483,10 +485,17 @@ npm run check:lab -- --all         # every lab; precheck runs this
 - `page.html`: the five sections in order, native HAX only, links that are
   https or a page of the site, What you need saying the connection and every
   need, a program lab's steps, and no answer.
-- `page.html` is a plain file, not a link. Every attribute is one the block
-  takes, and every address is https, a page of the site, `files/<name>` or
-  `#part`, written plainly (no `&#...;` or other character reference but
-  `&amp;`).
+- `page.html` is a plain file, not a link, and so is every file the build
+  reads (`lab.yaml`, `exercise.html`, `lineage.json`, fixtures) and the
+  lab's folder. Every tag is closed and nested properly (only `<br>` and
+  `<input>` stand alone), the section headings are top-level `<h2>`s, and no
+  attribute value holds `<` or `>`. Every attribute is one the block takes;
+  `rel` is `noopener noreferrer`, `noopener` or `noreferrer`. Every address
+  is https, a page of the site, `files/<name>` or `#part`, written plainly
+  (no `&#...;` or other character reference but `&amp;`). An image
+  (`media-image source`) is the lab's own png, jpg, webp or gif in
+  `files/`, or a page of the site: never another host, which would load as
+  the page opens.
 - `files/`: each listed file is there, a plain file, at most 5 MB, and
   nothing else is.
 - Answers: none in the lab's page, nor in another page of a site the kit
