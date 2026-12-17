@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/haxtheweb/lab-schema/main/schemas/lab-supplier.schema.json",
+  "labSupplier": 1,
+  "identity": {
+    "name": "Example Labs",
+    "machineName": "labs.example.org",
+    "owner": "Example Labs"
+  },
+  "labs": [
+    {
+      "id": "linux-terminal",
+      "name": "Linux terminal",
+      "description": "A small Linux machine that runs in your browser, with nothing to install.",
+      "icon": "https://labs.example.org/terminal/icon.svg",
+      "author": {
+        "name": "Example Labs"
+      },
+      "license": {
+        "id": "GPL-2.0-only",
+        "url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
+      },
+      "cost": "free",
+      "version": "2.0.1",
+      "url": "https://labs.example.org/terminal/2.0.1/",
+      "versions": "https://labs.example.org/terminal/{version}/",
+      "size": {
+        "minHeight": 400,
+        "aspect": "16:9"
+      },
+      "needs": {
+        "network": ["self"],
+        "localAI": false,
+        "camera": false
+      },
+      "protocol": [1],
+      "goals": [
+        {
+          "id": "find_world_writable",
+          "label": "Find the world-writable file"
+        }
+      ]
+    }
+  ]
+}

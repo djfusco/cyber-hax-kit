@@ -3,10 +3,11 @@
 A lab tool (a terminal, a log console, any browser app) runs in an iframe on
 its own origin. The page around it is the student's site, on a different
 origin. The two talk over `postMessage`, using `labs/shared/hax-lab.js`. The
-contract is the public spec [haxtheweb/lab-schema](https://github.com/haxtheweb/lab-schema)
-(version 1, in review in its PR #1), with the manifest shape below. We pin it in
-`vendor/lab-schema`. This page covers the lab side, which is the part you
-write.
+contract is the public spec [haxtheweb/lab-schema](https://github.com/haxtheweb/lab-schema),
+version 1 (merged December 17), with the lab supplier file below. We pin it
+in `vendor/lab-schema`. This page covers the lab side, which is the part you
+write. The block in the page that embeds your lab and speaks to it is the
+**lab block** (`<lab-embed>` here, `iframe-loader` in HAX).
 
 ## What the protocol is for
 
@@ -17,8 +18,11 @@ Your lab tells the page:
 - what the learner did so far, when the page asks (`evidence`);
 - the result of a check you made yourself, if any (`outcome`).
 
-The page tells your lab its theme, locale and an opaque learner id
-(`context`), and asks for evidence (`request-evidence`). That is all. The
+The page tells your lab its theme and locale (`context`), and asks for
+evidence (`request-evidence`). That is all. The spec also allows an opaque
+`learner` id, but only on a site launched to a Waypoint that signs visitors
+in, and only for a signed-in visitor. The sites this Kit builds have no
+sign-in, so its lab block never sends one. The
 page never sends AI settings, keys or progress, and there is no message that
 could carry them. If your lab needs AI, it uses its own settings on its own
 origin.
@@ -28,7 +32,7 @@ origin.
 ```js
 import { createLab, hostOriginFromPage } from './hax-lab.js'
 
-const hostOrigin = hostOriginFromPage() // '' when not embedded by a hax-lab host
+const hostOrigin = hostOriginFromPage() // '' when not embedded by a lab block
 if (hostOrigin) {
   const lab = createLab({
     hostOrigin,
@@ -46,8 +50,9 @@ if (hostOrigin) {
 }
 ```
 
-- **The host origin.** The page puts its origin in your URL as
-  `?hax-lab-host=<origin>`. `hostOriginFromPage()` reads it and refuses it if
+- **The page's origin.** The lab block puts the page's origin in your URL as
+  `?hax-lab-host=<origin>` (the parameter keeps its draft 0 name; it names
+  the page, not a Waypoint host). `hostOriginFromPage()` reads it and refuses it if
   the browser says the parent is somewhere else. Even a wrong value can't leak
   anything: `postMessage` only delivers when the parent really is on that
   origin.
@@ -70,12 +75,12 @@ if (hostOrigin) {
   itself. Any page on the lab's origin can send them, and so can the learner,
   from the browser's developer tools. Use them for practice and feedback,
   never for grades.
-- **`hax-lab-host` is the lab agreeing to talk to a host. It does not prove
-  who the host is.** Any page that frames the lab can name its own origin, and
+- **`hax-lab-host` is the lab agreeing to talk to a page. It does not prove
+  who the page is.** Any page that frames the lab can name its own origin, and
   it then receives what the learner does inside that frame: their searches,
   commands and chat. The lab never sends AI settings, keys or progress, and it
-  says plainly when a host is connected (the SOC console shows a notice), but
-  it can't tell a good host from a bad one.
+  says plainly when a page is connected (the SOC console shows a notice), but
+  it can't tell a good page from a bad one.
 
 ## Size caps
 
@@ -107,17 +112,18 @@ say so. Keep your evidence well inside the caps: the newest work matters most.
   whole message.
 - The origins are fixed when each side starts. No message can change them.
 
-## The host side, briefly
+## The lab block, briefly
 
-In a HAX page the host side is `<lab-embed>` (`elements/lab-embed/`): it
-reads your manifest, shows the learner what your lab says it needs, frames
-it when they press Start the lab, and calls `connectLab` for you.
+In a HAX page the lab block is `<lab-embed>` (`elements/lab-embed/`): it
+reads your supplier file, shows the learner what your lab says it needs,
+frames it when they press Start the lab, and calls `connectLab` for you.
 `<cyber-lab>` uses it for its tool. Read its README for what it takes from
-your lab's entry in the manifest (`size`, `needs`, `versions`, `protocol`).
+your lab's entry in the supplier file (`size`, `needs`, `versions`,
+`protocol`).
 
-HAX itself will read lab manifests in `iframe-loader`, the block that already
-embeds pages (haxtheweb/issues#3496). Until that lands, `<lab-embed>` is our
-reference implementation of the host side.
+HAX itself will read lab supplier files in `iframe-loader`, the block that
+already embeds pages (haxtheweb/issues#3496). Until that lands, `<lab-embed>`
+is our reference implementation of the lab block.
 
 `connectLab(iframe, { labOrigin, context, onOutcome })` is for the page. It
 waits for `ready`, sends `context`, and gives you `requestEvidence()`, which
@@ -125,8 +131,8 @@ resolves with `{ commands, queries, notes, cut }`. Treat all of that as
 untrusted text and show it with `textContent`, never `innerHTML`.
 
 - Call it before the iframe loads.
-- A lab with no manifest (a plain address, Tier 0) is never spoken to: no
-  `hax-lab-host`, no `connectLab`.
+- A lab with no supplier file (a plain address, Tier 0) is never spoken to:
+  no `hax-lab-host`, no `connectLab`.
 - The lab must be on a different origin from the page. Its sandbox needs
   `allow-scripts allow-same-origin`, so the lab keeps its own origin.
 - Goals are fixed by the first `ready`. A later `ready` (the lab page reloaded
@@ -137,32 +143,40 @@ untrusted text and show it with `textContent`, never `innerHTML`.
   default. A late answer to a request that timed out has the old id, so it is
   dropped and can't answer the next one.
 
-## The manifest (Tier 1)
+## The supplier file (Tier 1)
 
-Each lab origin serves one manifest at `/.well-known/hax-lab.json`, as
+Each lab supplier serves one file at `/.well-known/lab-supplier.json`, as
 `application/json` with `Access-Control-Allow-Origin: *`. **It lists the
-origin's labs** (Bryan, haxtheweb/issues#3494), the way `kit-supplier.json`
-lists many Kits. The public spec, haxtheweb/lab-schema, has this same shape,
-and our checks follow it (`vendor/lab-schema`).
+origin's labs**, under the supplier's `identity`, the way `kit-supplier.json`
+lists a Kit supplier's Kits. The Kit's own file looks like this:
 
 ```json
-{ "haxLab": 1,
-  "publisher": { "name": "Cyber HAX Kit", "url": "https://github.com/djfusco/cyber-hax-kit" },
+{ "labSupplier": 1,
+  "identity": { "name": "Cyber HAX Kit", "machineName": "cyber-hax-kit.vercel.app",
+                "owner": "djfusco", "icon": "https://cyber-hax-kit.vercel.app/kit-icon.svg", "…": "…" },
+  "default": "soc",
   "labs": [ { "id": "soc", "name": "SOC console", "version": "0.1.0",
-              "url": "https://<lab origin>/labs/soc/", "protocol": [1], "…": "…" } ] }
+              "url": "https://cyber-hax-kit.vercel.app/labs/soc/", "protocol": [1], "…": "…" } ] }
 ```
 
-- **Each lab entry** has `id`, `name`, `description`, `icon`, `author`,
+- **`identity`** is the same block as a Kit supplier's. `machineName` is the
+  host name the file is served from; a lab block refuses a file whose
+  `machineName` is another host, so a supplier can't take another's name.
+- **Each lab** has `id`, `name`, `description`, `icon`, `author`,
   `license`, `cost`, `version`, `url`, `versions`, `size`, `needs`,
   `protocol` and `goals`. At most 100 labs, each `id` unique.
-- **A page names its lab** by the manifest's address and the lab's `id`
-  (`<lab-embed lab="soc">`, `<cyber-lab tool-lab="soc">`). With only one lab
-  listed, the id may be left out.
+- **A page names its lab** as `<machineName>#<id>`, with the supplier
+  file's address (`<lab-embed supplier="…" lab="cyber-hax-kit.vercel.app#soc">`,
+  `<cyber-lab tool="…" tool-lab="cyber-hax-kit.vercel.app#soc">`). A page
+  saved without an id gets the lab named by `default`; with no `default`,
+  the only lab, and with more than one, `lab-needed`. A lab block never
+  guesses.
 - **What gets loaded stays on the origin.** `url`, `versions` (after the
-  version goes in) and `icon` must be on the manifest's origin.
-  `<lab-embed>` checks the pinned version's address again.
-- **Reference links may point anywhere.** `publisher.url`, `author.url` and
-  `license.url` are links people read, so any https address will do.
+  version goes in), each lab's `icon` and `identity.icon` must be on the
+  supplier's origin. `<lab-embed>` checks the pinned version's address again.
+- **Reference links may point anywhere.** `identity`'s `url`, `source`,
+  `terms`, `privacy` and `plans`, and each lab's `author.url` and
+  `license.url`, are links people read, so any https address will do.
 - **Other rules.** `cost` is `free`, `free-with-upgrades` or `paid`.
   `version` is like `1.2.0` or `2.0.0-beta.1`, at most 40 characters, and a
   pinned version must match that pattern too. Text is one line of plain
@@ -170,26 +184,30 @@ and our checks follow it (`vendor/lab-schema`).
   SPDX id. `needs` describes the current `version`; `needs.network` lists at
   most 20 internet origins (the learner's own computer is `needs.localAI`),
   with no repeats. At most 50 goals.
-- **Draft 0** (`"haxLab": 0`, one lab at the top level) is still read, as a
-  one-lab list, so the sites already made with it keep working. It is read
-  with the version 1 rules, so a draft-0 manifest with control characters
-  in its text, or a `license.id` that isn't SPDX, is now refused.
-- **A page without a lab id works only while one lab is listed.** With two
-  or more, a host doesn't guess: the page gets `lab-needed`. The spec says a
-  publisher should not add a lab to a one-lab manifest that is already in
-  use, and asks whether a manifest could name a default lab.
+- **Approval.** When the author picks a lab in the Workbench, the lab block
+  stores the supplier file's SHA-256 and the lab's `needs` and `protocol`
+  (`approved`, `tool-approved`). If the lab later needs more, the published
+  page does not load it until the author approves it again. So keep `needs`
+  honest from the start, and don't widen it lightly.
+- **Draft 0** (`"haxLab": 0`, one lab at the top level, at
+  `/.well-known/hax-lab.json`) is still read during the move, as the spec
+  allows: wrapped as a supplier of one lab named after its host, and checked
+  with the version 1 rules. A lab block reads only draft 0 at that address.
 
-The Kit's own manifest is built by `scripts/hax-lab-manifest.mjs`, checked
-by `labs/shared/hax-lab-manifest.js` (strictly: unknown fields are refused
-for our own), and written by `scripts/build-pages.mjs`. Its origin is a
-build setting: `--origin`, then `LAB_ORIGIN`, then the Vercel address. It
-lists the SOC console only, as `soc`. The Linux terminal and CyberChef are
-left out until phase 5 makes them speak the protocol; until then they are
-plain (Tier 0) embeds.
+The Kit's own file is built by `scripts/lab-supplier.mjs`, checked by
+`labs/shared/lab-supplier.js` (strictly: unknown fields are refused for our
+own), and written by `scripts/build-pages.mjs`. Its origin is a build
+setting: `--origin`, then `LAB_ORIGIN`, then the Vercel address, and its
+`machineName` is that origin's host. It lists the SOC console only, as
+`soc`, its `default`. The Linux terminal and CyberChef are left out until
+phase 5 makes them speak the protocol; until then they are plain (Tier 0)
+embeds. The build also writes the same lab as a draft 0 file at
+`/.well-known/hax-lab.json`, for sites built before version 1 (see
+`docs/hosting.md`).
 
-**Adding a second lab to the Kit's manifest breaks `<cyber-lab>` pages
-saved without `tool-lab`; phase 5 serves new tools from a separate origin
-unless the spec adds a default-lab rule.**
+A second lab can now join the Kit's file: `default` keeps pages saved
+without an id on the SOC console. Don't move `default` later; the spec
+treats that as a new lab that the author approves again.
 
 Host your lab on its own registrable domain, and don't rely on forms,
 pop-ups, dialogs or downloads inside the frame (`elements/lab-embed/README.md`,

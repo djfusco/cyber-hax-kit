@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- **Lab spec version 1.** The Kit now follows haxtheweb/lab-schema version 1
+  (ba022d7, pinned in `vendor/lab-schema`), no longer the draft.
+  - **A lab supplier file.** The Kit serves `/.well-known/lab-supplier.json`
+    (`labSupplier: 1`). Its `identity` is the Kit supplier's, its
+    `machineName` is the host it is served from (`cyber-hax-kit.vercel.app`
+    in production), and it lists the SOC console as `soc`, its `default`.
+    `labs/shared/lab-supplier.js` replaces `hax-lab-manifest.js`
+    (`supplierProblems`, `SUPPLIER_PATH`).
+  - **References.** A page names a lab as `<machineName>#<id>`. The SOC
+    mission now says `tool-lab="cyber-hax-kit.vercel.app#soc"`, moved to the
+    host of the Kit that built the site. A page with no id gets `default`.
+  - **Check the lab and approval.** In the Workbench, `<lab-embed>` (and the
+    tool in `<cyber-lab>`) shows the supplier, each lab's tags (Reports
+    progress, Reaches your computer, Asks for a camera, Own origin only,
+    cost), taken only from declared fields, and what it needs. Approve and
+    use stores the reference and what was approved (`approved`,
+    `tool-approved`: the file's SHA-256, the lab's needs and protocol). When
+    a lab later needs more, the published page doesn't load it
+    (`lab-changed`) until the author approves it again. Start without asking
+    now also needs that approval. Trust lists are not read yet, so every
+    supplier shows as not certified.
+  - **No learner id.** The lab block never sends `learner`: these sites
+    have no Waypoint that signs visitors in.
+  - **Wording.** The in-page block is the "lab block"; errors are
+    `supplier-url`, `supplier-fetch`, `supplier-invalid`, plus
+    `lab-other-supplier` and `lab-changed`. `<lab-embed>` takes `supplier`
+    (and still reads `manifest`).
+- **Sites built before version 1 keep working.** They read
+  `/.well-known/hax-lab.json` with `tool-lab="soc"` or none. The Kit served
+  an in-between list there (`haxLab: 1` with `publisher`), which the final
+  spec doesn't define; it now serves the SOC console there as a draft 0
+  file (`haxLab: 0`), which every past and present version of the elements
+  reads (a test runs the old code against it). Old pages are read as the
+  `default` lab. **Remove `hax-lab.json`, the draft 0 reading and
+  `test/fixtures/sites-before-v1` once those sites are rebuilt or edited.**
+
 - **Local Ollama works inside the site.** A lab page whose AI may be the
   learner's own Ollama (the Linux labs, the SOC mission) and the AI settings
   page now turn on iframe-loader's "Allow apps on this computer"

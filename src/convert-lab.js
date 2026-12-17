@@ -26,21 +26,28 @@ export const DEFAULT_LAB_ORIGIN = new URL(KIT.defaultUrl).origin
 
 /**
  * A lab's tool address, relative to the lab origin. The SOC console speaks
- * the hax-lab protocol and has a manifest; the terminal and CyberChef are
- * plain embeds until phase 5 moves them behind the manifest and protocol.
+ * the hax-lab protocol and is listed in the lab supplier file; the terminal
+ * and CyberChef are plain embeds until phase 5 lists them and makes them
+ * speak the protocol.
  */
 export const TOOL_PATHS = Object.freeze({
-  soc: '/.well-known/hax-lab.json',
+  soc: '/.well-known/lab-supplier.json',
   terminal: `/${KIT.labs.linux}`,
   cyberchef: `/${KIT.labs.cyberchef}`,
   none: '',
 })
 
 /**
- * The tool's lab id in its manifest's list (version 1 manifests list every
- * lab on the origin). Only tools with a manifest have one.
+ * The tool's lab id in the supplier file's list. Only tools listed there
+ * have one. A page stores it as <machineName>#<id> (toolRef).
  */
 export const TOOL_LABS = Object.freeze({ soc: 'soc' })
+
+/** The lab reference a page stores for a tool on a lab origin: <machineName>#<id>, or ''. */
+export function toolRef(lab, labOrigin = DEFAULT_LAB_ORIGIN) {
+  if (!Object.hasOwn(TOOL_LABS, lab.tool)) return ''
+  return `${new URL(labOrigin).hostname}#${TOOL_LABS[lab.tool]}`
+}
 
 /** Which tools can send what the goals need: commands and notes need the protocol. */
 export const TOOL_SENDS_EVIDENCE = Object.freeze({ soc: true, terminal: false, cyberchef: false, none: false })
@@ -90,7 +97,7 @@ export function labToExercise(lab, { labOrigin = DEFAULT_LAB_ORIGIN } = {}) {
   const goals = goalsOf(lab)
   const titleOf = (id) => (goals.find((g) => g.id === id) || { title: id }).title
   const tool = toolAddress(lab, labOrigin)
-  const out = [`<cyber-lab${attrs({ 'lab-id': lab.id, tool, 'tool-lab': tool && Object.hasOwn(TOOL_LABS, lab.tool) ? TOOL_LABS[lab.tool] : '' })}>`]
+  const out = [`<cyber-lab${attrs({ 'lab-id': lab.id, tool, 'tool-lab': tool ? toolRef(lab, labOrigin) : '' })}>`]
   out.push(`  <h3 slot="title">${esc(line(lab.title))}</h3>`)
   for (const g of goals) out.push(`  <cyber-lab-goal${attrs(goalAttributes(lab, g))}>${esc(line(g.title))}</cyber-lab-goal>`)
   for (const hint of lab.hints || []) out.push(`  <details slot="hint"><summary>Hint: ${esc(line(titleOf(hint.goal)))}</summary><p>${esc(line(hint.text))}</p></details>`)

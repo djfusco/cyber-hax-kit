@@ -6,6 +6,13 @@
   "outputDirectory": "dist",
   "headers": [
     {
+      "source": "/.well-known/lab-supplier.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
+      ]
+    },
+    {
       "source": "/.well-known/hax-lab.json",
       "headers": [
         { "key": "Content-Type", "value": "application/json" },

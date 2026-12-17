@@ -32,13 +32,13 @@
       {
         "property": "tool",
         "title": "Tool address",
-        "description": "The tool's lab description (an address ending in /.well-known/hax-lab.json) or the tool's own address. It must be on another site than this one.",
+        "description": "The tool's lab supplier file (an address ending in /.well-known/lab-supplier.json) or the tool's own address. It must be on another site than this one. For a lab supplier file, use Check the lab in the block to choose and approve a lab.",
         "inputMethod": "textfield"
       },
       {
         "property": "toolLab",
         "title": "Tool lab",
-        "description": "Which lab in the tool's description to use, by its id, such as soc. A description can list several labs. Leave empty when it lists only one.",
+        "description": "The lab, as <supplier>#<id>, such as cyber-hax-kit.vercel.app#soc. Check the lab fills this in when you approve one. Leave empty for the supplier's default lab.",
         "inputMethod": "textfield"
       },
       {
@@ -88,8 +88,8 @@
       "tag": "cyber-lab",
       "properties": {
         "labId": "first-lab",
-        "tool": "https://cyber-hax-kit.vercel.app/.well-known/hax-lab.json",
-        "toolLab": "soc",
+        "tool": "https://cyber-hax-kit.vercel.app/.well-known/lab-supplier.json",
+        "toolLab": "cyber-hax-kit.vercel.app#soc",
         "toolVersion": "0.1.0"
       },
       "content": "<h3 slot=\"title\">Look around the SOC console</h3>\n<cyber-lab-goal goal-id=\"opened\" match=\"sha256:99aa0af91988eb5ac90bc8585f5f62682d20068a5664aeb265328727a7689e76\" match-lab=\"first-lab\" prompt=\"Type ready when the console is open\">Open the console and run one search.</cyber-lab-goal>\n<cyber-lab-goal goal-id=\"explain\" kind=\"judgement\">Say in your notes what your search looked for.</cyber-lab-goal>\n<details slot=\"hint\"><summary>Hint</summary><p>Try a search for failed logins.</p></details>"

@@ -12,7 +12,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { LIMITS, RESULTS, THEMES, cleanEvidence, connectLab, createLab, parseMessage } from '../labs/shared/hax-lab.js'
-import { validateManifest } from '../labs/shared/hax-lab-manifest.js'
+import { canonicalJson, labTags, parseApproved, parseLabRef, pickLab, validateSupplier } from '../labs/shared/lab-supplier.js'
 import { flush, makePair } from './_hax-lab-fakes.js'
 
 const fuzzConfig = (seed) => ({ seed: Number(process.env.FUZZ_SEED || seed), numRuns: Number(process.env.FUZZ_RUNS || 100) })
@@ -168,10 +168,44 @@ test('a lab, hit by hostile events, posts only to its host and gives evidence on
   }), fuzzConfig(20261211))
 })
 
-test('the manifest validator never throws', () => {
-  fc.assert(fc.property(fc.oneof(fieldsFor, value, fc.dictionary(fc.constantFrom('haxLab', 'id', 'name', 'url', 'icon', 'versions', 'author', 'license', 'size', 'needs', 'protocol', 'goals', '__proto__'), value)), fc.oneof(fc.constantFrom(`${LAB}/.well-known/hax-lab.json`, 'null', '*'), fc.string()), (m, at) => {
-    const r = validateManifest(m, at)
+test('the supplier file validator never throws, and pickLab never picks from a file that failed', () => {
+  const at = fc.oneof(fc.constantFrom(`${LAB}/.well-known/lab-supplier.json`, `${LAB}/.well-known/hax-lab.json`, 'http://127.0.0.1:5173/.well-known/lab-supplier.json', 'null', '*'), fc.string())
+  const top = fc.dictionary(fc.constantFrom('labSupplier', 'haxLab', 'identity', 'default', 'labs', 'publisher', 'id', 'name', 'url', 'icon', 'versions', 'author', 'license', 'size', 'needs', 'protocol', 'goals', '__proto__'), value)
+  fc.assert(fc.property(fc.oneof(fieldsFor, value, top), at, fc.oneof(fc.string(), fc.constantFrom('', 'labs.example.edu#a', 'a')), (m, where, ref) => {
+    const r = validateSupplier(m, where)
     assert.equal(typeof r.ok, 'boolean')
     assert.ok(Array.isArray(r.errors) && Array.isArray(r.warnings))
+    if (!r.ok) assert.deepEqual([r.labs, r.identity], [[], null])
+    const p = pickLab(r, ref)
+    assert.equal(typeof p.ok, 'boolean')
+    if (!r.ok) assert.equal(p.ok, false)
+    if (p.ok) assert.ok(r.labs.includes(p.lab))
+    for (const l of r.labs) labTags(l, LAB)
+    assert.equal(({}).polluted, undefined)
   }), fuzzConfig(20261212))
+})
+
+test('saved attributes: parseLabRef and parseApproved never throw, and keep only clean values', () => {
+  fc.assert(fc.property(fc.oneof(fc.string(), fc.anything().map((v) => { try { return JSON.stringify(v) ?? '' } catch { return '' } }), value), (s) => {
+    const ref = parseLabRef(s)
+    if (ref) assert.ok(/^[a-z0-9-]+$/.test(ref.id) && (ref.machineName === '' || /^[a-z0-9.-]+$/.test(ref.machineName)))
+    const a = parseApproved(s)
+    if (a) {
+      assert.ok(parseLabRef(a.lab) && parseLabRef(a.lab).machineName)
+      assert.ok(a.sha256 === '' || /^[0-9a-f]{64}$/.test(a.sha256))
+      assert.ok(a.needs === null || (typeof a.needs === 'object' && Object.keys(a.needs).every((k) => ['network', 'localAI', 'camera'].includes(k))))
+      assert.deepEqual(Object.keys(a).sort(), ['lab', 'needs', 'protocol', 'sha256'])
+    }
+    assert.equal(({}).polluted, undefined)
+  }), fuzzConfig(20261217))
+})
+
+test('canonical JSON: any JSON value, keys in any order, gives one string that parses back to it', () => {
+  const json = fc.jsonValue().filter((v) => !JSON.stringify(v).includes('__proto__'))
+  fc.assert(fc.property(json, (v) => {
+    const c = canonicalJson(v)
+    assert.deepEqual(JSON.parse(c), JSON.parse(JSON.stringify(v)))
+    const shuffled = JSON.parse(JSON.stringify(v), function (k, x) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).reverse()) : x })
+    assert.equal(canonicalJson(shuffled), c)
+  }), fuzzConfig(20261218))
 })

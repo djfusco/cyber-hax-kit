@@ -141,10 +141,12 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   assert.deepEqual([...new Set(sources.map((u) => u.split('?')[0]))].sort(), [`${kitUrl}labs/progress/`, `${kitUrl}labs/runner/`, `${kitUrl}labs/settings/`])
   const ex = plan({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, embedsOnly: false }).exercises
   for (const id of LAB_IDS) if (!ex.includes(id)) assert.ok(sources.some((u) => u.startsWith(`${kitUrl}labs/runner/?lab=${id}`)), `runner for ${id}`)
-  // an exercise's tool: a manifest at the Kit's origin root, a lab page under the Kit's base
+  // an exercise's tool: a lab supplier file at the Kit's origin root, a lab page under the Kit's base
   const tools = [...html.matchAll(/<cyber-lab lab-id="([^"]+)"(?: tool="([^"]*)")?/g)].map((m) => [m[1], m[2] || ''])
   assert.deepEqual(tools.map(([id]) => id).sort(), [...ex].sort())
-  assert.deepEqual(Object.fromEntries(tools), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'suspicious-account': 'https://example.github.io/.well-known/hax-lab.json' })
+  assert.deepEqual(Object.fromEntries(tools), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'suspicious-account': 'https://example.github.io/.well-known/lab-supplier.json' })
+  // its lab reference names the Kit's host, since machineName is the host the file is served from
+  assert.ok(html.includes('tool="https://example.github.io/.well-known/lab-supplier.json" tool-lab="example.github.io#soc"'))
   for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
   assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
   assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(html), 'no outside copies of the labs')
@@ -159,7 +161,7 @@ test('each part can use a different AI, and the labs start with that choice', ()
   const { files } = buildSite(a, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
   const html = Object.entries(files).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
   assert.ok(html.includes('source="https://k.test/labs/runner/?lab=linux-file-permissions&amp;ai=ollama"'))
-  assert.ok(html.includes('<cyber-lab lab-id="suspicious-account" tool="https://k.test/.well-known/hax-lab.json" tool-lab="soc">'), 'the mission is its exercise, its tool on the Kit, naming the SOC lab')
+  assert.ok(html.includes('<cyber-lab lab-id="suspicious-account" tool="https://k.test/.well-known/lab-supplier.json" tool-lab="k.test#soc">'), 'the mission is its exercise, its tool on the Kit, naming the SOC lab')
   assert.ok(html.includes('<cyber-lab-settings></cyber-lab-settings>'), 'one AI settings place for the exercises')
   const old = buildSite({ ...a, embedsOnly: true }, { siteId: 's', now: 1, kitUrl: 'https://k.test/' }).files
   const oldHtml = Object.entries(old).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')

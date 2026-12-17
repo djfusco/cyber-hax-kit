@@ -1,26 +1,56 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/haxtheweb/lab-schema/main/schemas/hax-lab.schema.json",
-  "title": "HAX lab manifest",
-  "description": "The labs one origin offers, served at /.well-known/hax-lab.json. Rules JSON Schema can't express (the same-origin rule, unique ids, loopback addresses) are in scripts/rules.mjs. See SPEC.md, Tier 1.",
+  "$id": "https://raw.githubusercontent.com/haxtheweb/lab-schema/main/schemas/lab-supplier.schema.json",
+  "title": "Lab supplier file",
+  "description": "Who supplies labs and the labs it supplies. Served at /.well-known/lab-supplier.json on the supplier's own origin. Rules JSON Schema can't express (the same-origin rule, machineName, unique ids, default, loopback addresses) are in scripts/rules.mjs. See SPEC.md, Tier 1.",
   "type": "object",
-  "required": ["haxLab", "publisher", "labs"],
+  "required": ["labSupplier", "identity", "labs"],
   "additionalProperties": false,
   "properties": {
     "$schema": {
       "type": "string"
     },
-    "haxLab": {
-      "description": "Major version of the lab spec this manifest follows.",
+    "labSupplier": {
+      "description": "Major version of the lab spec this file follows.",
       "const": 1
     },
-    "publisher": {
-      "description": "Who runs this origin and answers for its labs.",
+    "identity": {
+      "description": "The supplier, shown as the heading its labs are grouped under. The same block as Kit and Waypoint suppliers.",
       "type": "object",
-      "required": ["name"],
+      "required": ["name", "machineName", "owner"],
       "additionalProperties": false,
       "properties": {
         "name": {
+          "description": "Display name people see.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/line"
+            },
+            {
+              "maxLength": 60
+            }
+          ]
+        },
+        "machineName": {
+          "description": "Stable identifier: the host name of the origin this file is served from (scripts/rules.mjs). A site refers to a lab as <machineName>#<id>.",
+          "$ref": "#/$defs/machineName"
+        },
+        "description": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/line"
+            },
+            {
+              "maxLength": 280
+            }
+          ]
+        },
+        "icon": {
+          "description": "Square logo, on the supplier's own origin.",
+          "$ref": "#/$defs/ownAddressOrNull"
+        },
+        "owner": {
+          "description": "The company, institution or person running the supplier.",
           "allOf": [
             {
               "$ref": "#/$defs/line"
@@ -30,13 +60,49 @@
             }
           ]
         },
+        "author": {
+          "description": "Who wrote this file, when it isn't the owner.",
+          "oneOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/line"
+                },
+                {
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "url": {
-          "$ref": "#/$defs/link"
+          "$ref": "#/$defs/linkOrNull"
+        },
+        "source": {
+          "description": "Where the supplier's code is published, when it is open.",
+          "$ref": "#/$defs/linkOrNull"
+        },
+        "terms": {
+          "$ref": "#/$defs/linkOrNull"
+        },
+        "privacy": {
+          "$ref": "#/$defs/linkOrNull"
+        },
+        "plans": {
+          "description": "Where its cost levels are explained. Never a price in this file.",
+          "$ref": "#/$defs/linkOrNull"
         }
       }
     },
+    "default": {
+      "description": "The lab a page saved without a lab id gets. It must be one of labs (scripts/rules.mjs).",
+      "$ref": "#/$defs/id"
+    },
     "labs": {
-      "description": "The labs on this origin. Each id is unique.",
+      "description": "The labs this supplier offers. Each id is unique.",
       "type": "array",
       "minItems": 1,
       "maxItems": 100,
@@ -53,13 +119,13 @@
       "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff][^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060\\u2066-\\u2069\\ufeff]*$"
     },
     "address": {
-      "description": "An https address, or http on this computer (localhost, 127.0.0.1, [::1]) for local work. No user name or password. scripts/rules.mjs allows the http form only in a manifest that is itself on this computer.",
+      "description": "An https address, or http on this computer (localhost, 127.0.0.1, [::1]) for local work. No user name or password. scripts/rules.mjs allows the http form only in a supplier file that is itself on this computer.",
       "type": "string",
       "maxLength": 2000,
       "pattern": "^(https://[^/?#@\\s\\\\]+|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?)([/?#][^\\s]*)?$"
     },
     "link": {
-      "description": "A reference link, such as an author's page or a license. It may point anywhere, because nothing is loaded from it.",
+      "description": "A reference link, such as the supplier's terms, an author's page or a license. It may point anywhere, because nothing is loaded from it.",
       "allOf": [
         {
           "$ref": "#/$defs/address"
@@ -69,14 +135,34 @@
         }
       ]
     },
+    "linkOrNull": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/link"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "ownAddress": {
-      "description": "An address the host loads. It must be on the manifest's own origin (scripts/rules.mjs).",
+      "description": "An address the lab block loads. It must be on the supplier's own origin (scripts/rules.mjs).",
       "allOf": [
         {
           "$ref": "#/$defs/address"
         },
         {
           "format": "uri"
+        }
+      ]
+    },
+    "ownAddressOrNull": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ownAddress"
+        },
+        {
+          "type": "null"
         }
       ]
     },
@@ -89,6 +175,11 @@
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "machineName": {
+      "description": "Lower case host name, as Kit and Waypoint suppliers use.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
     },
     "version": {
       "description": "A version, such as 1.2.0 or 2.0.0-beta.1. At most 40 characters, so a site can pin it.",
@@ -123,7 +214,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "Stable id, unique on this origin. A site stores it with the manifest's address.",
+          "description": "Stable id, unique within this supplier. A site refers to the lab as <supplier machineName>#<id>.",
           "$ref": "#/$defs/id"
         },
         "name": {
@@ -148,7 +239,7 @@
           ]
         },
         "icon": {
-          "description": "A square image, on the manifest's own origin.",
+          "description": "A square image, on the supplier's own origin.",
           "$ref": "#/$defs/ownAddress"
         },
         "author": {
@@ -197,11 +288,11 @@
           "$ref": "#/$defs/version"
         },
         "url": {
-          "description": "The current version's page, on the manifest's own origin.",
+          "description": "The current version's page, on the supplier's own origin.",
           "$ref": "#/$defs/ownAddress"
         },
         "versions": {
-          "description": "Where each version lives, with {version} in place of the version. After the version goes in, it must be on the manifest's own origin.",
+          "description": "Where each version lives, with {version} in place of the version. After the version goes in, it must be on the supplier's own origin.",
           "allOf": [
             {
               "$ref": "#/$defs/address"

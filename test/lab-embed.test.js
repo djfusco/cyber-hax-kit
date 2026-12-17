@@ -1,6 +1,7 @@
-// <lab-embed> (elements/lab-embed): manifest resolution, version pinning,
-// the origin checks, the iframe's sandbox and allow, the Tier 0 path, the
-// needs panel, "start without asking", and the events. The element's logic
+// <lab-embed> (elements/lab-embed), the lab block: supplier file resolution,
+// picking a lab by reference, approval, version pinning, the origin checks,
+// the iframe's sandbox and allow, the Tier 0 path, the needs panel, "start
+// without asking", the Workbench check, and the events. The element's logic
 // lives in plain modules (lib/resolve.js, lib/session.js, lib/panel.js), so
 // it runs here with fake windows; the element itself is checked in real
 // Chrome (elements/lab-embed/README.md, "The demo").
@@ -10,26 +11,35 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  ALLOW, ALLOW_LOCAL_AI, HEIGHT, MANIFEST_MAX, SANDBOX,
-  fetchManifest, frameAttributes, isManifestUrl, labUrl, mayStartWithoutAsking, needsOf, resolveLab, resolveManifest, resolvePlain, resolveTool, sizeOf,
+  ALLOW, ALLOW_LOCAL_AI, HEIGHT, SUPPLIER_MAX, SANDBOX,
+  fetchSupplier, frameAttributes, isSupplierUrl, labUrl, mayStartWithoutAsking, needsOf, resolveLab, resolveSupplier, resolvePlain, resolveTool, sizeOf,
 } from '../elements/lab-embed/lib/resolve.js'
+import { approvalFor, checkForWorkbench } from '../elements/lab-embed/lib/workbench.js'
 import { LabSession, mountFrame, pageContext } from '../elements/lab-embed/lib/session.js'
 import { needsPanel } from '../elements/lab-embed/lib/panel.js'
 import { EMBED_STRINGS as T } from '../elements/lab-embed/lib/strings.js'
 import { createLab } from '../labs/shared/hax-lab.js'
-import { NETWORK_MAX, validateManifest } from '../labs/shared/hax-lab-manifest.js'
+import { NETWORK_MAX, approvalOf, supplierSha256, validateSupplier } from '../labs/shared/lab-supplier.js'
 import { flush, makePair } from './_hax-lab-fakes.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SITE = 'https://site.example.edu'
 const LABS = 'https://labs.example.edu'
-const M = `${LABS}/.well-known/hax-lab.json`
-const manifest = (over = {}) => ({
-  haxLab: 0, id: 'ransomware-triage', name: 'Ransomware triage', version: '1.2.0',
+const M = `${LABS}/.well-known/lab-supplier.json`
+const D0 = `${LABS}/.well-known/hax-lab.json`
+const HOST = 'labs.example.edu'
+const R = (id) => `${HOST}#${id}`
+const labEntry = (over = {}) => ({
+  id: 'ransomware-triage', name: 'Ransomware triage', version: '1.2.0',
   url: `${LABS}/v1.2/ransomware/`, versions: `${LABS}/{version}/ransomware/`,
   size: { minHeight: 600, aspect: '16:9' }, needs: { network: ['self'], localAI: false, camera: false },
   protocol: [1], goals: [{ id: 'find-patient-zero', label: 'Find patient zero' }], ...over,
 })
+const identity = (machineName = HOST) => ({ name: 'Example labs', machineName, owner: 'Example' })
+/** A supplier file of one lab, served from `host`. */
+const manifest = (over = {}, host = HOST) => ({ labSupplier: 1, identity: identity(host), labs: [labEntry(over)] })
+/** The approval record for the one lab in a file, as the Workbench stores it. */
+const approvedOf = (file, ref = R(file.labs[0].id)) => JSON.stringify(approvalOf(ref, file.labs.find((l) => R(l.id) === ref) || file.labs[0], ''))
 const fetchJson = (body, status = 200) => {
   const calls = []
   const f = async (url, init) => {
@@ -44,18 +54,18 @@ const opts = (body, extra = {}) => ({ pageOrigin: SITE, fetchImpl: fetchJson(bod
 
 // ------------------------------------------------------------ resolution
 
-test('a manifest resolves to its own url, name, size and needs', async () => {
-  const r = await resolveLab({ manifest: M }, opts(manifest()))
+test('a supplier file resolves to its lab\'s own url, name, size and needs', async () => {
+  const r = await resolveLab({ supplier: M }, opts(manifest()))
   assert.equal(r.ok, true)
-  assert.deepEqual([r.mode, r.protocol, r.labUrl, r.labOrigin, r.name, r.version, r.minHeight, r.note], ['manifest', true, `${LABS}/v1.2/ransomware/`, LABS, 'Ransomware triage', '1.2.0', 600, ''])
+  assert.deepEqual([r.mode, r.protocol, r.labUrl, r.labOrigin, r.name, r.version, r.minHeight, r.note], ['supplier', true, `${LABS}/v1.2/ransomware/`, LABS, 'Ransomware triage', '1.2.0', 600, ''])
   assert.deepEqual(r.aspect, [16, 9])
   assert.deepEqual(r.goals, [{ id: 'find-patient-zero', label: 'Find patient zero' }])
   assert.equal(r.localAI, false)
 })
 
-test('the manifest is fetched without cookies or redirects', async () => {
+test('the supplier file is fetched without cookies or redirects', async () => {
   const f = fetchJson(manifest())
-  await resolveManifest(M, '', { pageOrigin: SITE, fetchImpl: f })
+  await resolveSupplier(M, '', { pageOrigin: SITE, fetchImpl: f })
   assert.equal(f.calls.length, 1)
   assert.equal(f.calls[0].url, M)
   assert.equal(f.calls[0].init.credentials, 'omit')
@@ -65,70 +75,72 @@ test('the manifest is fetched without cookies or redirects', async () => {
 })
 
 test('version pinning: through versions, the same version, or a note when there is no versions', async () => {
-  let r = await resolveLab({ manifest: M, version: '1.0.0' }, opts(manifest()))
+  let r = await resolveLab({ supplier: M, version: '1.0.0' }, opts(manifest()))
   assert.deepEqual([r.labUrl, r.version, r.note], [`${LABS}/1.0.0/ransomware/`, '1.0.0', ''])
-  r = await resolveLab({ manifest: M, version: '1.2.0' }, opts(manifest()))
+  r = await resolveLab({ supplier: M, version: '1.2.0' }, opts(manifest()))
   assert.equal(r.labUrl, `${LABS}/v1.2/ransomware/`, 'the current version uses url')
-  r = await resolveLab({ manifest: M, version: ' 1.0.0 ' }, opts(manifest()))
+  r = await resolveLab({ supplier: M, version: ' 1.0.0 ' }, opts(manifest()))
   assert.equal(r.version, '1.0.0', 'spaces around the version are ignored')
-  r = await resolveLab({ manifest: M, version: '1.0.0' }, opts(manifest({ versions: undefined })))
+  r = await resolveLab({ supplier: M, version: '1.0.0' }, opts(manifest({ versions: undefined })))
   assert.deepEqual([r.labUrl, r.version, r.note], [`${LABS}/v1.2/ransomware/`, '1.2.0', 'version-unavailable'])
 })
 
 test('version pinning: a bad version is refused before any fetch', async () => {
   for (const v of ['../../x', '1.0/../../', 'a b', '%2e%2e', '@evil.example', '#x', '?x', 'x'.repeat(41), '.hidden', '1.0.0:80', 'v1', 'latest', '1.0.0+build', '1.0', '1', `1.0.0-${'a'.repeat(35)}`, '1.0.0-']) {
-    const r = await resolveManifest(M, v, { pageOrigin: SITE, fetchImpl: noFetch })
+    const r = await resolveSupplier(M, v, { pageOrigin: SITE, fetchImpl: noFetch })
     assert.equal(r.error, 'version', v)
   }
 })
 
-test('version pinning: the versioned address is checked again for the manifest origin', async () => {
+test('version pinning: the versioned address is checked again for the supplier\'s origin', async () => {
   // a manifest whose versions template puts the version in the host name: it
-  // passes validateManifest with its own version, but a pinned version would
+  // passes validateSupplier with its own version, but a pinned version would
   // move the lab to another origin
   const at = 'https://v1.2.0.example.edu'
-  const m = manifest({ url: `${at}/lab/`, versions: 'https://v{version}.example.edu/lab/' })
-  const ok = await resolveManifest(`${at}/.well-known/hax-lab.json`, '1.2.0', { pageOrigin: SITE, fetchImpl: fetchJson(m) })
+  const m = manifest({ url: `${at}/lab/`, versions: 'https://v{version}.example.edu/lab/' }, 'v1.2.0.example.edu')
+  const ok = await resolveSupplier(`${at}/.well-known/lab-supplier.json`, '1.2.0', { pageOrigin: SITE, fetchImpl: fetchJson(m) })
   assert.equal(ok.ok, true)
-  const moved = await resolveManifest(`${at}/.well-known/hax-lab.json`, '1.0.0', { pageOrigin: SITE, fetchImpl: fetchJson(m) })
-  assert.equal(moved.error, 'manifest-invalid')
+  const moved = await resolveSupplier(`${at}/.well-known/lab-supplier.json`, '1.0.0', { pageOrigin: SITE, fetchImpl: fetchJson(m) })
+  assert.equal(moved.error, 'supplier-invalid')
 })
 
-test('a manifest whose addresses are on another origin is refused', async () => {
+test('a supplier file whose addresses are on another origin is refused', async () => {
   for (const over of [{ url: 'https://evil.example/' }, { versions: 'https://evil.example/{version}/' }, { icon: 'https://evil.example/i.svg' }]) {
-    assert.equal((await resolveLab({ manifest: M }, opts(manifest(over)))).error, 'manifest-invalid', JSON.stringify(over))
+    assert.equal((await resolveLab({ supplier: M }, opts(manifest(over)))).error, 'supplier-invalid', JSON.stringify(over))
   }
 })
 
-test('bad manifests: not JSON, too big, not found, not valid', async () => {
-  const err = async (body, status) => (await resolveLab({ manifest: M }, opts(body, { fetchImpl: fetchJson(body, status) }))).error
-  assert.equal(await err('not json'), 'manifest-fetch')
-  assert.equal(await err('<!doctype html><p>404</p>'), 'manifest-fetch')
-  assert.equal(await err('x'.repeat(MANIFEST_MAX + 1)), 'manifest-invalid')
-  assert.equal(await err({}, 404), 'manifest-fetch')
-  assert.equal(await err({ haxLab: 1 }), 'manifest-invalid')
-  assert.equal(await err([]), 'manifest-invalid')
-  assert.equal(await err('null'), 'manifest-invalid')
-  assert.equal(await err(manifest({ protocol: 'x' })), 'manifest-invalid')
-  assert.equal((await resolveLab({ manifest: M }, { pageOrigin: SITE, fetchImpl: async () => { throw new TypeError('redirect') } })).error, 'manifest-fetch')
+test('bad supplier files: not JSON, too big, not found, not valid', async () => {
+  const err = async (body, status) => (await resolveLab({ supplier: M }, opts(body, { fetchImpl: fetchJson(body, status) }))).error
+  assert.equal(await err('not json'), 'supplier-fetch')
+  assert.equal(await err('<!doctype html><p>404</p>'), 'supplier-fetch')
+  assert.equal(await err('x'.repeat(SUPPLIER_MAX + 1)), 'supplier-invalid')
+  assert.equal(await err({}, 404), 'supplier-fetch')
+  assert.equal(await err({ labSupplier: 1 }), 'supplier-invalid')
+  assert.equal(await err({ haxLab: 1, publisher: { name: 'P' }, labs: manifest().labs }), 'supplier-invalid', 'the shape before version 1')
+  assert.equal(await err(manifest({}, 'other.example.edu')), 'supplier-invalid', 'a machineName that is not the serving host')
+  assert.equal(await err([]), 'supplier-invalid')
+  assert.equal(await err('null'), 'supplier-invalid')
+  assert.equal(await err(manifest({ protocol: 'x' })), 'supplier-invalid')
+  assert.equal((await resolveLab({ supplier: M }, { pageOrigin: SITE, fetchImpl: async () => { throw new TypeError('redirect') } })).error, 'supplier-fetch')
 })
 
 test('the size cap holds while reading: a big Content-Length or a long stream is cut off', async () => {
-  const big = await fetchManifest(M, { fetchImpl: async () => ({ ok: true, headers: new Map([['content-length', String(10 * 1024 * 1024)]]), text: async () => { throw new Error('should not read') } }) })
-  assert.equal(big.error, 'manifest-invalid')
+  const big = await fetchSupplier(M, { fetchImpl: async () => ({ ok: true, headers: new Map([['content-length', String(10 * 1024 * 1024)]]), text: async () => { throw new Error('should not read') } }) })
+  assert.equal(big.error, 'supplier-invalid')
   let reads = 0
   let cancelled = false
   const chunk = new TextEncoder().encode('x'.repeat(16 * 1024))
   const stream = { getReader: () => ({ read: async () => { reads++; return { done: false, value: chunk } }, cancel: async () => { cancelled = true } }) }
-  const r = await fetchManifest(M, { fetchImpl: async () => ({ ok: true, headers: new Map(), body: stream }) })
-  assert.equal(r.error, 'manifest-invalid')
-  assert.ok(reads <= Math.ceil(MANIFEST_MAX / chunk.length) + 1 && cancelled, `stopped after ${reads} reads`)
+  const r = await fetchSupplier(M, { fetchImpl: async () => ({ ok: true, headers: new Map(), body: stream }) })
+  assert.equal(r.error, 'supplier-invalid')
+  assert.ok(reads <= Math.ceil(SUPPLIER_MAX / chunk.length) + 1 && cancelled, `stopped after ${reads} reads`)
 })
 
-test('a manifest that never answers times out', async () => {
+test('a supplier file that never answers times out', async () => {
   const hang = (url, init) => new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))))
-  const r = await fetchManifest(M, { fetchImpl: hang, timeoutMs: 20 })
-  assert.equal(r.error, 'manifest-fetch')
+  const r = await fetchSupplier(M, { fetchImpl: hang, timeoutMs: 20 })
+  assert.equal(r.error, 'supplier-fetch')
 })
 
 test('size: minHeight is capped and a zero or silly aspect is ignored', () => {
@@ -142,10 +154,11 @@ test('size: minHeight is capped and a zero or silly aspect is ignored', () => {
 
 // ---------------------------------------------------------- origin checks
 
-test('a lab on the page\'s own origin is refused, as a manifest, a plain src or a fallback', async () => {
-  assert.equal((await resolveLab({ manifest: `${SITE}/.well-known/hax-lab.json` }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'same-origin')
+test('a lab on the page\'s own origin is refused, as a supplier file, a plain src or a fallback', async () => {
+  assert.equal((await resolveLab({ supplier: `${SITE}/.well-known/lab-supplier.json` }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'same-origin')
+  assert.equal((await resolveLab({ supplier: `${SITE}/.well-known/hax-lab.json` }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'same-origin')
   assert.equal((await resolveLab({ src: `${SITE}/labs/soc/` }, { pageOrigin: SITE })).error, 'same-origin')
-  const r = await resolveLab({ manifest: `${SITE}/.well-known/hax-lab.json`, src: `${SITE}/labs/soc/` }, { pageOrigin: SITE, fetchImpl: noFetch })
+  const r = await resolveLab({ supplier: `${SITE}/.well-known/lab-supplier.json`, src: `${SITE}/labs/soc/` }, { pageOrigin: SITE, fetchImpl: noFetch })
   assert.equal(r.ok, false)
   assert.equal(r.error, 'same-origin')
 })
@@ -159,7 +172,7 @@ test('only https (or http on localhost) addresses: no blob:, data:, javascript:,
   for (const u of bad) {
     assert.equal(labUrl(u), null, u)
     assert.equal((await resolveLab({ src: u }, { pageOrigin: SITE })).error, 'bad-url', u)
-    assert.equal((await resolveLab({ manifest: u }, { pageOrigin: SITE, fetchImpl: noFetch })).ok, false, u)
+    assert.equal((await resolveLab({ supplier: u }, { pageOrigin: SITE, fetchImpl: noFetch })).ok, false, u)
   }
   const local = { pageOrigin: 'http://localhost:8130' }
   assert.ok(labUrl('http://localhost:5173/x', local) && labUrl('http://127.0.0.1:5173/x', local) && labUrl('http://[::1]:8080/', local))
@@ -167,14 +180,14 @@ test('only https (or http on localhost) addresses: no blob:, data:, javascript:,
 
 test('http on this computer only from a page on this computer', async () => {
   const L = 'http://127.0.0.1:5173'
-  const m = manifest({ url: `${L}/labs/soc/`, versions: undefined })
+  const m = manifest({ url: `${L}/labs/soc/`, versions: undefined }, '127.0.0.1')
   for (const page of [SITE, 'https://localhost.example.edu', '', 'null']) {
     assert.equal(labUrl(`${L}/x`, { pageOrigin: page }), null, page)
-    assert.equal((await resolveLab({ manifest: `${L}/.well-known/hax-lab.json` }, { pageOrigin: page, fetchImpl: noFetch })).error, 'bad-url', page)
+    assert.equal((await resolveLab({ supplier: `${L}/.well-known/lab-supplier.json` }, { pageOrigin: page, fetchImpl: noFetch })).error, 'bad-url', page)
     assert.equal((await resolveLab({ src: `${L}/labs/soc/` }, { pageOrigin: page })).error, 'bad-url', page)
   }
   for (const page of ['http://localhost:8130', 'https://localhost:8443', 'http://127.0.0.1:8080', 'http://[::1]:8000']) {
-    const r = await resolveLab({ manifest: `${L}/.well-known/hax-lab.json` }, { pageOrigin: page, fetchImpl: fetchJson(m) })
+    const r = await resolveLab({ supplier: `${L}/.well-known/lab-supplier.json` }, { pageOrigin: page, fetchImpl: fetchJson(m) })
     assert.deepEqual([r.ok, r.labOrigin], [true, L], page)
   }
   // https labs are fine from a local page too
@@ -183,17 +196,19 @@ test('http on this computer only from a page on this computer', async () => {
 
 test('needs.network lists at most 20 entries', async () => {
   const many = (n) => manifest({ needs: { network: ['self', ...Array.from({ length: n - 1 }, (_, i) => `https://h${i}.example.org`)] } })
-  assert.equal(validateManifest(many(20), M).ok, true)
+  assert.equal(validateSupplier(many(20), M).ok, true)
   assert.equal(NETWORK_MAX, 20)
-  const v = validateManifest(many(21), M)
+  const v = validateSupplier(many(21), M)
   assert.equal(v.ok, false)
   assert.match(v.errors.join(' '), /at most 20/)
-  assert.equal((await resolveLab({ manifest: M }, opts(many(21)))).error, 'manifest-invalid')
+  assert.equal((await resolveLab({ supplier: M }, opts(many(21)))).error, 'supplier-invalid')
 })
 
-test('a manifest address must end in /.well-known/hax-lab.json', async () => {
-  assert.equal((await resolveLab({ manifest: `${LABS}/hax-lab.json` }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'manifest-url')
-  assert.ok(isManifestUrl(M) && !isManifestUrl(`${LABS}/x`) && !isManifestUrl(`blob:${M}`))
+test('a supplier file address must end in /.well-known/lab-supplier.json (or draft 0\'s /.well-known/hax-lab.json)', async () => {
+  for (const p of ['/hax-lab.json', '/lab-supplier.json', '/.well-known/kit-supplier.json', '/.well-known/lab-supplier.json/x']) {
+    assert.equal((await resolveLab({ supplier: `${LABS}${p}` }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'supplier-url', p)
+  }
+  assert.ok(isSupplierUrl(M) && isSupplierUrl(D0) && !isSupplierUrl(`${LABS}/x`) && !isSupplierUrl(`blob:${M}`))
 })
 
 // ---------------------------------------------------------------- Tier 0
@@ -208,110 +223,216 @@ test('Tier 0: a plain src never fetches, never speaks the protocol and never get
   assert.equal(a.sandbox, SANDBOX)
 })
 
-test('Tier 0 fallback: when the manifest fails, a plain src is used, and says why', async () => {
-  const r = await resolveLab({ manifest: M, src: `${LABS}/soc/` }, opts({}, { fetchImpl: fetchJson({}, 500) }))
-  assert.deepEqual([r.ok, r.mode, r.fallbackFrom, r.protocol], [true, 'plain', 'manifest-fetch', false])
-  const bad = await resolveLab({ manifest: M, src: `${LABS}/soc/` }, opts(manifest({ url: 'https://evil.example/' })))
-  assert.equal(bad.fallbackFrom, 'manifest-invalid')
-  const none = await resolveLab({ manifest: M }, opts({}, { fetchImpl: fetchJson({}, 500) }))
+test('Tier 0 fallback: when the supplier file fails, a plain src is used, and says why', async () => {
+  const r = await resolveLab({ supplier: M, src: `${LABS}/soc/` }, opts({}, { fetchImpl: fetchJson({}, 500) }))
+  assert.deepEqual([r.ok, r.mode, r.fallbackFrom, r.protocol], [true, 'plain', 'supplier-fetch', false])
+  const bad = await resolveLab({ supplier: M, src: `${LABS}/soc/` }, opts(manifest({ url: 'https://evil.example/' })))
+  assert.equal(bad.fallbackFrom, 'supplier-invalid')
+  const none = await resolveLab({ supplier: M }, opts({}, { fetchImpl: fetchJson({}, 500) }))
   assert.equal(none.ok, false, 'no src: no fallback')
-  const both = await resolveLab({ manifest: M, src: 'javascript:alert(1)' }, opts({}, { fetchImpl: fetchJson({}, 500) }))
-  assert.deepEqual([both.ok, both.error, both.manifestError], [false, 'bad-url', 'manifest-fetch'])
+  const both = await resolveLab({ supplier: M, src: 'javascript:alert(1)' }, opts({}, { fetchImpl: fetchJson({}, 500) }))
+  assert.deepEqual([both.ok, both.error, both.supplierError], [false, 'bad-url', 'supplier-fetch'])
   assert.equal((await resolveLab({}, {})).error, 'no-lab')
 })
 
-test('<cyber-lab tool>: a manifest address is Tier 1, any other address Tier 0', async () => {
-  assert.equal((await resolveTool(M, '', opts(manifest()))).mode, 'manifest')
+test('<cyber-lab tool>: a supplier file address is Tier 1, any other address Tier 0', async () => {
+  assert.equal((await resolveTool(M, '', opts(manifest()))).mode, 'supplier')
+  assert.equal((await resolveTool(D0, '', opts({ haxLab: 0, ...labEntry() }))).mode, 'supplier')
   assert.equal((await resolveTool(`${LABS}/soc/`, '', { pageOrigin: SITE, fetchImpl: noFetch })).mode, 'plain')
 })
 
-// --------------------------------------------- list manifests (version 1)
+// -------------------------------------------------- picking a lab (version 1)
 
-// one origin, several labs: `lab` picks one, and every rule is about that entry
-const entry = (id, over = {}) => {
-  const { haxLab, ...m } = manifest({ id, name: `Lab ${id}`, url: `${LABS}/v1.2/${id}/`, versions: `${LABS}/{version}/${id}/`, ...over })
-  return m
-}
-const listOf = (labs, over = {}) => ({ haxLab: 1, publisher: { name: 'Example labs', url: 'https://example.edu/' }, labs, ...over })
-const two = (a = {}, b = {}) => listOf([entry('ransomware', a), entry('phishing', b)])
+// one origin, several labs: `lab` is the <machineName>#<id> reference, and every rule is about that entry
+const entry = (id, over = {}) => labEntry({ id, name: `Lab ${id}`, url: `${LABS}/v1.2/${id}/`, versions: `${LABS}/{version}/${id}/`, ...over })
+const listOf = (labs, over = {}, host = HOST) => ({ labSupplier: 1, identity: { ...identity(host), url: 'https://example.edu/' }, labs, ...over })
+const two = (a = {}, b = {}, top = {}) => listOf([entry('ransomware', a), entry('phishing', b)], top)
 
-test('a list manifest: lab names the entry; its own url, name, goals and needs are used', async () => {
+test('a reference names the lab; its own url, name, goals and needs are used', async () => {
   const body = two({}, { name: 'Phishing', needs: { network: ['self', 'https://ai.example'], localAI: true }, goals: [{ id: 'spot', label: 'Spot it' }] })
-  const r = await resolveLab({ manifest: M, lab: 'phishing' }, opts(body))
-  assert.deepEqual([r.ok, r.mode, r.lab, r.labUrl, r.name, r.localAI], [true, 'manifest', 'phishing', `${LABS}/v1.2/phishing/`, 'Phishing', true])
+  const r = await resolveLab({ supplier: M, lab: R('phishing') }, opts(body))
+  assert.deepEqual([r.ok, r.mode, r.lab, r.ref, r.labUrl, r.name, r.localAI], [true, 'supplier', 'phishing', R('phishing'), `${LABS}/v1.2/phishing/`, 'Phishing', true])
+  assert.deepEqual([r.supplierName, r.machineName, r.draft0], ['Example labs', HOST, false])
   assert.deepEqual(r.goals, [{ id: 'spot', label: 'Spot it' }])
   assert.deepEqual(needsOf(r).others, ['https://ai.example'])
-  const a = await resolveLab({ manifest: M, lab: 'ransomware' }, opts(body))
+  const a = await resolveLab({ supplier: M, lab: R('ransomware') }, opts(body))
   assert.deepEqual([a.lab, a.labUrl, a.localAI], ['ransomware', `${LABS}/v1.2/ransomware/`, false])
 })
 
-test('a list manifest: lab is needed when more than one is listed, and must be listed', async () => {
-  const err = async (lab, body = two()) => (await resolveLab({ manifest: M, lab }, opts(body))).error
+test('picking a lab: no id gets the default; with none, only one lab; a reference must match the supplier', async () => {
+  const err = async (lab, body = two()) => (await resolveLab({ supplier: M, lab }, opts(body))).error
   assert.equal(await err(''), 'lab-needed')
   assert.equal(await err('   '), 'lab-needed')
-  assert.equal(await err('nope'), 'lab-unknown')
-  assert.equal(await err('__proto__'), 'lab-unknown')
-  assert.equal(await err('Phishing'), 'lab-unknown', 'ids are exact')
+  assert.equal(await err(R('nope')), 'lab-unknown')
+  assert.equal(await err(R('__proto__')), 'lab-unknown')
+  assert.equal(await err(R('Phishing')), 'lab-unknown', 'ids are exact')
+  // a page saved without an id gets the supplier's default, and only that
+  assert.equal((await resolveLab({ supplier: M }, opts(two({}, {}, { default: 'phishing' })))).ref, R('phishing'))
+  assert.equal((await resolveLab({ supplier: M, lab: R('ransomware') }, opts(two({}, {}, { default: 'phishing' })))).lab, 'ransomware')
+  // the reference names this supplier, or the lab is refused: never a guess
+  assert.equal(await err('other.example.edu#phishing'), 'lab-other-supplier')
+  assert.equal(await err('phishing'), 'lab-unknown', 'a bare id is not a version 1 reference')
   // with one lab listed, lab may be left out; a wrong one is still refused
-  assert.equal((await resolveLab({ manifest: M }, opts(listOf([entry('only')])))).lab, 'only')
-  assert.equal(await err('other', listOf([entry('only')])), 'lab-unknown')
-  // a malformed id is refused before any fetch
-  assert.equal((await resolveLab({ manifest: M, lab: '../x' }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'lab-unknown')
-  // a duplicate id fails the whole manifest
-  assert.equal(await err('ransomware', listOf([entry('ransomware'), entry('ransomware')])), 'manifest-invalid')
-  // too many labs
-  assert.equal(await err('l-0', listOf(Array.from({ length: 101 }, (_, i) => entry(`l-${i}`, { goals: [] })))), 'manifest-invalid')
+  assert.equal((await resolveLab({ supplier: M }, opts(listOf([entry('only')])))).lab, 'only')
+  assert.equal(await err(R('other'), listOf([entry('only')])), 'lab-unknown')
+  // a malformed reference is refused before any fetch
+  for (const bad of ['../x', 'a#b#c', 'Labs.example.edu#x', '#x']) assert.equal((await resolveLab({ supplier: M, lab: bad }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'lab-unknown', bad)
+  // a duplicate id fails the whole file
+  assert.equal(await err(R('ransomware'), listOf([entry('ransomware'), entry('ransomware')])), 'supplier-invalid')
+  // too many labs; a default that isn't listed
+  assert.equal(await err(R('l-0'), listOf(Array.from({ length: 101 }, (_, i) => entry(`l-${i}`, { goals: [] })))), 'supplier-invalid')
+  assert.equal(await err('', two({}, {}, { default: 'nope' })), 'supplier-invalid')
   // and these errors fall back to a plain src, saying why
-  const fb = await resolveLab({ manifest: M, lab: 'nope', src: `${LABS}/plain/` }, opts(two()))
+  const fb = await resolveLab({ supplier: M, lab: R('nope'), src: `${LABS}/plain/` }, opts(two()))
   assert.deepEqual([fb.mode, fb.fallbackFrom, fb.protocol], ['plain', 'lab-unknown', false])
-  assert.ok(T['error-lab-needed'] && T['error-lab-unknown'])
+  assert.ok(T['error-lab-needed'] && T['error-lab-unknown'] && T['error-lab-other-supplier'])
 })
 
-test('a list manifest: version pinning uses the chosen entry\'s versions', async () => {
+test('version pinning uses the chosen lab\'s versions', async () => {
   const body = two({ versions: undefined }, {})
-  const p = await resolveLab({ manifest: M, lab: 'phishing', version: '1.0.0' }, opts(body))
+  const p = await resolveLab({ supplier: M, lab: R('phishing'), version: '1.0.0' }, opts(body))
   assert.deepEqual([p.labUrl, p.version, p.currentVersion, p.note], [`${LABS}/1.0.0/phishing/`, '1.0.0', '1.2.0', ''])
-  const r = await resolveLab({ manifest: M, lab: 'ransomware', version: '1.0.0' }, opts(body))
+  const r = await resolveLab({ supplier: M, lab: R('ransomware'), version: '1.0.0' }, opts(body))
   assert.deepEqual([r.labUrl, r.version, r.note], [`${LABS}/v1.2/ransomware/`, '1.2.0', 'version-unavailable'], 'no versions on this entry')
 })
 
-test('a list manifest: any entry off the origin fails the manifest; reference links may be anywhere', async () => {
+test('any lab off the origin fails the supplier file; reference links may be anywhere', async () => {
   for (const over of [{ url: 'https://evil.example/x/' }, { icon: 'https://cdn.example/i.svg' }, { versions: 'https://evil.example/{version}/' }]) {
     // even when the page asks for the other, good, lab
-    assert.equal((await resolveLab({ manifest: M, lab: 'ransomware' }, opts(two({}, over)))).error, 'manifest-invalid', JSON.stringify(over))
+    assert.equal((await resolveLab({ supplier: M, lab: R('ransomware') }, opts(two({}, over)))).error, 'supplier-invalid', JSON.stringify(over))
   }
   const refs = two({ license: { id: 'CC-BY-4.0', url: 'https://creativecommons.org/licenses/by/4.0/' }, author: { name: 'Jane', url: 'https://jane.example/' } })
-  assert.equal((await resolveLab({ manifest: M, lab: 'ransomware' }, opts(refs))).ok, true)
+  assert.equal((await resolveLab({ supplier: M, lab: R('ransomware') }, opts(refs))).ok, true)
 })
 
-test('a list manifest: start without asking and the loopback rule apply to the chosen entry', async () => {
+test('start without asking and the loopback rule apply to the chosen lab', async () => {
   const body = two({}, { needs: { network: ['self'], localAI: true } })
-  assert.equal(mayStartWithoutAsking(await resolveLab({ manifest: M, lab: 'ransomware' }, opts(body)), true), true)
-  assert.equal(mayStartWithoutAsking(await resolveLab({ manifest: M, lab: 'phishing' }, opts(body)), true), false)
-  assert.equal(mayStartWithoutAsking(await resolveLab({ manifest: M, lab: 'ransomware', version: '1.0.0' }, opts(body)), true), false, 'a pinned other version asks')
+  const go = async (id, version = '') => mayStartWithoutAsking(await resolveLab({ supplier: M, lab: R(id), version, approved: approvedOf(body, R(id)) }, opts(body)), true)
+  assert.equal(await go('ransomware'), true)
+  assert.equal(await go('phishing'), false)
+  assert.equal(await go('ransomware', '1.0.0'), false, 'a pinned other version asks')
   const L = 'http://127.0.0.1:5173'
-  const local = listOf([entry('soc', { url: `${L}/labs/soc/`, versions: undefined })])
-  assert.equal((await resolveLab({ manifest: `${L}/.well-known/hax-lab.json`, lab: 'soc' }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'bad-url', 'a published page never reaches this computer')
-  const ok = await resolveLab({ manifest: `${L}/.well-known/hax-lab.json`, lab: 'soc' }, { pageOrigin: 'http://localhost:8130', fetchImpl: fetchJson(local) })
+  const local = listOf([entry('soc', { url: `${L}/labs/soc/`, versions: undefined })], {}, '127.0.0.1')
+  assert.equal((await resolveLab({ supplier: `${L}/.well-known/lab-supplier.json`, lab: '127.0.0.1#soc' }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'bad-url', 'a published page never reaches this computer')
+  const ok = await resolveLab({ supplier: `${L}/.well-known/lab-supplier.json`, lab: '127.0.0.1#soc' }, { pageOrigin: 'http://localhost:8130', fetchImpl: fetchJson(local) })
   assert.deepEqual([ok.ok, ok.labOrigin, ok.lab], [true, L, 'soc'])
 })
 
-test('a draft-0 manifest still resolves, with or without its lab id', async () => {
-  const old = manifest()
-  assert.equal((await resolveLab({ manifest: M }, opts(old))).lab, 'ransomware-triage')
-  assert.equal((await resolveLab({ manifest: M, lab: 'ransomware-triage' }, opts(old))).ok, true)
-  assert.equal((await resolveLab({ manifest: M, lab: 'soc' }, opts(old))).error, 'lab-unknown')
+test('a draft 0 file still resolves at its old address, with its id, its full reference or none', async () => {
+  const old = { haxLab: 0, ...labEntry() }
+  const r = await resolveLab({ supplier: D0 }, opts(old))
+  assert.deepEqual([r.ok, r.lab, r.ref, r.draft0, r.machineName], [true, 'ransomware-triage', R('ransomware-triage'), true, HOST])
+  assert.equal((await resolveLab({ supplier: D0, lab: 'ransomware-triage' }, opts(old))).ok, true)
+  assert.equal((await resolveLab({ supplier: D0, lab: R('ransomware-triage') }, opts(old))).ok, true)
+  assert.equal((await resolveLab({ supplier: D0, lab: 'soc' }, opts(old))).error, 'lab-unknown')
+  assert.equal((await resolveLab({ supplier: D0, lab: 'evil.example#ransomware-triage' }, opts(old))).error, 'lab-other-supplier')
+  // only draft 0 there: the version 1 shape, or the list the Kit served before the spec merged, is refused
+  assert.equal((await resolveLab({ supplier: D0 }, opts(manifest()))).error, 'supplier-invalid')
+  assert.equal((await resolveLab({ supplier: D0 }, opts({ haxLab: 1, publisher: { name: 'P' }, labs: [labEntry()] }))).error, 'supplier-invalid')
+  // and draft 0 never at the new address
+  assert.equal((await resolveLab({ supplier: M }, opts(old))).error, 'supplier-invalid')
+  // the same rules: a lab off its origin is refused
+  assert.equal((await resolveLab({ supplier: D0 }, opts({ ...old, url: 'https://evil.example/' }))).error, 'supplier-invalid')
 })
 
 test('the session passes lab through, and <cyber-lab tool-lab> reaches resolveTool', async () => {
   const pair = makePair()
   const { s } = session(pair, fetchJson(two()))
-  assert.equal((await s.resolve({ manifest: M, lab: 'phishing' })).resolved.lab, 'phishing')
-  assert.equal((await s.resolve({ manifest: M })).error, 'lab-needed')
-  assert.equal((await resolveTool(M, '', { lab: 'phishing', ...opts(two()) })).lab, 'phishing')
+  assert.equal((await s.resolve({ supplier: M, lab: R('phishing') })).resolved.lab, 'phishing')
+  assert.equal((await s.resolve({ supplier: M })).error, 'lab-needed')
+  assert.equal((await resolveTool(M, '', { lab: R('phishing'), ...opts(two()) })).lab, 'phishing')
   assert.equal((await resolveTool(M, '', opts(two()))).error, 'lab-needed')
-  // a plain tool address ignores lab: Tier 0 has no manifest to pick from
-  assert.equal((await resolveTool(`${LABS}/x/`, '', { lab: 'phishing', pageOrigin: SITE, fetchImpl: noFetch })).mode, 'plain')
+  // a plain tool address ignores lab: Tier 0 has no supplier file to pick from
+  assert.equal((await resolveTool(`${LABS}/x/`, '', { lab: R('phishing'), pageOrigin: SITE, fetchImpl: noFetch })).mode, 'plain')
+})
+
+// ------------------------------------------------------------- approval
+
+test('a published page does not load a lab that now needs more than was approved', async () => {
+  const was = manifest({ needs: { network: ['self', 'https://ai.example'] } })
+  const approved = approvedOf(was)
+  const at = async (needs, extra = {}) => resolveLab({ supplier: M, lab: R('ransomware-triage'), approved, ...extra }, opts(manifest({ needs })))
+  // the same, or less: it loads, approved
+  for (const needs of [{ network: ['self', 'https://ai.example'] }, { network: ['self'] }, { network: [LABS] }]) {
+    const r = await at(needs)
+    assert.deepEqual([r.ok, r.approvedOk], [true, true], JSON.stringify(needs))
+  }
+  // more: refused, and never shown as a plain embed instead
+  for (const needs of [{ network: ['self', 'https://ai.example', 'https://new.example'] }, { network: ['self'], localAI: true }, { network: ['self'], camera: true }, { localAI: false }, undefined]) {
+    const r = await at(needs, { src: `${LABS}/plain/` })
+    assert.deepEqual([r.ok, r.error], [false, 'lab-changed'], JSON.stringify(needs))
+  }
+  assert.match(T['error-lab-changed'], /changed since the page’s author chose it/)
+  // a record for another lab, or none, or a broken one: the lab loads, but always asks
+  for (const other of ['', 'x', approvedOf(was, R('other')), JSON.stringify({ lab: R('ransomware-triage'), needs: 'all' })]) {
+    const r = await resolveLab({ supplier: M, lab: R('ransomware-triage'), approved: other }, opts(manifest({ needs: { network: ['self'], localAI: true } })))
+    assert.deepEqual([r.ok, r.approvedOk], [true, false], other)
+    assert.equal(mayStartWithoutAsking(r, true), false)
+  }
+  // a page saved without an id: the record names the lab it was for, the default
+  const d = await resolveLab({ supplier: M, approved }, opts(manifest({ needs: { network: ['self'], camera: true } })))
+  assert.equal(d.error, 'lab-changed')
+})
+
+test('the Workbench: the supplier, each lab\'s tags and needs, and approve again when needs grow', async () => {
+  const body = two({ needs: { network: ['self'] }, cost: 'free' }, { needs: { network: ['self', 'https://ai.example'], localAI: true }, cost: 'paid' }, { default: 'ransomware', identity: { ...identity(), plans: 'https://example.edu/plans' } })
+  const check = (settings, file = body) => checkForWorkbench({ supplier: M, ...settings }, { pageOrigin: SITE, fetchImpl: fetchJson(file) })
+  const c = await check({})
+  assert.equal(c.ok, true)
+  assert.deepEqual([c.supplier, c.moved, c.identity, c.origin, c.chosen, c.status], [M, false, { name: 'Example labs', machineName: HOST, plans: 'https://example.edu/plans' }, LABS, R('ransomware'), 'new'])
+  assert.equal(c.sha256, await supplierSha256(body))
+  assert.deepEqual(c.labs.map((l) => [l.ref, l.tags, l.cost]), [[R('ransomware'), ['progress', 'own-origin'], 'free'], [R('phishing'), ['progress', 'computer'], 'paid']])
+  // approving stores the reference, the address and the record
+  const a = approvalFor(c, R('phishing'))
+  assert.deepEqual([a.supplier, a.lab], [M, R('phishing')])
+  assert.deepEqual(JSON.parse(a.approved), { lab: R('phishing'), sha256: c.sha256, needs: { network: ['self', 'https://ai.example'], localAI: true }, protocol: [1] })
+  assert.equal(approvalFor(c, R('nope')), null)
+  assert.equal(approvalFor(c, 'other.example.edu#phishing'), null)
+  // checked again with nothing new: approved, nothing to do
+  const same = await check({ lab: a.lab, approved: a.approved })
+  assert.deepEqual([same.chosen, same.status, same.changes, same.refresh], [R('phishing'), 'approved', [], false])
+  // the file changed, but this lab asks for less: approved, and the record is brought up to date
+  const less = two({}, { needs: { network: ['self'] } }, { default: 'ransomware' })
+  const narrowed = await check({ lab: a.lab, approved: a.approved }, less)
+  assert.deepEqual([narrowed.status, narrowed.refresh], ['approved', true])
+  // it asks for more: approve again, with what changed
+  const more = two({}, { needs: { network: ['self', 'https://ai.example', 'https://new.example'], localAI: true, camera: true } }, { default: 'ransomware' })
+  const grew = await check({ lab: a.lab, approved: a.approved }, more)
+  assert.equal(grew.status, 'grew')
+  assert.deepEqual(grew.changes, [{ what: 'network', origin: 'https://new.example' }, { what: 'camera' }])
+  // protocol coming to include 1 is more too
+  const quiet = two({}, { protocol: [2], needs: { network: ['self'] } })
+  const q = approvalFor(await check({ lab: R('phishing') }, quiet), R('phishing'))
+  const talks = await check({ lab: q.lab, approved: q.approved }, two({}, { needs: { network: ['self'] } }))
+  assert.deepEqual(talks.changes, [{ what: 'protocol' }])
+  // two labs and no default: the author chooses
+  const pick = await check({}, two())
+  assert.deepEqual([pick.chosen, pick.chosenError, pick.labs.length], ['', 'lab-needed', 2])
+  // problems are reported, never thrown
+  assert.equal((await check({}, { nope: 1 })).error, 'supplier-invalid')
+  assert.equal((await checkForWorkbench({ supplier: 'javascript:alert(1)' }, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'bad-url')
+  assert.equal((await checkForWorkbench({}, { pageOrigin: SITE, fetchImpl: noFetch })).error, 'no-lab')
+})
+
+test('the Workbench moves a draft 0 page to its origin\'s version 1 file when that lists the same lab', async () => {
+  const v1 = listOf([entry('soc')], { default: 'soc' })
+  const d0 = { haxLab: 0, ...entry('soc') }
+  const files = (v1ok) => async (url) => {
+    const body = url === M ? (v1ok ? v1 : null) : url === D0 ? d0 : null
+    return { ok: body !== null, status: body ? 200 : 404, headers: new Map(), text: async () => JSON.stringify(body) }
+  }
+  const c = await checkForWorkbench({ supplier: D0, lab: 'soc' }, { pageOrigin: SITE, fetchImpl: files(true) })
+  assert.deepEqual([c.supplier, c.moved, c.chosen, c.draft0], [M, true, R('soc'), false])
+  const a = approvalFor(c, c.chosen)
+  assert.deepEqual([a.supplier, a.lab], [M, R('soc')])
+  // a page with no id gets the default there too
+  assert.equal((await checkForWorkbench({ supplier: D0 }, { pageOrigin: SITE, fetchImpl: files(true) })).chosen, R('soc'))
+  // no version 1 file: the draft 0 file is used, as it is
+  const old = await checkForWorkbench({ supplier: D0, lab: 'soc' }, { pageOrigin: SITE, fetchImpl: files(false) })
+  assert.deepEqual([old.supplier, old.moved, old.chosen, old.draft0], [D0, false, R('soc'), true])
+  // a version 1 file that doesn't list the page's lab: not moved
+  const other = await checkForWorkbench({ supplier: D0, lab: 'soc' }, { pageOrigin: SITE, fetchImpl: async (url) => ({ ok: true, headers: new Map(), text: async () => JSON.stringify(url === M ? listOf([entry('else')]) : d0) }) })
+  assert.deepEqual([other.supplier, other.moved], [D0, false])
 })
 
 // ------------------------------------------------------- sandbox and allow
@@ -330,7 +451,7 @@ test('the frame: the iframe-loader sandbox, our origin in hax-lab-host, local ne
   const dflt = frameAttributes({ labUrl: `${LABS}/`, hostOrigin: SITE, title: '', localAI: true })
   assert.deepEqual([new URL(dflt.src).searchParams.has('hax-lab-host'), dflt.allow], [false, ALLOW], 'without protocol: true it is Tier 0')
   for (const [needs, want] of [[{ localAI: true }, ALLOW_LOCAL_AI], [{ localAI: false }, ALLOW], [undefined, ALLOW]]) {
-    const r = await resolveLab({ manifest: M }, opts(manifest({ needs })))
+    const r = await resolveLab({ supplier: M }, opts(manifest({ needs })))
     assert.equal(frameAttributes({ labUrl: r.labUrl, hostOrigin: SITE, title: '', localAI: r.localAI, protocol: true }).allow, want, JSON.stringify(needs))
   }
 })
@@ -350,7 +471,7 @@ const fakeBox = () => ({ kids: [], replaceChildren(...k) { this.kids = k } })
 
 test('mountFrame: Tier 1 connects before the frame loads; Tier 0 adds no listener at all', async () => {
   const pair = makePair()
-  const r1 = await resolveLab({ manifest: M }, opts(manifest({ needs: { localAI: true } })))
+  const r1 = await resolveLab({ supplier: M }, opts(manifest({ needs: { localAI: true } })))
   const box = fakeBox()
   const { iframe, connection } = mountFrame(box, r1, { title: 'Lab', win: pair.host, doc: fakeDoc(pair) })
   assert.ok(connection)
@@ -374,9 +495,9 @@ test('mountFrame: Tier 1 connects before the frame loads; Tier 0 adds no listene
   assert.ok(m0.iframe.hasAttribute('credentialless'))
 })
 
-test('a manifest that does not list protocol 1 is framed but not spoken to', async () => {
+test('a lab that does not list protocol 1 is framed but not spoken to', async () => {
   const pair = makePair()
-  const r = await resolveLab({ manifest: M }, opts(manifest({ protocol: [2] })))
+  const r = await resolveLab({ supplier: M }, opts(manifest({ protocol: [2] })))
   assert.equal(r.protocol, false)
   const m = mountFrame(fakeBox(), r, { title: 'Lab', win: pair.host, doc: fakeDoc(pair) })
   assert.equal(m.connection, null)
@@ -392,7 +513,7 @@ test('the context sent to the lab is theme and locale only', () => {
 // ------------------------------------------------------------ needs panel
 
 test('needsOf and the panel say plainly what the lab needs', async () => {
-  const r = await resolveLab({ manifest: M }, opts(manifest({ needs: { network: ['self', 'https://openrouter.ai', LABS], localAI: true, camera: true } })))
+  const r = await resolveLab({ supplier: M }, opts(manifest({ needs: { network: ['self', 'https://openrouter.ai', LABS], localAI: true, camera: true } })))
   const n = needsOf(r)
   assert.deepEqual(n.others, ['https://openrouter.ai'], 'its own origin named in full is still "self"')
   assert.equal(n.onlySelf, false)
@@ -402,12 +523,12 @@ test('needsOf and the panel say plainly what the lab needs', async () => {
   assert.equal(p.claim, T.needsClaim)
   assert.match(T.needsCamera, /does not give embedded labs the camera/, 'the camera is never granted, and the panel says so')
 
-  const self = await resolveLab({ manifest: M }, opts(manifest()))
+  const self = await resolveLab({ supplier: M }, opts(manifest()))
   assert.deepEqual(needsPanel(self, { name: 'X', t: T }).items, [T.needsNetworkSelf, T.needsNothingElse])
-  const silent = await resolveLab({ manifest: M }, opts(manifest({ needs: undefined })))
+  const silent = await resolveLab({ supplier: M }, opts(manifest({ needs: undefined })))
   assert.deepEqual(needsPanel(silent, { name: 'X', t: T }).items, [])
   assert.match(needsPanel(silent, { name: 'X', t: T }).intro, /does not say what it needs/)
-  const noNet = await resolveLab({ manifest: M }, opts(manifest({ needs: { localAI: false } })))
+  const noNet = await resolveLab({ supplier: M }, opts(manifest({ needs: { localAI: false } })))
   assert.deepEqual(needsPanel(noNet, { name: 'X', t: T }).items, [T.needsNetworkUnknown, T.needsNothingElse])
 })
 
@@ -417,13 +538,15 @@ test('the Tier 0 panel says in plain text that the lab is not spoken to', async 
   assert.match(p.intro, /plain embed from labs\.example\.edu/)
   assert.match(p.intro, /can’t send this page your work/)
   assert.deepEqual([p.items, p.claim], [[], ''])
-  const f = await resolveLab({ manifest: M, src: `${LABS}/x/` }, opts({}, { fetchImpl: fetchJson({}, 404) }))
+  const f = await resolveLab({ supplier: M, src: `${LABS}/x/` }, opts({}, { fetchImpl: fetchJson({}, 404) }))
   assert.match(needsPanel(f, { name: 'X', t: T }).intro, /description was not used \(it could not be loaded\)/)
 })
 
-test('start without asking: off by default, and only for a manifest that needs nothing but itself', async () => {
-  const at = async (over) => resolveLab({ manifest: M }, opts(manifest(over)))
+test('start without asking: off by default, and only for an approved lab that needs nothing but itself', async () => {
+  const at = async (over) => resolveLab({ supplier: M, approved: approvedOf(manifest(over)) }, opts(manifest(over)))
   const self = await at({})
+  // never without the needs the author approved stored on the page
+  assert.equal(mayStartWithoutAsking(await resolveLab({ supplier: M }, opts(manifest())), true), false, 'not approved')
   assert.equal(mayStartWithoutAsking(self, false), false, 'off by default')
   assert.equal(mayStartWithoutAsking(self, undefined), false)
   assert.equal(mayStartWithoutAsking(self, 'true'), false, 'only a real true')
@@ -451,7 +574,7 @@ const labSide = (pair, goals = [{ id: 'find-patient-zero', label: 'Find patient 
 test('events: ready with goals, outcomes shown, evidence on request', async () => {
   const pair = makePair()
   const { s, events } = session(pair, fetchJson(manifest()))
-  let st = await s.resolve({ manifest: M })
+  let st = await s.resolve({ supplier: M })
   assert.equal(st.phase, 'ask', 'it waits for the learner')
   assert.equal(st.autoStart, false)
   await assert.rejects(s.requestEvidence(), /not connected/)
@@ -483,14 +606,14 @@ test('events: ready with goals, outcomes shown, evidence on request', async () =
   lab.close()
 })
 
-test('events: an error for a bad manifest, and a fallback notice for Tier 0', async () => {
+test('events: an error for a bad supplier file, and a fallback notice for Tier 0', async () => {
   const pair = makePair()
   const { s, events } = session(pair, fetchJson({}, 500))
-  let st = await s.resolve({ manifest: M })
-  assert.deepEqual([st.phase, st.error], ['error', 'manifest-fetch'])
-  st = await s.resolve({ manifest: M, src: `${LABS}/soc/` })
+  let st = await s.resolve({ supplier: M })
+  assert.deepEqual([st.phase, st.error], ['error', 'supplier-fetch'])
+  st = await s.resolve({ supplier: M, src: `${LABS}/soc/` })
   assert.equal(st.phase, 'ask')
-  assert.deepEqual(events.filter((e) => e[0] === 'lab-embed-error').map((e) => e[1]), [{ error: 'manifest-fetch', fallback: false }, { error: 'manifest-fetch', fallback: true }])
+  assert.deepEqual(events.filter((e) => e[0] === 'lab-embed-error').map((e) => e[1]), [{ error: 'supplier-fetch', fallback: false }, { error: 'supplier-fetch', fallback: true }])
   st = await s.resolve({})
   assert.equal(st.phase, 'idle')
 })
@@ -512,8 +635,8 @@ test('Tier 0 in a session: no ready, no messages either way, evidence refused', 
 test('start refuses a lab other than the one whose panel was shown', async () => {
   const pair = makePair()
   const { s } = session(pair, fetchJson(manifest()))
-  const first = (await s.resolve({ manifest: M })).resolved
-  await s.resolve({ manifest: M, version: '1.0.0' })
+  const first = (await s.resolve({ supplier: M })).resolved
+  await s.resolve({ supplier: M, version: '1.0.0' })
   assert.equal(s.start(fakeBox(), { title: 'Lab', resolved: first }), false)
   assert.equal(s.state.phase, 'ask')
   assert.equal(s.start(fakeBox(), { title: 'Lab', resolved: s.state.resolved }), true)
@@ -521,9 +644,10 @@ test('start refuses a lab other than the one whose panel was shown', async () =>
 })
 
 test('a pinned version other than the current one always asks, and the panel says which version the needs describe', async () => {
-  const cur = await resolveLab({ manifest: M, version: '1.2.0' }, opts(manifest()))
+  const approved = approvedOf(manifest())
+  const cur = await resolveLab({ supplier: M, version: '1.2.0', approved }, opts(manifest()))
   assert.equal(mayStartWithoutAsking(cur, true), true, 'the current version, pinned: its needs are known')
-  const old = await resolveLab({ manifest: M, version: '1.0.0' }, opts(manifest()))
+  const old = await resolveLab({ supplier: M, version: '1.0.0', approved }, opts(manifest()))
   assert.deepEqual([old.version, old.currentVersion], ['1.0.0', '1.2.0'])
   assert.equal(needsOf(old).onlySelf, true)
   assert.equal(mayStartWithoutAsking(old, true), false, 'version 1.0.0 may need more than 1.2.0 says')
@@ -532,25 +656,27 @@ test('a pinned version other than the current one always asks, and the panel say
   assert.ok(p.items.some((i) => /uses version 1\.0\.0\. The lab’s description is for version 1\.2\.0/.test(i)), p.items.join(' | '))
   assert.ok(!needsPanel(cur, { name: 'X', t: T }).items.some((i) => /uses version/.test(i)))
   // a version the lab doesn't offer falls back to the current one, whose needs are known
-  const none = await resolveLab({ manifest: M, version: '1.0.0' }, opts(manifest({ versions: undefined })))
+  const none = await resolveLab({ supplier: M, version: '1.0.0', approved }, opts(manifest({ versions: undefined })))
   assert.equal(mayStartWithoutAsking(none, true), true)
   const pair = makePair()
   const { s } = session(pair, fetchJson(manifest()))
-  assert.equal((await s.resolve({ manifest: M, version: '1.0.0', startWithoutAsking: true })).autoStart, false)
+  assert.equal((await s.resolve({ supplier: M, version: '1.0.0', approved, startWithoutAsking: true })).autoStart, false)
 })
 
 test('start without asking reaches the session only when it applies', async () => {
   const pair = makePair()
   const { s } = session(pair, fetchJson(manifest()))
-  assert.equal((await s.resolve({ manifest: M, startWithoutAsking: true })).autoStart, true)
-  const { s: s2 } = session(pair, fetchJson(manifest({ needs: { network: ['self'], localAI: true } })))
-  assert.equal((await s2.resolve({ manifest: M, startWithoutAsking: true })).autoStart, false)
+  assert.equal((await s.resolve({ supplier: M, approved: approvedOf(manifest()), startWithoutAsking: true })).autoStart, true)
+  assert.equal((await s.resolve({ supplier: M, startWithoutAsking: true })).autoStart, false, 'not approved: it asks')
+  const local = manifest({ needs: { network: ['self'], localAI: true } })
+  const { s: s2 } = session(pair, fetchJson(local))
+  assert.equal((await s2.resolve({ supplier: M, approved: approvedOf(local), startWithoutAsking: true })).autoStart, false)
 })
 
 test('a new resolve or close drops the old lab: late messages are ignored', async () => {
   const pair = makePair()
   const { s, events } = session(pair, fetchJson(manifest()))
-  await s.resolve({ manifest: M })
+  await s.resolve({ supplier: M })
   s.start(fakeBox(), { title: 'Lab' })
   s.close()
   const lab = labSide(pair)
@@ -562,10 +688,10 @@ test('a new resolve or close drops the old lab: late messages are ignored', asyn
   let release
   const slow = (url, init) => new Promise((r) => { release = () => r({ ok: true, headers: new Map(), text: async () => JSON.stringify(manifest({ name: 'Old' })) }) })
   const { s: s3 } = session(pair, slow)
-  const first = s3.resolve({ manifest: M })
+  const first = s3.resolve({ supplier: M })
   await flush()
   s3.fetchImpl = fetchJson(manifest({ name: 'New' }))
-  await s3.resolve({ manifest: M })
+  await s3.resolve({ supplier: M })
   release()
   await first
   assert.equal(s3.state.resolved.name, 'New')
@@ -574,7 +700,7 @@ test('a new resolve or close drops the old lab: late messages are ignored', asyn
 test('outcomes are capped, and only for goals the lab listed', async () => {
   const pair = makePair()
   const { s, events } = session(pair, fetchJson(manifest({ goals: undefined })))
-  await s.resolve({ manifest: M })
+  await s.resolve({ supplier: M })
   s.start(fakeBox(), { title: 'Lab' })
   const lab = labSide(pair, [])
   await flush()
@@ -610,12 +736,13 @@ test('outcomes are shown, never counted: <cyber-lab> hides its tool\'s and stops
 
 test('haxProperties: the settings authors need, start without asking off, demoSchema valid', () => {
   const p = JSON.parse(fs.readFileSync(path.join(root, 'elements/lab-embed/lib/lab-embed.haxProperties.json'), 'utf8'))
-  assert.deepEqual(p.settings.configure.map((s) => s.property), ['manifest', 'lab', 'version', 'src', 'labTitle'])
+  assert.deepEqual(p.settings.configure.map((s) => s.property), ['supplier', 'lab', 'version', 'src', 'labTitle'])
   assert.deepEqual(p.settings.advanced.map((s) => [s.property, s.inputMethod]), [['startWithoutAsking', 'boolean']])
   assert.deepEqual(p.designSystem, { primary: false, accent: false })
   const demo = p.demoSchema[0]
   assert.equal(demo.tag, 'lab-embed')
-  assert.ok(isManifestUrl(demo.properties.manifest))
+  assert.ok(isSupplierUrl(demo.properties.supplier))
+  assert.equal(demo.properties.lab, 'cyber-hax-kit.vercel.app#soc')
   assert.ok(!('startWithoutAsking' in demo.properties))
   assert.ok(resolvePlain(demo.properties.src).ok)
 })

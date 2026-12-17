@@ -10,10 +10,17 @@
   },
   "gizmo": {
     "title": "Lab embed",
-    "description": "A browser lab from another site, in a sandboxed frame. It shows what the lab says it needs before the learner starts it.",
+    "description": "A lab block: a browser lab from a lab supplier, in a sandboxed frame. It shows what the lab says it needs before the learner starts it.",
     "icon": "hardware:developer-board",
     "color": "blue",
-    "tags": ["Lab", "embed", "iframe", "cyber", "practice", "Media"],
+    "tags": [
+      "Lab",
+      "embed",
+      "iframe",
+      "cyber",
+      "practice",
+      "Media"
+    ],
     "handles": [],
     "meta": {
       "author": "djfusco",
@@ -23,15 +30,15 @@
   "settings": {
     "configure": [
       {
-        "property": "manifest",
-        "title": "Lab description address",
-        "description": "The lab's description, an address ending in /.well-known/hax-lab.json. It must be on another site than this one.",
+        "property": "supplier",
+        "title": "Lab supplier file",
+        "description": "The lab supplier's file, an address ending in /.well-known/lab-supplier.json. It must be on another site than this one. Then use Check the lab in the lab block to choose and approve a lab.",
         "inputMethod": "textfield"
       },
       {
         "property": "lab",
         "title": "Lab",
-        "description": "Which lab in the description to use, by its id, such as soc. A description can list several labs. Leave empty when it lists only one.",
+        "description": "The lab, as <supplier>#<id>, such as cyber-hax-kit.vercel.app#soc. Check the lab fills this in when you approve one. Leave empty for the supplier's default lab.",
         "inputMethod": "textfield"
       },
       {
@@ -57,7 +64,7 @@
       {
         "property": "startWithoutAsking",
         "title": "Start without asking",
-        "description": "Load the lab without the Start the lab button, but only when its description says it needs nothing but its own site. Labs that reach other sites, an AI app on the learner's computer or a camera always ask. Off by default.",
+        "description": "Load the lab without the Start the lab button, but only after you approve it, and only when it says it needs nothing but its own site. Labs that reach other sites, an AI app on the learner's computer or a camera always ask. Off by default.",
         "inputMethod": "boolean"
       }
     ],
@@ -71,8 +78,8 @@
     {
       "tag": "lab-embed",
       "properties": {
-        "manifest": "https://cyber-hax-kit.vercel.app/.well-known/hax-lab.json",
-        "lab": "soc",
+        "supplier": "https://cyber-hax-kit.vercel.app/.well-known/lab-supplier.json",
+        "lab": "cyber-hax-kit.vercel.app#soc",
         "version": "0.1.0",
         "src": "https://cyber-hax-kit.vercel.app/labs/soc/"
       },
