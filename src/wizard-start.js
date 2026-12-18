@@ -25,3 +25,15 @@ export function wizardStart(hash, libraryIds = LAB_IDS) {
     unreadable: '',
   }
 }
+
+/**
+ * With a Kit, the student must choose at least one lab: an empty choice
+ * would otherwise build the goal's labs (plan() in src/kit.js). Without a
+ * Kit the wizard keeps its old behaviour.
+ * @returns {string} why the wizard can't go on, or ''
+ */
+export function kitChoiceProblem(kit, answers) {
+  if (!kit) return ''
+  const labs = answers && Array.isArray(answers.labs) ? answers.labs : []
+  return labs.length ? '' : 'Pick at least one lab to build a site. Tick a lab in this Kit, or add one from the library.'
+}

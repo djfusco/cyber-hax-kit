@@ -11,7 +11,8 @@
 // n   the Kit's name: one line of plain text (lab-schema's plain-text rules), up to 80 characters
 // l   the labs, in the Kit's order: lab ids (lab-schema's id rule), unique, 1 to 100
 // s   which of them are suggested, as indexes into l: unique, in order (required; may be empty)
-// Every field is required, so a Kit has one spelling only.
+// Every field is required, and only the spelling encodeKit writes is read
+// (JSON.stringify, fields in this order), so a Kit has one token only.
 //
 // This is not a kit-schema Kit. It has no supplier, signature or trust, and
 // nobody checks it: the wizard says it was made by an instructor and not
@@ -37,10 +38,46 @@ export const KIT_TOKEN_MAX = 12000
 const B64URL = /^[A-Za-z0-9_-]*$/
 const SEPARATORS = /[\u2028\u2029]/
 
+// Characters that hide, overlay or fake text: format, private-use and
+// unassigned characters (this covers bidi, zero-width and tag characters),
+// Hangul fillers, the combining grapheme joiner and the Mongolian vowel separator.
+const HIDDEN = /[\p{Cf}\p{Co}\p{Cn}\u3164\u115f\u1160\uffa0\u034f\u180e\ufff9-\ufffb]/u
+const STACKED_MARKS = /\p{M}{3,}/u
+const VISIBLE = /[\p{L}\p{N}]/u
+/** Words and marks that would make a Kit look checked or approved. Nobody checks a Kit. */
+export const TRUST_CLAIM = /\bhax\b|certif|approv|verif|official|endorse|trusted|[\u2611\u2705\u2713\u2714\u2611\u{1F6E1}\u{1F3C5}\u{1F396}\u{1F947}\u2B50\u{1F31F}\u2605\u272A\u272F\u{1F512}\u{1F510}\u{1F511}]/iu
+
 /** Why a Kit name is not one line of plain text up to 80 characters, or ''. */
 export function kitNameProblem(name) {
-  if (typeof name === 'string' && SEPARATORS.test(name)) return 'holds a line separator'
-  return plainTextProblem(name, KIT_NAME_MAX)
+  if (typeof name !== 'string' || !name.trim()) return 'is empty'
+  if (SEPARATORS.test(name)) return 'holds a line separator'
+  if (name.length > KIT_NAME_MAX) return `is too long (keep it to ${KIT_NAME_MAX} characters)`
+  const plain = plainTextProblem(name, KIT_NAME_MAX)
+  if (plain) return plain
+  if (HIDDEN.test(name)) return 'holds a hidden or invisible character'
+  if (STACKED_MARKS.test(name)) return 'stacks too many accents on one letter'
+  if (!VISIBLE.test(name)) return 'needs at least one letter or digit'
+  if (TRUST_CLAIM.test(name)) return "claims to be checked or approved. A Kit name can't claim to be checked or approved: nobody checks a Kit"
+  return ''
+}
+
+/** How many skipped lab ids a note names; the rest are counted. */
+export const MISSING_SHOWN = 5
+
+/**
+ * The note for labs a Kit names that the library doesn't have. At most five
+ * ids are named; an id that reads like a claim of approval is only counted.
+ * @param {string[]} missing
+ * @returns {string} '' when nothing is missing
+ */
+export function missingNote(missing, verb = 'skipped') {
+  const n = missing.length
+  if (!n) return ''
+  const named = missing.filter((id) => !TRUST_CLAIM.test(id)).slice(0, MISSING_SHOWN)
+  const rest = n - named.length
+  const head = `${n} lab${n === 1 ? '' : 's'} in this Kit ${n === 1 ? 'is' : 'are'} not in this library, so ${n === 1 ? 'it was' : 'they were'} ${verb}`
+  if (!named.length) return `${head}.`
+  return `${head}: ${named.join(', ')}${rest ? `, and ${rest} more` : ''}.`
 }
 
 /** Is this a lab id by lab-schema's rule (and the library's)? */
@@ -62,7 +99,7 @@ function fromBase64url(token) {
   }
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  // only the canonical spelling: one Kit, one token
+  // only the canonical base64url spelling (decodeKit also requires canonical JSON)
   return toBase64url(bytes) === token ? bytes : null
 }
 
@@ -146,7 +183,7 @@ export function decodeKit(token) {
   }
   let data
   try {
-    data = parseStrictJson(text, 2)
+    data = parseStrictJson(text, 2, { integersOnly: true })
   } catch {
     return no('The Kit link is not valid JSON (or it has a field twice).')
   }
@@ -168,7 +205,17 @@ export function decodeKit(token) {
   }
   const kit = { name: data.n, labs: [...data.l], suggested }
   const problems = kitProblems(kit)
-  return problems.length ? { kit: null, problems } : { kit, problems: [] }
+  if (problems.length) return { kit: null, problems }
+  // one Kit, one token: the token must be exactly what encodeKit writes
+  // (JSON.stringify's spelling, fields in order), so no two links look the same and differ
+  let again = ''
+  try {
+    again = encodeKit(kit)
+  } catch {
+    again = ''
+  }
+  if (again !== token) return no('The Kit link is not written the way this page writes one.')
+  return { kit, problems: [] }
 }
 
 /**

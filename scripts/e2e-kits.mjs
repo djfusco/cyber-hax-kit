@@ -86,6 +86,8 @@ async function instructor(width, scheme) {
   await tabTo(page, '#kit-order button[data-act="up"][data-lab="tcp-handshake-wireshark"]')
   await page.keyboard.press('Enter')
   const order = await page.$$eval('#kit-order li', (li) => li.map((x) => x.dataset.lab))
+  await page.waitForFunction(() => /moved to 2 of 3\./.test(document.querySelector('#kit-moved').textContent))
+  check(`${tag} Kit page: a move is announced`, true, await page.$eval('#kit-moved', (e) => e.textContent))
   check(`${tag} Kit page: Up moves a lab, and focus stays on it`, order.join() === 'log-reading,tcp-handshake-wireshark,dispatch-bin' && await page.evaluate(() => document.activeElement.dataset.lab === 'tcp-handshake-wireshark'), order.join())
   check(`${tag} Kit page: count in a live region`, (await page.$eval('#kit-count', (e) => e.textContent)) === '3 labs in your Kit, 2 suggested.')
   await tabTo(page, '#copy')
@@ -129,6 +131,10 @@ async function student(link, width, scheme) {
   await page.keyboard.press('Enter')
   check(`${tag} Wizard: Clear`, (await page.$$eval('#labs input[name=labs]:checked', (x) => x.length)) === 0 && /Cleared/.test(await page.$eval('#pick-status', (e) => e.textContent)))
   check(`${tag} Wizard: Clear keeps focus on its button`, await page.evaluate(() => document.activeElement.id === 'clear-all'))
+  await tabTo(page, '#stepper button[data-goto="4"]', 300)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => /Pick at least one lab/.test(document.querySelector('#pick-status').textContent))
+  check(`${tag} Wizard: with nothing chosen, step 4 is not reached, and a note says why`, await page.evaluate(() => document.querySelector('.step[data-step="4"]').hidden && document.activeElement.id === 's3'))
   await tabTo(page, '#more-text')
   await page.keyboard.type('permissions')
   await page.waitForFunction(() => /Showing 1 of/.test(document.querySelector('#more-shown').textContent))
@@ -158,6 +164,11 @@ async function student(link, width, scheme) {
   const reset = await page.evaluate(() => ({ step1: !document.querySelector('.step[data-step="1"]').hidden, focus: document.activeElement.id, title: document.querySelector('#title').value, kit: !!document.querySelector('#kit-banner'), ticked: [...document.querySelectorAll('input[name=labs]:checked')].map((i) => i.value) }))
   check(`${tag} Wizard: another site keeps the Kit and goes back to its suggested labs`, reset.step1 && reset.focus === 's1' && reset.title === '' && reset.kit && reset.ticked.join() === 'log-reading,tcp-handshake-wireshark', JSON.stringify(reset))
   check(`${tag} Wizard: the address still holds the Kit`, page.url() === link)
+  // the shown Kit follows the address: removing the Kit link reloads the usual wizard
+  await page.evaluate(() => { setTimeout(() => { location.hash = '' }, 0) })
+  await new Promise((r) => setTimeout(r, 300))
+  await page.waitForFunction(() => document.readyState === 'complete' && document.querySelector('#presets') && document.querySelector('#presets').children.length > 0 && !document.querySelector('#kit-banner'), { timeout: 15000 })
+  check(`${tag} Wizard: removing the Kit from the address shows the usual wizard`, !(await page.$('#kit-banner')) && !(await page.$eval('.presets', (e) => e.hidden)))
   check(`${tag} Wizard: no errors, no dialogs`, page.__errors.length === 0 && page.__dialogs === 0, page.__errors.join(' | '))
   await page.close()
 }
@@ -190,6 +201,11 @@ async function missing(link) {
   const page = await open(`${KIT}#kit=${Buffer.from(JSON.stringify(kit)).toString('base64url')}`, 390, 'light')
   const note = await page.$eval('#kit-banner .note', (e) => e.textContent)
   check('Wizard: labs not in the library are skipped, with a note naming them', /2 labs in this Kit are not in this library, so they were skipped: gone-lab, spotting-phishing\./.test(note), note)
+  // ?hax=local is kept on the way out of the Kit
+  const local = await open(`${KIT}?hax=local#kit=${Buffer.from(JSON.stringify(kit)).toString('base64url')}`, 390, 'light')
+  const out = await local.$eval('#kit-banner a', (a) => a.href)
+  check('Wizard: "Use the wizard without this Kit" keeps the query, drops the Kit', out === `${KIT}?hax=local`, out)
+  await local.close()
   await page.close()
 }
 

@@ -93,7 +93,7 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
 .inline-options { display: flex; flex-wrap: wrap; gap: var(--kit-s2) var(--kit-s4); }
 .opt { display: inline-flex; gap: var(--kit-s1); align-items: center; min-height: 44px; }
 
-.advice > div, .note { border-left: 6px solid var(--kit-warn-line); background: var(--kit-warn-bg); padding: var(--kit-s3) var(--kit-s4); border-radius: var(--kit-radius); margin: var(--kit-s3) 0; }
+.advice > div, .note { overflow-wrap: anywhere; border-left: 6px solid var(--kit-warn-line); background: var(--kit-warn-bg); padding: var(--kit-s3) var(--kit-s4); border-radius: var(--kit-radius); margin: var(--kit-s3) 0; }
 .note.info { border-left-color: var(--kit-primary); background: var(--kit-surface); }
 
 .labs { display: grid; gap: var(--kit-s3); }

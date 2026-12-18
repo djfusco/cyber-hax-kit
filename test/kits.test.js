@@ -9,10 +9,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
-import { KIT_FIELDS, KIT_LABS_MAX, KIT_NAME_MAX, KIT_TOKEN_MAX, decodeKit, encodeKit, kitLink, kitProblems, readKitFragment, resolveKit } from '../src/kit-link.js'
+import { KIT_FIELDS, KIT_LABS_MAX, KIT_NAME_MAX, KIT_TOKEN_MAX, missingNote, decodeKit, encodeKit, kitLink, kitProblems, readKitFragment, resolveKit } from '../src/kit-link.js'
 import { filterLabs, labMatches, normalizeFilter, searchText, shownText } from '../src/library-filter.js'
-import { wizardStart } from '../src/wizard-start.js'
-import { ALL_LAB_IDS, DEFAULT_ANSWERS, LAB_IDS, LAB_INFO, labsForGoal } from '../src/kit.js'
+import { kitChoiceProblem, wizardStart } from '../src/wizard-start.js'
+import { ALL_LAB_IDS, DEFAULT_ANSWERS, LAB_IDS, LAB_INFO, labsForGoal, plan } from '../src/kit.js'
 import { buildSite } from '../src/build-site.js'
 import { zipFiles } from '../src/zip.js'
 import { CATALOG } from '../src/data/catalog.js'
@@ -359,4 +359,70 @@ test('the Kit page is built and served, and linked from the home page', () => {
   assert.ok(!/<form[^>]*action=/.test(page))
   assert.match(page, /id="copied"[^>]*role="status"/)
   assert.match(page, /id="copy"[^>]*>Copy link</)
+})
+
+// ---------------------------------------------------------------- review fixes
+
+test('a name with hidden, overlay or stacked characters, or no letter or digit, is refused', () => {
+  const k = (name) => ({ name, labs: ['log-reading'], suggested: [] })
+  for (const name of ['a\u00adb', 'tag\u{E0041}', 'private\uE000', 'unassigned\u0378', 'filler\u3164', '\u115fx', 'x\u1160', 'x\uffa0', 'cgj\u034fx', 'mvs\u180ex', 'anchor\ufff9x', 'x\ufffb', 'e\u0301\u0301\u0301', '...', '— —', '!!!']) {
+    assert.ok(kitProblems(k(name)).length, JSON.stringify(name))
+  }
+  for (const name of ['Week 3', 'Semaine été', 'e\u0301\u0301 ok', 'Неделя 3', '第三周', 'Logs & Linux (2)']) assert.deepEqual(kitProblems(k(name)), [], name)
+  assert.match(kitProblems(k('x'.repeat(81)))[0], /too long \(keep it to 80 characters\)/)
+})
+
+test('a name can\'t claim to be checked or approved', () => {
+  const k = (name) => ({ name, labs: ['log-reading'], suggested: [] })
+  for (const name of ['HAX labs', 'Week 3 (hax)', 'Certified course', 'Approved by the dept', 'Verified', 'Official Kit', 'Endorsed', 'Trusted labs', '✓ Week 3', 'Week ✔', '☑ labs', '🛡 Secure', '✅ Done']) {
+    const p = kitProblems(k(name))
+    assert.ok(p.length && /can't claim to be checked or approved/.test(p.join(' ')), name)
+    assert.equal(decodeKit(token({ v: 1, n: name, l: ['log-reading'], s: [] })).kit, null, name)
+  }
+  assert.deepEqual(kitProblems(k('Hackers welcome')), [])
+})
+
+test('the skipped-labs note names at most five ids, and never one that claims approval', () => {
+  assert.equal(missingNote([]), '')
+  assert.equal(missingNote(['gone']), '1 lab in this Kit is not in this library, so it was skipped: gone.')
+  const many = Array.from({ length: 8 }, (_, i) => `gone-${i}`)
+  assert.equal(missingNote(many), '8 labs in this Kit are not in this library, so they were skipped: gone-0, gone-1, gone-2, gone-3, gone-4, and 3 more.')
+  assert.equal(missingNote(['hax-approved', 'gone']), '2 labs in this Kit are not in this library, so they were skipped: gone, and 1 more.')
+  assert.equal(missingNote(['verified-by-hax']), '1 lab in this Kit is not in this library, so it was skipped.')
+  assert.match(missingNote(['x'], 'left out'), /it was left out: x\./)
+})
+
+test('only canonical JSON is read: whole numbers, JSON.stringify\'s spelling, fields in order', () => {
+  const good = { v: 1, n: 'Kit', l: ['log-reading', 'dispatch-bin'], s: [1] }
+  assert.ok(decodeKit(token(good)).kit)
+  for (const text of [
+    '{"v":1.0,"n":"Kit","l":["log-reading","dispatch-bin"],"s":[1]}',
+    '{"v":1,"n":"Kit","l":["log-reading","dispatch-bin"],"s":[1e0]}',
+    '{"v":1,"n":"Kit","l":["log-reading","dispatch-bin"],"s":[1.0]}',
+    '{"n":"Kit","v":1,"l":["log-reading","dispatch-bin"],"s":[1]}',
+    '{"v":1, "n":"Kit","l":["log-reading","dispatch-bin"],"s":[1]}',
+    '{"v":1,"n":"\\u004bit","l":["log-reading","dispatch-bin"],"s":[1]}',
+    '{"v":1,"n":"Kit","l":["log-reading","dispatch-bin"],"s":[1]}\n',
+  ]) assert.equal(decodeKit(b64url(text)).kit, null, text)
+})
+
+test('with a Kit, an empty choice stops before building; without one, nothing changes', () => {
+  const s = wizardStart(`#kit=${encodeKit({ name: 'K', labs: ['log-reading', 'dispatch-bin'], suggested: [] })}`)
+  assert.deepEqual(s.answers.labs, [])
+  assert.match(kitChoiceProblem(s.kit, s.answers), /Pick at least one lab/)
+  assert.equal(kitChoiceProblem(s.kit, { ...s.answers, labs: ['log-reading'] }), '')
+  assert.equal(kitChoiceProblem(null, { labs: [] }), '')
+  // why: plan() builds the goal's labs for an empty choice
+  assert.ok(plan({ ...DEFAULT_ANSWERS, labs: [] }).labs.length > 0)
+  // the wizard checks it before step 4, and its Next and step buttons go through go()
+  const wizard = fs.readFileSync(path.join(root, 'wizard/app.js'), 'utf8')
+  assert.match(wizard, /const empty = KIT && state\.step === TOTAL \? kitChoiceProblem\(KIT, state\.answers\) : ''/)
+})
+
+test('both pages reload when the address gains, changes or loses a Kit link', () => {
+  for (const f of ['wizard/app.js', 'kit-maker/app.js']) {
+    const code = fs.readFileSync(path.join(root, f), 'utf8')
+    assert.match(code, /addEventListener\('hashchange'[\s\S]{0,200}startsWith\('#kit='\) \|\| location\.hash\.startsWith\('#kit='\)\) location\.reload\(\)/, f)
+  }
+  assert.match(fs.readFileSync(path.join(root, 'kit-maker/app.js'), 'utf8'), /moved to \$\{kit\.labs\.indexOf\(id\) \+ 1\} of \$\{kit\.labs\.length\}/)
 })

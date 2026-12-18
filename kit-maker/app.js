@@ -6,7 +6,7 @@
 // tokens. Every text is set with textContent.
 
 import { CONNECTIONS, LAB_IDS, LAB_INFO, needsText } from '../src/kit.js'
-import { KIT_LABS_MAX, kitLink, kitNameProblem, kitProblems, readKitFragment, resolveKit } from '../src/kit-link.js'
+import { KIT_LABS_MAX, missingNote, kitLink, kitNameProblem, kitProblems, readKitFragment, resolveKit } from '../src/kit-link.js'
 import { labMatches, searchText, shownText } from '../src/library-filter.js'
 import { el, filterControls, readFilter } from '../wizard/library-ui.js'
 
@@ -141,6 +141,12 @@ async function copyLink() {
   }
 }
 
+/** Say a move in the live region; a new text each time, so it is read again. */
+function announce(text) {
+  $('#kit-moved').textContent = ''
+  setTimeout(() => { $('#kit-moved').textContent = text }, 50)
+}
+
 // ---------------------------------------------------------------- events
 $('#maker').addEventListener('change', (e) => {
   const t = e.target
@@ -162,8 +168,11 @@ $('#kit-order').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]')
   if (!b) return
   const id = b.dataset.lab
-  if (b.dataset.act === 'up') renderKit((move(id, -1), { act: 'up', id }))
-  else if (b.dataset.act === 'down') renderKit((move(id, 1), { act: 'down', id }))
+  if (b.dataset.act === 'up' || b.dataset.act === 'down') {
+    move(id, b.dataset.act === 'up' ? -1 : 1)
+    renderKit({ act: b.dataset.act, id })
+    announce(`${LAB_INFO[id].title} moved to ${kit.labs.indexOf(id) + 1} of ${kit.labs.length}.`)
+  }
   else {
     const i = kit.labs.indexOf(id)
     kit.labs.splice(i, 1)
@@ -198,7 +207,7 @@ $('#s-kit').setAttribute('tabindex', '-1')
     kit.labs = r.labs
     kit.suggested = new Set(r.suggested)
     if (r.missing.length) {
-      const note = el('p', { class: 'note', text: `${r.missing.length} lab${r.missing.length === 1 ? '' : 's'} in that link ${r.missing.length === 1 ? 'is' : 'are'} not in this library, so ${r.missing.length === 1 ? 'it was' : 'they were'} left out: ${r.missing.join(', ')}.` })
+      const note = el('p', { class: 'note', text: missingNote(r.missing, 'left out') })
       $('#s-kit').after(note)
     }
   } else if (read.present) {
@@ -207,3 +216,8 @@ $('#s-kit').setAttribute('tabindex', '-1')
 }
 renderLibrary()
 renderKit()
+// the page always shows the Kit its address holds: a Kit link pasted in, changed or removed reloads it
+window.addEventListener('hashchange', (e) => {
+  const was = new URL(e.oldURL).hash
+  if (was.startsWith('#kit=') || location.hash.startsWith('#kit=')) location.reload()
+})

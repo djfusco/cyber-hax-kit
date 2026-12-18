@@ -19,8 +19,20 @@
     are skipped and named. The Kit never reaches HAX or the site.
   - Without a Kit link (or with one that can't be read), the wizard, the Lab
     Kit and packs/ offer what they did before; tests compare the built bytes.
-  - Fix: in the wizard, unticking the real Splunk lab (or Clear) no longer
-    brings it back through the old `docker` answer.
+  - **Behaviour change, also without a Kit:** in the wizard, unticking the
+    real Splunk lab (or Clear) no longer brings it back through the old
+    `docker` answer. The ticks are the whole choice. An old answer set's
+    `docker: true` still adds the lab when it is first read.
+  - With a Kit, an empty choice stops at step 3 with a plain note, instead of
+    building the goal's labs.
+  - A Kit name can't hold hidden, overlay or stacked characters, must have a
+    letter or digit, and can't claim to be checked or approved (HAX,
+    certified, approved, verified, official, endorsed, trusted, check marks).
+    The skipped-labs note names at most five ids, never one that reads like
+    a claim, and counts the rest. Only canonical JSON is read: whole
+    numbers, JSON.stringify's spelling, fields in order. Both pages reload
+    when the address gains, changes or loses a Kit link. Up and Down say
+    where the lab moved.
   - Tests: `test/kits.test.js` with a fake library of 100 labs
     (`test/fixtures/library-100`, not in the catalog), fast-check seeds
     4401-4410; `scripts/e2e-kits.mjs` (real Chrome, keyboard only, light and

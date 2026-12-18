@@ -14,7 +14,8 @@ import { buildSite, carriesCode, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
 import { openInHax } from '../src/handoff.js'
-import { wizardStart } from '../src/wizard-start.js'
+import { kitChoiceProblem, wizardStart } from '../src/wizard-start.js'
+import { missingNote } from '../src/kit-link.js'
 import { labMatches, searchText, shownText } from '../src/library-filter.js'
 import { filterControls, readFilter } from './library-ui.js'
 
@@ -189,8 +190,9 @@ function renderKitBanner() {
     el('p', { text: k.labs.length
       ? `${plural(k.labs.length, 'lab', 'labs')} in this Kit, ${k.suggested.length} suggested. In step 3 the suggested labs are ticked: untick any, and add more from the library.`
       : 'None of the labs in this Kit are in this library. Pick labs from the library in step 3.' }),
-    k.missing.length ? el('p', { class: 'note', text: `${plural(k.missing.length, 'lab', 'labs')} in this Kit ${k.missing.length === 1 ? 'is' : 'are'} not in this library, so ${k.missing.length === 1 ? 'it was' : 'they were'} skipped: ${k.missing.join(', ')}.` }) : null,
-    el('p', {}, el('a', { href: KIT_URL, text: 'Use the wizard without this Kit' })),
+    k.missing.length ? el('p', { class: 'note', text: missingNote(k.missing) }) : null,
+    // the same address without the fragment, keeping its query (such as ?hax=local)
+    el('p', {}, el('a', { href: `${location.pathname}${location.search}`, text: 'Use the wizard without this Kit' })),
     el('p', { id: 'kit-status', class: 'help', role: 'status', 'aria-live': 'polite' }))
   $('#main').prepend(box)
   $('.presets').hidden = true
@@ -320,6 +322,19 @@ function renderAll() {
 
 function go(step) {
   state.step = Math.max(1, Math.min(TOTAL, step))
+  // with a Kit, an empty choice would build the goal's labs (plan()): stop at step 3 and say so
+  const empty = KIT && state.step === TOTAL ? kitChoiceProblem(KIT, state.answers) : ''
+  if (empty) {
+    state.step = 3
+    renderStepper()
+    $('#pick-status').className = 'note'
+    $('#pick-status').textContent = ''
+    setTimeout(() => { $('#pick-status').textContent = empty }, 50)
+    const h = $('#s3')
+    if (h) h.focus()
+    return
+  }
+  if (KIT) $('#pick-status').className = 'help'
   if (state.step === TOTAL) {
     renderSummary()
     prepareSite()
@@ -486,5 +501,10 @@ if (KIT) {
     $('#main').focus()
   })
 } else if (START.unreadable) renderUnreadableNote(START.unreadable)
+// the shown Kit always matches the address: a Kit link added, changed or removed reloads the page
+window.addEventListener('hashchange', (e) => {
+  const was = new URL(e.oldURL).hash
+  if (was.startsWith('#kit=') || location.hash.startsWith('#kit=')) location.reload()
+})
 renderAll()
 loadHax()
