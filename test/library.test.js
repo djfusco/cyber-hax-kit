@@ -294,7 +294,7 @@ test('the Wireshark lab: its contract ids, answers checked by hash from the capt
   assert.ok(html.includes(`href="${kitUrl}labs/programs/tcp-handshake-wireshark/tcp-handshake.pcap"`), 'the capture downloads from the Kit')
   assert.ok(html.includes('href="https://www.wireshark.org/download.html"'), 'links to Wireshark')
   const frames = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(frames, [`${kitUrl}labs/runner/?lab=tcp-handshake-wireshark&amp;layout=shared`], 'only the runner (goals and check) is framed')
+  assert.deepEqual(frames, [`${kitUrl}labs/runner/?lab=tcp-handshake-wireshark&amp;version=v1&amp;layout=shared`], 'only the runner (goals and check) is framed')
   assert.ok(!html.includes(HANDSHAKE.server.ip.join('.')) && !html.includes(String(HANDSHAKE.client.port)), 'no answer in the page')
 })
 
@@ -381,8 +381,8 @@ test('sites made before: every old runner address names the same lab, with the s
 // ---------------------------------------------------------------- the runner address
 
 test('the runner address: new lab pages say layout=shared; an old address still gets the briefing and hints', () => {
-  assert.equal(runnerAddress('https://k.test/labs/runner/', 'crypto-basics'), 'https://k.test/labs/runner/?lab=crypto-basics&layout=shared')
-  assert.equal(runnerAddress('https://k.test/labs/runner/', 'suspicious-account', { ai: 'ollama' }), 'https://k.test/labs/runner/?lab=suspicious-account&ai=ollama&layout=shared')
+  assert.equal(runnerAddress('https://k.test/labs/runner/', 'crypto-basics'), 'https://k.test/labs/runner/?lab=crypto-basics&version=v1&layout=shared')
+  assert.equal(runnerAddress('https://k.test/labs/runner/', 'suspicious-account', { ai: 'ollama' }), 'https://k.test/labs/runner/?lab=suspicious-account&ai=ollama&version=v1&layout=shared')
   // an address from a site made before: no marker, so the runner shows the lab's text as it did
   for (const old of ['?lab=crypto-basics', '?lab=suspicious-account&ai=openrouter', '?lab=x&layout=1', '?lab=x&layout=2', '?lab=x&layout=Shared', '?lab=x&layout=', '']) {
     const a = readRunnerAddress(old)
@@ -390,7 +390,7 @@ test('the runner address: new lab pages say layout=shared; an old address still 
     assert.equal(showsLabText(a), true, old)
   }
   const now = readRunnerAddress(new URL(runnerAddress('https://k.test/labs/runner/', 'log-reading', { ai: 'none' })).search)
-  assert.deepEqual(now, { lab: 'log-reading', ai: 'none', layout: RUNNER_LAYOUT })
+  assert.deepEqual(now, { lab: 'log-reading', ai: 'none', layout: RUNNER_LAYOUT, version: 1 })
   assert.equal(showsLabText(now), false)
   // the runner reads the address only through runner-address.js, and gates both on it
   const runner = fs.readFileSync(new URL('../labs/runner/runner.js', import.meta.url), 'utf8')

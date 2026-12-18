@@ -1,0 +1,55 @@
+{
+  "about": "Released lab versions. Written by npm run lock:versions and checked by npm run build:catalog. Do not edit it by hand (docs/add-your-lab.md, \"Updating a lab\").",
+  "labs": {
+    "crypto-basics": {
+      "version": 1,
+      "goals": "f1d70e6c78b5f3a6fdae995ba1117e290a6e4003debfe90eec5735d2120b40a4",
+      "kept": {}
+    },
+    "dispatch-bin": {
+      "version": 1,
+      "goals": "1df4732397e416ca0981255096f4f0e0de37289066d003699a3f8b1593e65104",
+      "kept": {}
+    },
+    "incident-response-tabletop": {
+      "version": 1,
+      "goals": "51f31c6a0e801004ee3e63a0b390737aea7193d773337021570257b304127b48",
+      "kept": {}
+    },
+    "linux-file-permissions": {
+      "version": 1,
+      "goals": "cae20edfc734b2457f34ab7457122f15c187af8bb7adc9e8099f3582ff913f67",
+      "kept": {}
+    },
+    "log-reading": {
+      "version": 1,
+      "goals": "d252dbd3ec1b2bdba3ad34d8b6833d34b9645ed99efde051395173131b74c1fc",
+      "kept": {}
+    },
+    "passwords-and-hashing": {
+      "version": 1,
+      "goals": "378a3a6fc90ebedbca55450aaab257e652a64e4ea4767ac320af8910f1bf3a9a",
+      "kept": {}
+    },
+    "real-splunk-lab": {
+      "version": 1,
+      "goals": "a869c40905a4d540478a4d1f0c989830b96dc4afa1f75e4ed115ae3df798f37c",
+      "kept": {}
+    },
+    "spotting-phishing": {
+      "version": 1,
+      "goals": "3b458a82064d9c872e1212aee4bc2bee2211756aa0d75d9739383576a995114b",
+      "kept": {}
+    },
+    "suspicious-account": {
+      "version": 1,
+      "goals": "fa0c8df3d041a5e7d98e2dcae3602733cf4e7a0b8eb3bcd7f815561365e45268",
+      "kept": {}
+    },
+    "tcp-handshake-wireshark": {
+      "version": 1,
+      "goals": "04451d653c56aec9e1840bc49f60a8d2d9bf56813a0978524375c8434a816f7e",
+      "kept": {}
+    }
+  }
+}

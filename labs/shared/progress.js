@@ -21,6 +21,11 @@ function storage(win) {
 }
 const memory = new WeakMap()
 
+// a lab version (lab-versions.js): a record made before versions is version 1
+const ver = (v) => (Number.isInteger(v) && v >= 1 && v <= 1000 ? v : 1)
+const EARLIER_MAX = 20
+const RESULT = /^[a-z0-9_-]{1,64}$/
+
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
 const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : '')
 
@@ -30,13 +35,15 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object' || raw.version !== 1 || !raw.labs || typeof raw.labs !== 'object') return out
   for (const [id, lab] of Object.entries(raw.labs)) {
     if (!/^[a-z0-9-]{1,64}$/.test(id) || !lab || typeof lab !== 'object') continue
-    const goals = {}
-    for (const [gid, g] of Object.entries(lab.goals || {})) {
-      // own keys only: "constructor" is not a status, and "__proto__" is not a goal id.
-      // Dashes are allowed for <cyber-lab-goal goal-id="find-file">.
-      if (!/^[a-z0-9_-]{1,64}$/.test(gid) || gid === '__proto__' || !g || !Object.hasOwn(RANK, g.status)) continue
-      goals[gid] = { status: g.status, at: iso(g.at), how: ['answer', 'match', 'indicators', 'ai', 'self'].includes(g.how) ? g.how : 'ai', note: str(g.note, 300) }
-    }
+    const goals = goalsFrom(lab.goals)
+    // results set aside when the lab moved to a newer version (lab-versions.js carryOver): kept, never deleted
+    const earlier = (Array.isArray(lab.earlier) ? lab.earlier : []).filter((e) => e && typeof e === 'object').slice(-EARLIER_MAX).map((e) => ({
+      version: ver(e.version),
+      goals: goalsFrom(e.goals),
+      complete: e.complete === true,
+      completedAt: iso(e.completedAt),
+      score: Number.isFinite(e.score) ? Math.max(0, Math.min(100, Math.round(e.score))) : 0,
+    }))
     out.labs[id] = {
       kind: lab.kind === 'mission' ? 'mission' : 'skill',
       title: str(lab.title, 120),
@@ -48,9 +55,27 @@ export function normalize(raw) {
       checks: Number.isFinite(lab.checks) ? Math.max(0, Math.floor(lab.checks)) : 0,
       goals,
     }
+    // only written once a lab has a version after 1, so a record from before reads the same
+    if (ver(lab.version) > 1) out.labs[id].version = ver(lab.version)
+    if (earlier.length) out.labs[id].earlier = earlier
   }
   return out
 }
+
+function goalsFrom(raw) {
+  const goals = {}
+  if (!raw || typeof raw !== 'object') return goals
+  for (const [gid, g] of Object.entries(raw)) {
+    // own keys only: "constructor" is not a status, and "__proto__" is not a goal id.
+    // Dashes are allowed for <cyber-lab-goal goal-id="find-file">.
+    if (!RESULT.test(gid) || gid === '__proto__' || !g || !Object.hasOwn(RANK, g.status)) continue
+    goals[gid] = { status: g.status, at: iso(g.at), how: ['answer', 'match', 'indicators', 'ai', 'self'].includes(g.how) ? g.how : 'ai', note: str(g.note, 300) }
+  }
+  return goals
+}
+
+/** The lab version a lab's progress was made with (1 for a record from before versions). */
+export const versionOf = (labRecord) => ver(labRecord && labRecord.version)
 
 export function load(win = globalThis) {
   const s = storage(win)
@@ -99,6 +124,9 @@ export function recordCheck(record, lab, check, now = new Date()) {
     score: Math.max(prev.score || 0, check.score || 0),
     checks: (prev.checks || 0) + 1,
     goals,
+    // the version checked; a lab with no version (a <cyber-lab> page) keeps the record's
+    version: Number.isInteger(lab.version) ? ver(lab.version) : ver(prev.version),
+    earlier: prev.earlier,
   }
   return normalize(r)
 }
@@ -127,6 +155,9 @@ export function merge(current, incoming) {
       score: Math.max(mine.score, lab.score),
       checks: mine.checks + lab.checks,
       goals,
+      version: Math.max(ver(mine.version), ver(lab.version)),
+      // the same set-aside results loaded twice are kept once
+      earlier: [...new Map([...(mine.earlier || []), ...(lab.earlier || [])].map((e) => [JSON.stringify(e), e])).values()],
     }
   }
   return normalize(a)

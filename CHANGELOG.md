@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **Phase 5: lab updates** ([docs/add-your-lab.md, Updating a lab](docs/add-your-lab.md#updating-a-lab)).
+  - **The version in runner addresses:** new lab pages ask for
+    `labs/runner/?lab=<id>[&ai=..]&version=v<n>&layout=shared`
+    (`labs/shared/runner-address.js`). A word, not a bare number, so the
+    no-answers scan can't mistake it for an answer. No version, a bad one or
+    a repeated one reads as version 1; every old address works as before.
+  - **Earlier versions are kept** in `catalog/<kind>/<id>/versions/<n>.yaml`,
+    compiled to `src/data/lab-versions.js`, with a learner-facing note per
+    version (`changes:`) and `changed_goals:` for goals whose answer changed.
+    `catalog/versions.lock.json` (`npm run lock:versions`) records what was
+    released; the build and `check:lab` refuse edits to released versions,
+    missing notes, goals that change meaning, and answer changes without a
+    new version.
+  - **The runner** runs the version the page asks for and, when the Kit has
+    a newer one, shows what changed, which goals keep their results and
+    which start again, with **Update this lab** and **Keep my version**
+    (native buttons, a live region, focus moved to the outcome). Never
+    switches by itself. The choice is kept in this browser
+    (`cyberkit.labversions.v1`), never in the site. Update keeps results for
+    unchanged goals and sets changed ones aside in the progress record
+    (`earlier`), never deleting them; `cyberkit.progress.v1` records from
+    before read the same.
+  - **The newest page text** (`labs/text/?lab=<id>`): the notice says the
+    HAX page around the lab is not updated and links here.
+  - `<cyber-lab>` (the exercise site) is not versioned this way: its goals
+    are part of the HAX page.
+  - No real lab is at version 2 yet. The demo is a test fixture,
+    `test/fixtures/lab-update` (Reading logs by eye as version 2).
+  - Tests: `test/lab-versions.test.js` (fast-check seeds 5501-5511);
+    `scripts/e2e-updates.mjs` (real Chrome, keyboard only, light and dark,
+    390 and 320 px, axe, reload; `--hax` makes a site in Make while the lab
+    is version 1 and opens it again after the Kit moves to version 2).
+
 - **Phase 4: Kits and student choice** ([docs/for-instructors.md](docs/for-instructors.md)).
   - **Make a Kit** (`/kit-maker/`, linked from the home page): browse the
     whole library, filter (how it connects, kind, nothing to install,

@@ -22,6 +22,7 @@ import { KIT_OWN_LABS } from '../../src/kit.js'
 import { checkToolOnline } from './tool-headers.js'
 import { siteLeakProblems } from './site-leaks.js'
 import { parseJson, plainProblem } from './plain-files.js'
+import { LOCK_FILE, VERSIONS_DIR, lockIsBehind, readLock, readVersions, versionProblems } from './lab-versions.js'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const GROUPS = ['skills', 'missions']
@@ -141,6 +142,28 @@ export async function checkLab(root, id, opts = {}) {
     if (p.problem.startsWith('page.html ')) problems.push({ file: rel('page.html'), message: p.problem })
     else if (p.problem.startsWith('cyberalfred.yaml ')) problems.push({ file: rel('cyberalfred.yaml'), message: p.problem })
     else at(p.problem)
+  }
+  // versions: change notes, earlier versions kept, released ones unchanged (lab-versions.js)
+  if (Number.isInteger(lab.version) && typeof lab.id === 'string' && lab.id === id) {
+    const kept = readVersions(root, group, id, yaml)
+    for (const why of kept.problems) problems.push({ file: rel(VERSIONS_DIR), message: why })
+    let lock = null
+    try {
+      lock = readLock(root)
+    } catch (e) {
+      problems.push({ file: LOCK_FILE, message: e.message })
+    }
+    const released = lock ? lock.labs[id] : undefined
+    for (const why of versionProblems(lab, kept, released, `catalog/${group}/${id}`)) {
+      const m = /^(catalog\/[^ ]+\/versions\/\d+\.yaml) /.exec(why)
+      problems.push({ file: m ? m[1] : mine.file, message: why })
+    }
+    for (const [n, def] of Object.entries(kept.archive)) {
+      for (const p of await validateCatalog([def], { builtinPages: [...BUILTIN_PAGES], datasets: SCENARIOS.map((s) => s.id), yaml })) {
+        if (!/^builds_on: no lab/.test(p.problem)) problems.push({ file: rel(`${VERSIONS_DIR}/${n}.yaml`), message: p.problem })
+      }
+    }
+    if (lock && !problems.length && lockIsBehind(lab, kept, released)) problems.push({ file: LOCK_FILE, message: released ? `the lock still records this lab as it was released. Once the change is ready, record it: npm run lock:versions, and commit ${LOCK_FILE} with the change.` : `this lab is not in the lock yet. Record it: npm run lock:versions, and commit ${LOCK_FILE} with the lab.` })
   }
   if (lab.pages === 'generated' || (typeof lab.pages === 'string' && lab.pages.startsWith('builtin:'))) {
     if (!KIT_OWN_LABS.includes(lab.id)) warnings.push({ file: mine.file, message: `pages is ${lab.pages}. A library lab's page is page.html (pages: html), written in HAX from the shared layout, so it can be edited there.` })

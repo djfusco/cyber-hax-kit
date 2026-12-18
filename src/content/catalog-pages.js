@@ -47,7 +47,7 @@ export const offersOllama = (plan) => Boolean(plan.uses && plan.uses.ollama)
 export function runnerEmbed(plan, id) {
   const lab = labById(id)
   // layout=shared: this page has the shared layout, so the runner shows only the tool, goals and check
-  const source = runnerAddress(plan.kit.runner, id, { ai: lab.ai_part ? aiForLab(plan, id) : '' })
+  const source = runnerAddress(plan.kit.runner, id, { ai: lab.ai_part ? aiForLab(plan, id) : '', version: lab.version })
   return embed(source, `the ${lab.title} lab`, lab.tool === 'none' || lab.tool === 'web' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
 }
 

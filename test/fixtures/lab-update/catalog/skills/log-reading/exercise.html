@@ -1,0 +1,13 @@
+<cyber-lab lab-id="log-reading">
+  <h3 slot="title">Reading logs by eye</h3>
+  <cyber-lab-goal goal-id="attacker_ip" match="sha256:706061e647be3ba3551f24bf3ae1804bc2d09242c07d3105fb4d5ab980ec188f" match-lab="log-reading" prompt="Which external IP address is behind the attack?">The external IP behind the attack</cyber-lab-goal>
+  <cyber-lab-goal goal-id="first_host" match="sha256:f28997aac3f62fc6088dc1dbfe12f79ed12c5c715fd0baf6ef7228d5f1037f05" match-lab="log-reading" prompt="Which host did the attacker sign in to first?">The first server the attacker got into</cyber-lab-goal>
+  <cyber-lab-goal goal-id="new_account" match="sha256:58b5429f8dc9355ed061c7de8939043f34a41bb6fbf05c64a5cd11dc9e106d0d" match-lab="log-reading" prompt="What account did the attacker create?">The account made for persistence</cyber-lab-goal>
+  <cyber-lab-goal goal-id="exfil_destination" match="sha256:c322af2eba285c51fd0e5cac5940365d6093d67ff7ab8f0340f3583ebfa1232c" match-lab="log-reading" prompt="To which port on the outside address did the large outbound transfer go?">Where the data went</cyber-lab-goal>
+  <cyber-lab-goal goal-id="signed_in_as" match="sha256:a89dd6c496ae1b24bb3b06fdfdf7618f053d472d3aa5f3c02f9bcce8c05b9de0" match-lab="log-reading" prompt="Which account did the attacker sign in with?">The account the attacker used</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: The external IP behind the attack</summary><p>Addresses that start with 10. are inside the company. Look for one that is not.</p></details>
+  <details slot="hint"><summary>Hint: The first server the attacker got into</summary><p>Find the first line where the outside address signed in, not just tried.</p></details>
+  <details slot="hint"><summary>Hint: The account made for persistence</summary><p>Look for the useradd line.</p></details>
+  <details slot="hint"><summary>Hint: Where the data went</summary><p>Look at the firewall line with the biggest bytes_out, and read its dest_port.</p></details>
+  <details slot="hint"><summary>Hint: The account the attacker used</summary><p>The same line that answers the first server names the account.</p></details>
+</cyber-lab>

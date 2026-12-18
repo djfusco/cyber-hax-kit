@@ -173,7 +173,7 @@ test('the Wireshark page: one native Start in cyberAlfred link, top level, built
   // the notice and the note, and that the lab works without it
   for (const s of ['Start in cyberAlfred', 'Not working? Start cyberAlfred first', 'What cyberAlfred records, and where it goes', 'This lab works without it.', 'records your screen', 'kept on your computer', 'practice, not a grade', 'Load a result file']) assert.ok(html.includes(s), s)
   // the runner, the goals and the typed answers are as before (old addresses keep working)
-  assert.ok(html.includes(`<iframe-loader source="https://k.test/labs/runner/?lab=${ID}&amp;layout=shared"`))
+  assert.ok(html.includes(`<iframe-loader source="https://k.test/labs/runner/?lab=${ID}&amp;version=v1&amp;layout=shared"`))
 })
 
 test('no start link from a Kit cyberAlfred can\'t load from, and none on other labs', () => {
