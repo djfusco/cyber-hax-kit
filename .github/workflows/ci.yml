@@ -22,6 +22,14 @@ jobs:
         run: |
           node scripts/build-catalog.mjs
           git diff --exit-code -- src/data || { echo "::error::src/data is out of step with catalog/. Run npm run build:catalog and commit src/data/catalog.js, exercises.js and lab-pages.js."; exit 1; }
+      - name: Released lab versions are unchanged, compared with the base branch
+        # the lock in a pull request can't vouch for itself (docs/add-your-lab.md, "Updating a lab")
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE" || git fetch --no-tags --depth=1 origin "+refs/heads/main:refs/remotes/origin/main"
+          if git rev-parse --verify --quiet "origin/$BASE^{commit}" > /dev/null; then REF="origin/$BASE"; else REF=origin/main; fi
+          node scripts/check-versions.mjs --base "$REF"
       - name: Every lab passes check:lab (offline)
         run: node scripts/check-lab.mjs --all
       - name: Tests

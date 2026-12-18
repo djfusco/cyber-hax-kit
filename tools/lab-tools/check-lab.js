@@ -163,7 +163,7 @@ export async function checkLab(root, id, opts = {}) {
         if (!/^builds_on: no lab/.test(p.problem)) problems.push({ file: rel(`${VERSIONS_DIR}/${n}.yaml`), message: p.problem })
       }
     }
-    if (lock && !problems.length && lockIsBehind(lab, kept, released)) problems.push({ file: LOCK_FILE, message: released ? `the lock still records this lab as it was released. Once the change is ready, record it: npm run lock:versions, and commit ${LOCK_FILE} with the change.` : `this lab is not in the lock yet. Record it: npm run lock:versions, and commit ${LOCK_FILE} with the lab.` })
+    if (lock && !problems.length && lockIsBehind(lab, kept, released)) problems.push({ file: LOCK_FILE, message: released ? `this lab's version ${lab.version} is not recorded yet. You are releasing a new version: run npm run lock:versions once, and commit ${LOCK_FILE} with it.` : `this lab is new, so its version 1 is not recorded yet. Run npm run lock:versions once, and commit ${LOCK_FILE} with the lab. Later changes need it again only when you raise the version.` })
   }
   if (lab.pages === 'generated' || (typeof lab.pages === 'string' && lab.pages.startsWith('builtin:'))) {
     if (!KIT_OWN_LABS.includes(lab.id)) warnings.push({ file: mine.file, message: `pages is ${lab.pages}. A library lab's page is page.html (pages: html), written in HAX from the shared layout, so it can be edited there.` })

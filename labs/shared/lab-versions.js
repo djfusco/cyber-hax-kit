@@ -129,6 +129,16 @@ export function goalDiff(before, after, noted = new Set()) {
   return out
 }
 
+/**
+ * Goals whose results can't be shared between two versions: in `running`,
+ * the ids that changed or are gone in `other`. A check on `running` must
+ * not record them into a record made with `other` (progress.recordCheck).
+ */
+export function differingGoals(running, other, noted = new Set()) {
+  const d = goalDiff(running, other, noted)
+  return new Set([...d.changed, ...d.removed])
+}
+
 /** The goal titles for ids, from a definition (the id when it has none). */
 export const titlesOf = (def, ids) => ids.map((id) => (goalList(def).find((g) => isObj(g) && g.id === id) || { title: id }).title || id)
 
@@ -175,6 +185,21 @@ export function carryOver(record, before, after, noted = new Set()) {
     earlier: earlier.slice(-EARLIER_MAX),
   }
   return { record: { ...record, labs: { ...labs, [id]: next } }, kept: diff.kept, cleared, added: diff.added }
+}
+
+/**
+ * One lab's progress record (a lab entry of progress.js) brought up to
+ * version `to`, with carryOver, when both definitions are known; else null
+ * (the caller sets every result aside: progress.setAside).
+ */
+export function carryLabRecord(newest, archive, labRecord, to) {
+  if (!isObj(newest) || !isObj(labRecord)) return null
+  const from = Number.isInteger(labRecord.version) ? labRecord.version : 1
+  const before = definitionFor(newest, archive, from)
+  const after = definitionFor(newest, archive, to)
+  if (!before || !after) return null
+  const r = carryOver({ labs: { [newest.id]: labRecord } }, before, after, notedChanges(newest, from, to))
+  return r.record.labs[newest.id]
 }
 
 // the share of the new version's goal weight that is met (assess.js scores the same way)
@@ -229,9 +254,26 @@ export function loadChoices(win = globalThis) {
   return normalizeChoices(memory.get(win) || {})
 }
 
-/** Save one lab's choice. Returns whether the browser kept it (false: only this page has it). */
+/**
+ * Two choices for one lab, merged: neither ever goes back. `run` (Update) is
+ * the higher of the two, and so is `keep` (Keep my version), so a Keep in one
+ * tab never undoes an Update made in another (decide() runs `run` first).
+ */
+export function mergeChoice(a = {}, b = {}) {
+  const x = isObj(a) ? a : {}
+  const y = isObj(b) ? b : {}
+  const out = {}
+  const run = Math.max(okVersion(x.run) ? x.run : 0, okVersion(y.run) ? y.run : 0)
+  const keep = Math.max(okVersion(x.keep) ? x.keep : 0, okVersion(y.keep) ? y.keep : 0)
+  if (run) out.run = run
+  if (keep) out.keep = keep
+  return out
+}
+
+/** Save one lab's choice, merged with what this browser has (mergeChoice). Returns whether the browser kept it (false: only this page has it). */
 export function saveChoice(labId, choice, win = globalThis) {
-  const all = { ...loadChoices(win), [labId]: choice }
+  const before = loadChoices(win)
+  const all = { ...before, [labId]: mergeChoice(Object.hasOwn(before, labId) ? before[labId] : {}, choice) }
   const clean = normalizeChoices(all)
   memory.set(win, clean)
   try {
@@ -261,5 +303,6 @@ export function decide(asked, newest, choice = {}) {
   const c = isObj(choice) ? choice : {}
   if (okVersion(c.run) && c.run <= top && c.run > run) run = c.run
   const kept = okVersion(c.keep) && c.keep >= top
-  return { run, offer: run < top && !kept, tooNew }
+  // updated: a choice made earlier (perhaps in another site) moved this address forward
+  return { run, offer: run < top && !kept, tooNew, updated: run > Math.min(a, top) }
 }

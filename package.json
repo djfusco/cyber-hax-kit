@@ -16,6 +16,7 @@
     "vendor": "node scripts/vendor.mjs",
     "build:catalog": "node scripts/build-catalog.mjs",
     "lock:versions": "node scripts/build-catalog.mjs --lock",
+    "check:versions": "node scripts/check-versions.mjs",
     "build:elements": "node scripts/build-elements.mjs",
     "sync:kit-schema": "node scripts/sync-kit-schema.mjs",
     "sync:labs": "node scripts/sync-labs.mjs",

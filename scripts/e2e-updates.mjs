@@ -114,6 +114,24 @@ if (!args.includes('--hax')) await step('direct', async () => {
   await runner(320, 'dark', 'keep')
   await runner(390, 'dark', 'keep')
   await runner(320, 'light', 'update')
+  // two tabs (two sites) on the same lab: an Update in one is followed in the other, and a Keep there can't undo it
+  {
+    const { ctx, page: a } = await fresh(390, 'light')
+    await a.goto(OLD, { waitUntil: 'networkidle0' })
+    const b = await ctx.newPage()
+    await b.setViewport({ width: 390, height: 900 })
+    await b.goto(`${OLD}&ai=none`, { waitUntil: 'networkidle0' })
+    await b.waitForSelector('#update:not([hidden])')
+    await a.$eval('#update-now', (x) => x.click())
+    await b.waitForFunction(() => document.querySelectorAll('#goals > li').length === 5, { timeout: 10000 })
+    check('two tabs: an Update in one tab is followed in the other, which says so', (await b.$eval('#update', (e) => e.hidden)) && /updated to version 2 earlier in this browser/.test(await b.$eval('#version-status', (e) => e.textContent)))
+    const c = await ctx.newPage()
+    await c.goto(`${OLD}&ai=ollama`, { waitUntil: 'networkidle0' })
+    check('another site opened later runs version 2 and says it was updated earlier in this browser', (await c.$$('#goals > li')).length === 5 && /updated to version 2 earlier in this browser/.test(await c.$eval('#version-status', (e) => e.textContent)))
+    const choice = await a.evaluate(() => JSON.parse(localStorage.getItem('cyberkit.labversions.v1'))['log-reading'])
+    check('the stored choice is Update (run 2)', choice.run === 2, JSON.stringify(choice))
+    await ctx.close()
+  }
   // the newest address, and one from a newer Kit
   const { ctx, page } = await fresh(390, 'light')
   await page.goto(`${KIT}labs/runner/?lab=${LAB}&version=v2&layout=shared`, { waitUntil: 'networkidle0' })
@@ -122,7 +140,7 @@ if (!args.includes('--hax')) await step('direct', async () => {
   check('version=v9 runs the newest the Kit has, and says so', (await goals(page)).length === 5 && /asks for version 9/.test(await page.$eval('#version-status', (e) => e.textContent)))
   // a lab still at version 1: an old address is exactly as before (no notice, no version line)
   await page.goto(`${KIT}labs/runner/?lab=crypto-basics`, { waitUntil: 'networkidle0' })
-  check('a lab at version 1: an old address shows no notice and no version', (await page.$eval('#update', (e) => e.hidden)) && (await page.$eval('#version-status', (e) => e.hidden)) && !/version/.test(await page.$eval('#lab-meta', (e) => e.textContent)))
+  check('a lab at version 1: an old address shows no notice and no version', (await page.$eval('#update', (e) => e.hidden)) && (await page.$eval('#version-status', (e) => e.textContent === '')) && !/version/.test(await page.$eval('#lab-meta', (e) => e.textContent)))
   await ctx.close()
   // the newest page text
   for (const [width, scheme] of [[390, 'light'], [320, 'dark']]) {
@@ -200,8 +218,8 @@ if (args.includes('--hax')) {
       throw new Error('the runner never loaded in the site')
     }
     let { page, frame } = await runnerFrame()
-    // the HAX page's own text (the frame's content is not part of it)
-    const hint = (p) => p.evaluate(() => { const t = document.body.innerText.replace(/\s+/g, ' ').trim(); const a = t.indexOf('What you need'); const b = t.lastIndexOf('Look back'); return a > -1 && b > a ? t.slice(a) : '' })
+    // the HAX page's own text, from What you need to the end of Look back (not HAX's own UI, such as search results)
+    const hint = (p) => p.evaluate(() => { const t = document.body.innerText.replace(/\s+/g, ' ').trim(); const a = t.indexOf('What you need'); const b = t.lastIndexOf('Look back'); const end = t.indexOf('My progress.', b); return a > -1 && b > a ? t.slice(a, end > -1 ? end + 12 : undefined) : '' })
     check('In HAX, before the update: the page asks for version=v1, and the runner shows no notice', /version=v1/.test(frame.url()) && (await frame.$eval('#update', (e) => e.hidden)) && (await frame.$$('#goals > li')).length === 4, frame.url())
     const pageHint = await hint(page)
     // the Kit moves to version 2; the site in HAX stays as it was made

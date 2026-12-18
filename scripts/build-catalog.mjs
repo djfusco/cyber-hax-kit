@@ -121,7 +121,7 @@ if (writeLock) {
   const behind = Object.entries(lockEntries).filter(([id, x]) => lockIsBehind(x.lab, x.kept, lock.labs[id])).map(([id]) => id)
   const gone = Object.keys(lock.labs).filter((id) => !Object.hasOwn(lockEntries, id))
   if (behind.length || gone.length) {
-    console.error(`catalog: ${LOCK_FILE} is behind the catalog (${[...behind, ...gone.map((id) => `${id}, removed`)].join(', ')}). Every rule passes, so record it: npm run lock:versions, and commit the lock with the change.`)
+    console.error(`catalog: ${LOCK_FILE} does not record ${[...behind, ...gone.map((id) => `${id} (removed)`)].join(', ')} yet. The lock records each released version: when a pull request adds a lab or raises a lab's version, run npm run lock:versions once and commit the lock with it. Other changes never need it.`)
     process.exit(1)
   }
 }

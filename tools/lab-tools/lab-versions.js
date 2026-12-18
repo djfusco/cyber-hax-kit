@@ -181,6 +181,17 @@ export function versionProblems(lab, kept, released, where) {
     for (const id of listed) if (!was.has(id) || !goalsOf(after).some((g) => isObj(g) && g.id === id)) out.push(`changed_goals for version ${n} names ${id}, which is not a goal in both version ${n - 1} and version ${n}. A new goal is new already; list only goals that stay.`)
   }
 
+  // a goal id taken out of the lab is never used again: old progress under that id meant something else
+  const gone = new Map()
+  for (let n = 2; n <= v; n++) {
+    const before = defs[n - 2]
+    const after = defs[n - 1]
+    if (!isObj(before) || !isObj(after)) continue
+    const now = new Set(goalsOf(after).filter(isObj).map((g) => g.id))
+    for (const g of goalsOf(before).filter(isObj)) if (!now.has(g.id) && !gone.has(g.id)) gone.set(g.id, n)
+    for (const id of now) if (gone.has(id) && gone.get(id) < n) out.push(`goal ${id} was taken out in version ${gone.get(id)} and is back in version ${n}. A goal id is never used again once removed: give it a new id.`)
+  }
+
   // once released, it stays as it was
   if (isObj(released)) {
     const rv = released.version
@@ -202,3 +213,45 @@ export function lockIsBehind(lab, kept, released) {
 
 /** Ids of goals between two versions, for a test or a message: kept, changed, added, removed. */
 export const diffVersions = (lab, before, after) => goalDiff(before, after, notedChanges(lab, before.version || 1, after.version || 1))
+
+/**
+ * What a pull request may not change, judged against its base branch, not
+ * against the lock in the pull request (which the same pull request could
+ * rewrite). For every lab the base released:
+ * - the lab is still there, and its version did not go down;
+ * - each released earlier version (versions/<n>.yaml) is there, byte for byte;
+ * - at the same version, the goals and answers are the same;
+ * - at a higher version, the newly kept versions/<old>.yaml is the base's
+ *   lab.yaml exactly (the released text, not an edited copy).
+ * @param {object} baseLock the lock on the base branch
+ * @param {(rel: string) => (string|null)} baseFile a file's text on the base branch
+ * @param {Record<string, { lab: object, group: string, kept: { archive: object, hashes: Record<string,string> } }>} now this branch's labs
+ * @returns {string[]}
+ */
+export function releasedProblems(baseLock, baseFile, now) {
+  const out = []
+  for (const [id, rel] of Object.entries(isObj(baseLock) && isObj(baseLock.labs) ? baseLock.labs : {})) {
+    if (!isObj(rel)) continue
+    const here = now[id]
+    if (!here) {
+      out.push(`${id}: the lab was released and is gone. Sites made with it still open it; keep it in the catalog.`)
+      continue
+    }
+    const where = `catalog/${here.group}/${id}`
+    const v = here.lab.version
+    if (Number.isInteger(rel.version) && v < rel.version) out.push(`${id}: version went down, from ${rel.version} (released on the base branch) to ${v}.`)
+    for (const [n, h] of Object.entries(isObj(rel.kept) ? rel.kept : {})) {
+      if (!Object.hasOwn(here.kept.hashes, n)) out.push(`${where}/${VERSIONS_DIR}/${n}.yaml was released and is gone. Put it back from the base branch.`)
+      else if (here.kept.hashes[n] !== h) out.push(`${where}/${VERSIONS_DIR}/${n}.yaml was released and has changed. Put it back from the base branch.`)
+    }
+    if (v === rel.version && goalsHash(here.lab) !== rel.goals) out.push(`${id}: the goals or answers of released version ${v} changed. Raise the version (docs/add-your-lab.md, "Updating a lab").`)
+    if (Number.isInteger(rel.version) && v > rel.version) {
+      const was = baseFile(`${where}/lab.yaml`)
+      const n = String(rel.version)
+      if (!Object.hasOwn(here.kept.hashes, n)) out.push(`${where}/${VERSIONS_DIR}/${n}.yaml is missing: keep the released version ${n}.`)
+      else if (typeof was === 'string' && here.kept.hashes[n] !== sha(was)) out.push(`${where}/${VERSIONS_DIR}/${n}.yaml is not the released lab.yaml of version ${n}. Copy it exactly from the base branch: git show <base>:${where}/lab.yaml > ${where}/${VERSIONS_DIR}/${n}.yaml`)
+      else if (typeof was !== 'string' && goalsHash(here.kept.archive[n]) !== rel.goals) out.push(`${where}/${VERSIONS_DIR}/${n}.yaml has different goals or answers from the released version ${n}.`)
+    }
+  }
+  return out
+}

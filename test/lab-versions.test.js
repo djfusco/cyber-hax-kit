@@ -1,7 +1,7 @@
 // Lab updates (phase 5): the version in runner addresses, earlier versions
 // kept, the rules check:lab enforces, and progress carried over.
 // Property tests follow PRAW 4e5b2533 (untrusted input, fixed seeds): set
-// FUZZ_SEED and FUZZ_RUNS to hunt further. Seeds 5501-5512.
+// FUZZ_SEED and FUZZ_RUNS to hunt further. Seeds 5501-5513.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -13,7 +13,10 @@ import yaml from 'js-yaml'
 import * as versions from '../labs/shared/lab-versions.js'
 import { readRunnerAddress, runnerAddress, VERSION_PARAM } from '../labs/shared/runner-address.js'
 import * as progress from '../labs/shared/progress.js'
-import { goalsHash, lockEntry, lockIsBehind, readLock, readVersions, versionProblems } from '../tools/lab-tools/lab-versions.js'
+import { goalsHash, lockEntry, lockIsBehind, readLock, readVersions, releasedProblems, versionProblems } from '../tools/lab-tools/lab-versions.js'
+import { labPages } from '../src/lab-text.js'
+import { execFileSync, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import { checkLab } from '../tools/lab-tools/check-lab.js'
 import { pageToText } from '../src/page-text.js'
 import { CATALOG } from '../src/data/catalog.js'
@@ -111,13 +114,13 @@ test('notes between versions, and what to run', () => {
   assert.deepEqual(versions.notesBetween(V2, 1, 2), [{ version: 2, note: V2.changes[2] }])
   assert.deepEqual(versions.notesBetween(V2, 2, 2), [])
   // the address is never moved back; Update moves it forward; Keep stops asking until a newer version
-  assert.deepEqual(versions.decide(1, 2, {}), { run: 1, offer: true, tooNew: false })
-  assert.deepEqual(versions.decide(1, 2, { run: 2 }), { run: 2, offer: false, tooNew: false })
-  assert.deepEqual(versions.decide(1, 2, { keep: 2 }), { run: 1, offer: false, tooNew: false })
-  assert.deepEqual(versions.decide(1, 3, { keep: 2 }), { run: 1, offer: true, tooNew: false }, 'asks again for a newer one')
-  assert.deepEqual(versions.decide(1, 3, { run: 2 }), { run: 2, offer: true, tooNew: false })
-  assert.deepEqual(versions.decide(5, 2, {}), { run: 2, offer: false, tooNew: true })
-  assert.deepEqual(versions.decide(2, 2, { run: 1 }), { run: 2, offer: false, tooNew: false }, 'a choice never moves an address back')
+  assert.deepEqual(versions.decide(1, 2, {}), { run: 1, offer: true, tooNew: false, updated: false })
+  assert.deepEqual(versions.decide(1, 2, { run: 2 }), { run: 2, offer: false, tooNew: false, updated: true })
+  assert.deepEqual(versions.decide(1, 2, { keep: 2 }), { run: 1, offer: false, tooNew: false, updated: false })
+  assert.deepEqual(versions.decide(1, 3, { keep: 2 }), { run: 1, offer: true, tooNew: false, updated: false }, 'asks again for a newer one')
+  assert.deepEqual(versions.decide(1, 3, { run: 2 }), { run: 2, offer: true, tooNew: false, updated: true })
+  assert.deepEqual(versions.decide(5, 2, {}), { run: 2, offer: false, tooNew: true, updated: false })
+  assert.deepEqual(versions.decide(2, 2, { run: 1 }), { run: 2, offer: false, tooNew: false, updated: false }, 'a choice never moves an address back')
 })
 
 test('what to run, fuzzed: between the address and the newest, offered only when older, never offered after Keep', () => {
@@ -376,4 +379,131 @@ test('the runner: never switches by itself, and the notice holds what it must', 
   assert.match(js, /\{ focus: true \}/)
   // the site's files are never touched: no messages to the page around the frame
   assert.doesNotMatch(js, /postMessage|parent\.|top\./)
+})
+
+// ---------------------------------------------------------------- review fixes
+
+test('progress never goes back a version; a check on an older version skips the goals that differ', () => {
+  const upd = versions.carryOver(v1Record(), V1, V2, versions.notedChanges(V2, 1, 2)).record
+  const ignore = versions.differingGoals(V1, V2, versions.notedChanges(V2, 1, 2))
+  assert.deepEqual([...ignore], ['exfil_destination'])
+  // another site still on version 1 checks: exfil_destination "met" there means v1's answer, not v2's
+  const after = progress.recordCheck(upd, V1, { results: { exfil_destination: { status: 'met', how: 'answer' }, attacker_ip: { status: 'met', how: 'answer' } }, score: 100, complete: true }, new Date('2026-12-03T00:00:00Z'), { ignore })
+  const lab = after.labs['log-reading']
+  assert.equal(lab.version, 2, 'never lowered')
+  assert.equal(lab.goals.exfil_destination, undefined, 'not recorded into the v2 record')
+  assert.equal(lab.complete, false, 'a v1 check does not complete v2')
+  assert.equal(lab.score, upd.labs['log-reading'].score)
+  // without the option the version still never goes down
+  assert.equal(progress.recordCheck(upd, V1, { results: {} }).labs['log-reading'].version, 2)
+  fc.assert(fc.property(fc.integer({ min: 1, max: 5 }), fc.integer({ min: 1, max: 5 }), (recV, labV) => {
+    const r = progress.normalize({ version: 1, labs: { x: { goals: {}, version: recV } } })
+    const out = progress.recordCheck(r, { id: 'x', kind: 'skill', title: 'x', version: labV }, { results: {} })
+    assert.equal(progress.versionOf(out.labs.x), Math.max(recV, labV))
+  }), fuzzConfig(5512))
+})
+
+test('merge: results of two versions never mix; the older is carried forward first', () => {
+  const v1 = v1Record()
+  const v2 = versions.carryOver(v1Record(), V1, V2, versions.notedChanges(V2, 1, 2)).record
+  // without definitions: every v1 result is set aside, none counted as v2
+  const plain = progress.merge(v2, v1).labs['log-reading']
+  assert.equal(plain.version, 2)
+  assert.equal(plain.goals.exfil_destination, undefined)
+  assert.ok(plain.earlier.some((e) => e.goals.exfil_destination))
+  // with them (My progress): unchanged goals carry over, the changed one is set aside
+  const carry = (id, rec, to) => versions.carryLabRecord(V2, ARCHIVE, rec, to) || progress.setAside(rec, to)
+  for (const [a, b] of [[v2, v1], [v1, v2]]) {
+    const m = progress.merge(a, b, { carry }).labs['log-reading']
+    assert.equal(m.version, 2)
+    assert.deepEqual(Object.keys(m.goals).sort(), ['attacker_ip', 'first_host', 'new_account'])
+  }
+  const js = fs.readFileSync(path.join(root, 'labs/progress/progress.js'), 'utf8')
+  assert.match(js, /progress\.merge\(progress\.load\(\), progress\.normalize\(data\), \{ carry \}\)/)
+})
+
+test('two tabs: Keep never undoes an Update; a choice made elsewhere is followed', () => {
+  const store = new Map()
+  const win = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } }
+  versions.saveChoice('log-reading', { run: 2 }, win)
+  versions.saveChoice('log-reading', { keep: 2 }, win)
+  const c = versions.loadChoices(win)['log-reading']
+  assert.equal(c.run, 2)
+  assert.deepEqual(versions.decide(1, 2, c), { run: 2, offer: false, tooNew: false, updated: true })
+  versions.saveChoice('log-reading', { run: 1 }, win)
+  assert.equal(versions.loadChoices(win)['log-reading'].run, 2, 'run is never lowered')
+  fc.assert(fc.property(fc.array(fc.record({ run: fc.option(fc.integer({ min: -2, max: 1002 })), keep: fc.option(fc.integer({ min: -2, max: 1002 })) }), { maxLength: 6 }), (choices) => {
+    let m = {}
+    let top = 0
+    for (const x of choices) {
+      m = versions.mergeChoice(m, x)
+      if (Number.isInteger(x.run) && x.run >= 1 && x.run <= 1000) top = Math.max(top, x.run)
+    }
+    assert.equal(m.run || 0, top)
+  }), fuzzConfig(5513))
+  const js = fs.readFileSync(path.join(root, 'labs/runner/runner.js'), 'utf8')
+  assert.match(js, /e\.key === versions\.CHOICE_KEY\) reconsider\(\)/)
+  assert.match(js, /updated to version \$\{d\.run\} earlier in this browser/)
+  // the live region stays in the page, empty, so what is put in it is announced
+  const html = fs.readFileSync(path.join(root, 'labs/runner/index.html'), 'utf8')
+  assert.match(html, /<p id="version-status"[^>]*><\/p>/)
+  assert.doesNotMatch(html, /id="version-status"[^>]*hidden/)
+  assert.doesNotMatch(js, /status\.hidden/)
+})
+
+test('a goal id taken out is never used again', () => {
+  const v3 = { ...clone(V2), version: 3, changes: { ...V2.changes, 3: 'Took out a goal.' } }
+  v3.goals = v3.goals.filter((g) => g.id !== 'new_account')
+  const v4 = { ...clone(V2), version: 4, changes: { ...v3.changes, 4: 'Put it back.' } }
+  const kept = { archive: { 1: clone(V1), 2: clone(V2), 3: v3 }, hashes: {} }
+  assert.match(versionProblems(v4, kept, undefined, 'w').join('\n'), /goal new_account was taken out in version 3 and is back in version 4/)
+  assert.deepEqual(versionProblems(v3, { archive: { 1: clone(V1), 2: clone(V2) }, hashes: {} }, undefined, 'w'), [])
+})
+
+const shaOf = (t) => crypto.createHash('sha256').update(t, 'utf8').digest('hex')
+test('against the base branch: a pull request can\'t rewrite what was released, even with its own lock', () => {
+  const v1Text = fs.readFileSync(path.join(FIXTURE, 'versions/1.yaml'), 'utf8')
+  const baseLock = { labs: { 'log-reading': { version: 1, goals: goalsHash(V1), kept: {} } } }
+  const baseFile = (rel) => (rel === 'catalog/skills/log-reading/lab.yaml' ? v1Text : null)
+  const here = (lab, archive = {}, hashes = {}) => ({ 'log-reading': { lab, group: 'skills', kept: { archive, hashes } } })
+  // fine: the same version, or a bump that keeps the released text exactly
+  assert.deepEqual(releasedProblems(baseLock, baseFile, here(V1)), [])
+  assert.deepEqual(releasedProblems(baseLock, baseFile, here(V2, { 1: V1 }, { 1: shaOf(v1Text) })), [])
+  // an answer changed at the same version (whatever the PR's own lock says)
+  const quiet = clone(V1); quiet.goals[0].answer_sha256 = ['f'.repeat(64)]
+  assert.match(releasedProblems(baseLock, baseFile, here(quiet)).join(), /goals or answers of released version 1 changed/)
+  // the lab removed, the version lowered
+  assert.match(releasedProblems(baseLock, baseFile, {}).join(), /released and is gone/)
+  const base2 = { labs: { 'log-reading': { version: 2, goals: goalsHash(V2), kept: { 1: shaOf(v1Text) } } } }
+  assert.match(releasedProblems(base2, baseFile, here(V1)).join(), /version went down, from 2/)
+  // a released kept version edited or deleted
+  assert.match(releasedProblems(base2, baseFile, here(V2, { 1: V1 }, { 1: shaOf(`${v1Text}#\n`) })).join(), /1\.yaml was released and has changed/)
+  assert.match(releasedProblems(base2, baseFile, here(V2)).join(), /1\.yaml was released and is gone/)
+  // a new versions/1.yaml that is not the base's lab.yaml exactly, even with the same goals
+  assert.match(releasedProblems(baseLock, baseFile, here(V2, { 1: V1 }, { 1: shaOf(v1Text.replace('Reading logs by eye', 'Reading logs')) })).join(), /is not the released lab\.yaml of version 1/)
+  // the script: usage, an unknown ref, and a base with no lock yet
+  const run = (...a) => spawnSync(process.execPath, [path.join(root, 'scripts/check-versions.mjs'), ...a], { cwd: root, encoding: 'utf8' })
+  assert.equal(run().status, 2)
+  assert.equal(run('--base', 'no-such-ref-here').status, 2)
+  let noLock = ''
+  try { noLock = execFileSync('git', ['rev-list', '-1', 'HEAD', '--', 'package.json'], { cwd: root, encoding: 'utf8' }).trim() } catch { /* not a git checkout */ }
+  const first = (() => { try { return execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim().split('\n')[0] } catch { return '' } })()
+  if (first && noLock) {
+    const r = run('--base', first)
+    assert.ok(r.status === 0 && /has no catalog\/versions\.lock\.json yet/.test(r.stdout), r.stdout + r.stderr)
+  }
+  // CI runs it against the pull request's base branch
+  const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')
+  assert.match(ci, /BASE: \$\{\{ github\.base_ref \|\| 'main' \}\}/)
+  assert.match(ci, /node scripts\/check-versions\.mjs --base "\$REF"/)
+  assert.match(fs.readFileSync(path.join(root, '.github/pull_request_template.md'), 'utf8'), /versions\.lock\.json/)
+})
+
+test('the newest page text: every lab in the library has one (both Kits)', () => {
+  for (const lab of CATALOG) {
+    const pages = labPages(lab.id, 'https://k.test/')
+    assert.ok(pages.length, lab.id)
+    assert.ok(pages.some((p) => /What you need/.test(p.html)), lab.id)
+  }
+  assert.deepEqual(labPages('no-such-lab', 'https://k.test/'), [])
 })

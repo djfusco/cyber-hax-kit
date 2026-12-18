@@ -74,10 +74,13 @@ git checkout -b add-my-lab
    `node scripts/convert-catalog.mjs`
 6. **Check it.** `npm run check:lab <id>` lists each problem, the file, and
    what to do. For a window lab, add `-- --online` once to check the tool's
-   headers. Then run `npm run precheck`, the whole test suite.
+   headers. Once it passes, record the lab's version 1 in the lock, once:
+   `npm run lock:versions` (see [Updating a lab](#updating-a-lab)). Then run
+   `npm run precheck`, the whole test suite.
 7. **Open a pull request.** Run `npm run build:catalog`, then commit the
-   lab's folder and the three files it writes: `src/data/catalog.js`,
-   `src/data/exercises.js` and `src/data/lab-pages.js`. CI fails if they are
+   lab's folder, `catalog/versions.lock.json`, and the files the build
+   writes: `src/data/catalog.js`, `src/data/exercises.js`,
+   `src/data/lab-pages.js` and `src/data/lab-versions.js`. CI fails if they are
    out of step with `catalog/`. Push, and open a pull
    request. The template asks you to tick the review checklist.
 
@@ -509,15 +512,23 @@ the summary, or better wording in your notes, needs no new version.
    ```
 
    Adding more accepted forms of an answer is not a change.
-5. Run `npm run check:lab <id>`, then `npm run lock:versions`, and commit
-   `catalog/versions.lock.json` with the change.
+5. Run `npm run check:lab <id>`. Once it passes, record the release:
+   `npm run lock:versions`, and commit `catalog/versions.lock.json` with the
+   change. The lock is written only when a version is released (a new lab,
+   or a raised version); a change that keeps the version never needs it.
 
 `check:lab` and the build refuse a version with no note, a missing or
 edited earlier version, a version that goes down, a goal whose evidence
 changed under the same id, a changed answer that isn't named in
 `changed_goals`, and goals or answers that changed without a new version.
 The lock (`catalog/versions.lock.json`) records what was released, so these
-can be checked; never edit it by hand.
+can be checked; never edit it by hand. A pull request could rewrite its own
+lock, so CI also compares the released versions with the pull request's base
+branch: `npm run check:versions -- --base origin/main` runs the same check
+(a released lab or kept version removed or edited, a version gone down,
+released goals changed, or a new `versions/<n>.yaml` that isn't the base
+branch's `lab.yaml` exactly). A goal id taken out of a lab is never used
+again.
 
 What the learner sees: a page made with version 1 still runs version 1. The
 lab says a newer version is ready, lists the notes, says which goals keep

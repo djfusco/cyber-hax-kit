@@ -90,8 +90,8 @@ const newTextUrl = (id) => new URL(`../text/?lab=${encodeURIComponent(id)}`, loc
 
 function say(text, { focus = false } = {}) {
   const status = $('#version-status')
+  // the live region stays in the page (empty, not hidden), so a screen reader announces what is put in it
   status.textContent = text
-  status.hidden = !text
   if (focus && text) status.focus()
 }
 
@@ -107,9 +107,42 @@ function boot() {
   const notes = []
   if (missing) notes.push(`Version ${d.run} of this lab is no longer in this Kit, so this is version ${newest.version}, the newest.`)
   else if (d.tooNew) notes.push(`This page asks for version ${address.version} of this lab, but this Kit has up to version ${newest.version}, so this is version ${newest.version}.`)
+  else if (d.updated) notes.push(`This lab was updated to version ${d.run} earlier in this browser, so this is version ${d.run}.`)
   if (moved) notes.push(moved)
   say(notes.join(' '))
   if (d.offer && !missing) offerUpdate(def)
+}
+
+/**
+ * Goals whose saved results belong to a newer version than the one running
+ * (progress recorded after an Update in another site): not shown as this
+ * version's, and not recorded by a check here (progress.recordCheck ignore).
+ */
+function ignoredGoals(def) {
+  const rec = progress.load().labs[newest.id]
+  const recV = rec ? progress.versionOf(rec) : 1
+  if (recV <= def.version) return new Set()
+  const other = versions.definitionFor(newest, LAB_VERSIONS, recV)
+  if (!other) return new Set(goalsOf(def).map((g) => g.id))
+  return versions.differingGoals(def, other, versions.notedChanges(newest, def.version, recV))
+}
+
+/** Another tab or site chose for this lab: follow an Update, and stop asking after a Keep. */
+function reconsider() {
+  const d = versions.decide(address.version, versions.newestVersion(newest), versions.loadChoices()[newest.id] || {})
+  if (d.run > lab.version) {
+    const def = versions.definitionFor(newest, LAB_VERSIONS, d.run)
+    if (!def) return
+    moveProgress(def)
+    $('#update').hidden = true
+    $('#update').replaceChildren()
+    mount(def)
+    say(`This lab was updated to version ${d.run} earlier in this browser (in another tab or site), so this is version ${d.run} now.`)
+  } else if (!d.offer && !$('#update').hidden) {
+    $('#update').hidden = true
+    $('#update').replaceChildren()
+    say(`You chose to keep version ${lab.version} in another tab or site. You will be asked again when there is a version after ${newest.version}.`)
+  }
 }
 
 /** Move this lab's progress to `def`'s version if it was made with an earlier one. Returns what to say, or ''. */
@@ -207,6 +240,9 @@ function mount(def) {
   const rec = () => progress.load().labs[lab.id] || { goals: {} }
   function renderGoals(latest = {}) {
     const saved = rec()
+    // results from a newer version's different goals are not this version's
+    const ignored = ignoredGoals(lab)
+    saved.goals = Object.fromEntries(Object.entries(saved.goals || {}).filter(([id]) => !ignored.has(id)))
     $('#goals').replaceChildren(...goals.map((g) => {
       const r = latest[g.id] || saved.goals[g.id] || { status: 'not_yet', note: '' }
       const st = STATUS[r.status] || STATUS.not_yet
@@ -299,13 +335,16 @@ function mount(def) {
     const complete = ready ? async (messages) => (await chatOnce(ai, messages, { withTools: false })).content : null
     try {
       const result = await checkProgress(lab, evidence(), complete)
-      progress.save(progress.recordCheck(progress.load(), lab, result))
+      const ignore = ignoredGoals(lab)
+      const recV = progress.versionOf(progress.load().labs[newest.id])
+      progress.save(progress.recordCheck(progress.load(), lab, result, new Date(), { ignore }))
       renderGoals(result.results)
       status.textContent = [
         `${result.met} of ${result.total} ${lab.kind === 'mission' ? 'milestones' : 'goals'} met.`,
         result.pendingCount && !result.aiUsed ? (complete ? `The AI could not assess ${result.pendingCount} goal(s)${result.aiError ? `: ${result.aiError}` : ''}.` : (ai.provider === 'openrouter' ? `${result.pendingCount} goal(s) need AI to assess: paste your OpenRouter key in AI settings.` : `${result.pendingCount} goal(s) need AI to assess: choose an AI in AI settings.`)) : '',
         result.aiUsed ? `Assessed with ${ai.provider === 'ollama' ? 'Ollama on your computer' : 'OpenRouter'}.` : '',
         result.aiUsed && result.personalRemoved ? `${result.personalRemoved} email address(es) or phone number(s) were removed before it was sent.` : '',
+        ignore.size ? `Your progress on this lab is from version ${recV}, where ${plural(ignore.size, 'goal differs', 'goals differ')} from this version, so ${ignore.size === 1 ? 'its result is' : 'their results are'} shown here but not saved.` : '',
         result.aiUsed && result.evidenceCut ? `Your work was too long to send in full: the last ${result.evidenceCut.toLocaleString()} characters were left out, so the AI did not see them. Trim long pastes from your notes and check again.` : '',
       ].filter(Boolean).join(' ')
     } catch (e) {
@@ -334,6 +373,9 @@ if (!newest) {
   $('#check').hidden = true
 } else {
   $('#check').addEventListener('click', () => current.runCheck())
-  globalThis.addEventListener('storage', () => current.renderGoals())
+  globalThis.addEventListener('storage', (e) => {
+    if (e && e.key === versions.CHOICE_KEY) reconsider()
+    current.renderGoals()
+  })
   boot()
 }

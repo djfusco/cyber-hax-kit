@@ -28,6 +28,14 @@
     HAX page around the lab is not updated and links here.
   - `<cyber-lab>` (the exercise site) is not versioned this way: its goals
     are part of the HAX page.
+  - Review fixes: CI compares released versions with the pull request's
+    base branch (`npm run check:versions -- --base <ref>`), so a pull
+    request can't rewrite its own lock; the lock is written only when a
+    version is released. A record's version never goes down, a check on an
+    older version doesn't record goals that differ, and a merge brings the
+    older record forward first. A Keep in one tab can't undo an Update in
+    another, and an Update made elsewhere is followed. A removed goal id is
+    never reused. The newest page text covers the Lab Kit's labs too.
   - No real lab is at version 2 yet. The demo is a test fixture,
     `test/fixtures/lab-update` (Reading logs by eye as version 2).
   - Tests: `test/lab-versions.test.js` (fast-check seeds 5501-5511);
