@@ -50,23 +50,30 @@ export function load(catalog, win = globalThis) {
   return normalize(memory.get(win) || null, catalog)
 }
 
+/** Keep labs; true when the browser stored it, false when only this page has it. */
 function write(labs, win) {
   const rec = { version: 1, labs }
   memory.set(win, rec)
   try {
     const s = storage(win)
-    if (s) s.setItem(CYBERALFRED_KEY, JSON.stringify(rec))
+    if (!s) return false
+    s.setItem(CYBERALFRED_KEY, JSON.stringify(rec))
+    return true
   } catch {
-    // blocked or full: this page keeps it
+    return false // blocked or full: this page keeps it
   }
 }
 
-/** Add a checked report (readResultFile's result), replacing the lab's earlier one. */
+/**
+ * Add a checked report (readResultFile's result), replacing the lab's earlier one.
+ * @returns {{ labs: object, kept: boolean }} kept is false when the browser
+ *   wouldn't store it (blocked or full), so it lasts only while this page is open
+ */
 export function add(result, catalog, win = globalThis, now = new Date()) {
   const labs = load(catalog, win)
   labs[result.lab] = { ...result, added: now.toISOString() }
-  write(labs, win)
-  return load(catalog, win)
+  const kept = write(labs, win)
+  return { labs: load(catalog, win), kept }
 }
 
 export function remove(labId, catalog, win = globalThis) {

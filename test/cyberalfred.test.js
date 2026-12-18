@@ -165,7 +165,8 @@ test('the Wireshark page: one native Start in cyberAlfred link, top level, built
   assert.equal(local.length, 1, 'exactly one address of cyberAlfred')
   assert.equal(local[0].name, 'a', 'a plain link, never a frame, image or script')
   assert.deepEqual(local[0].attrs.find(([k]) => k === 'href'), ['href', link])
-  assert.equal(startLinkProblem(link, LAB), '')
+  assert.equal(startLinkProblem(link, LAB, 'https://k.test'), '')
+  assert.notEqual(startLinkProblem(link, LAB), '', 'only on the Kit that made it')
   // not inside a frame: the runner frame closes before it
   const at = html.indexOf(link)
   assert.ok(html.lastIndexOf('<iframe-loader', at) < html.lastIndexOf('</iframe-loader>', at))
@@ -211,16 +212,28 @@ test('the page.html exception is exactly the start link, for a program lab that 
     `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://u:p@k.example/labs/programs/my-lab/cyberalfred.yaml')}`,
     `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://k.example/labs/programs/my-lab/%2e%2e/cyberalfred.yaml')}`,
     `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://k.example/x/labs/programs/my-lab/cyberalfred.yaml')}`,
+    // only the Kit's own origin: no other host, no port, no trailing dot
+    `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://evil.example/labs/programs/my-lab/cyberalfred.yaml')}`,
+    `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://cyber-hax-kit.vercel.app:444/labs/programs/my-lab/cyberalfred.yaml')}`,
+    `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://cyber-hax-kit.vercel.app./labs/programs/my-lab/cyberalfred.yaml')}`,
+    `http://127.0.0.1:8080/start?lab=${encodeURIComponent('https://evil.cyber-hax-kit.vercel.app/labs/programs/my-lab/cyberalfred.yaml')}`,
   ]
   for (const v of variants) assert.ok(pageHtmlProblems(page(v), lab).some((p) => p.startsWith('<a> href=')), v)
   for (const v of ['http://127.0.0.1:8081/start', 'http://localhost:8080/start', 'https://127.0.0.1:8080/start', 'HTTP://127.0.0.1:8080/start?lab=x']) assert.ok(pageHtmlProblems(page(`${v}?lab=${encodeURIComponent(address)}`), lab).some((p) => /<a> href=/.test(p)), v)
+  // a Kit at another https origin (LAB_ORIGIN) allows its own address, and only that
+  const other = `${START_URL}?lab=${encodeURIComponent(`https://kit.example.org/${exercisePath('my-lab')}`)}`
+  assert.deepEqual(pageHtmlProblems(page(other), lab, { kitOrigin: 'https://kit.example.org' }).filter((p) => p.startsWith('<a> href=')), [])
+  assert.ok(pageHtmlProblems(page(other), lab).some((p) => p.startsWith('<a> href=')), 'not with the default Kit')
+  assert.ok(pageHtmlProblems(page(good), lab, { kitOrigin: 'https://kit.example.org' }).some((p) => p.startsWith('<a> href=')))
+  // an http Kit (a local build) falls back to the default Kit's address
+  assert.deepEqual(pageHtmlProblems(page(good), lab, { kitOrigin: 'http://127.0.0.1:5173' }).filter((p) => p.startsWith('<a> href=')), [])
   // a start link anywhere else (an image, a call to action) is refused by the general rule
   assert.ok(pageHtmlProblems(page(good).replace(`<a href="${good}">Start in cyberAlfred</a>`, `<simple-cta link="${good}" label="Go"></simple-cta>`), lab).some((p) => /simple-cta/.test(p)))
 })
 
 test('fuzz: only the exact start link passes (seed 3301)', () => {
   const lab = { id: 'my-lab', connection: 'program', companion: 'cyberalfred' }
-  const address = `https://k.example/${exercisePath('my-lab')}`
+  const address = `https://cyber-hax-kit.vercel.app/${exercisePath('my-lab')}`
   const good = `${START_URL}?lab=${encodeURIComponent(address)}`
   fc.assert(fc.property(fc.string({ maxLength: 120 }), fc.string({ maxLength: 20 }), (tail, head) => {
     const v = `${START_URL}?lab=${head}${tail}`
@@ -276,9 +289,15 @@ test('a result file is refused when it breaks any rule', () => {
   refused(sample({ goals: [{ id: 'open-capture', result: 'not_met' }] }), /result/)
   refused(sample({ goals: [] }), /1 to 50 goals/)
   refused(sample({ goals: Array.from({ length: 51 }, () => ({ id: 'open-capture', result: 'met' })) }), /1 to 50 goals/)
-  refused(sample({ version: 1.5 }), /version/)
+  refused(sample({ version: 1.5 }), /plain whole number/)
   refused(sample({ version: '1' }), /version/)
   refused(sample({ version: 0 }), /version/)
+  refused(sample({ version: 2 }), /version 2 of the lab, but this Kit has version 1/)
+  refused(JSON.stringify(sample()).replace('"version":1', '"version":1.0'), /plain whole number/)
+  refused(JSON.stringify(sample()).replace('"version":1', '"version":1e0'), /plain whole number/)
+  // a key shown in a message carries no hidden characters
+  const shown = read({ ...sample(), ['x\u202ey\u200b']: 1 }).problems.join(' ')
+  assert.ok(shown.includes('"xy"') && !/[\u202e\u200b]/.test(shown), shown)
   for (const d of ['2026-12-17', '2026-12-17T20:00:00+01:00', '2026-12-17t20:00:00z', '2026-02-30T00:00:00Z', '2026-12-17T24:00:00Z', '2027-06-01T00:00:00Z', '1999-12-31T23:59:59Z', 1797000000]) refused(sample({ date: d }), /date/)
   for (const f of ['two\nlines', 'tab\there', 'bidi \u202e text', 'zero\u200bwidth', 'line\u2028sep', ' padded ', '', 'x'.repeat(501)]) refused(sample({ feedback: f }), /feedback/)
   refused(sample({ goals: [{ id: 'open-capture', result: 'met', feedback: 'x'.repeat(281) }] }), /feedback/)
@@ -313,7 +332,7 @@ const validFile = libraryLab.chain((l) => {
   return fc.record({
     goals: fc.uniqueArray(fc.constantFrom(...ids), { minLength: 1, maxLength: ids.length }).chain((gs) => fc.tuple(...gs.map((id) => fc.record({ id: fc.constant(id), result: fc.constantFrom(...RESULTS), feedback: plainLine(280) }, { requiredKeys: ['id', 'result'] })))),
     feedback: fc.option(plainLine(500), { nil: undefined }),
-    version: fc.integer({ min: 1, max: 1000 }),
+    version: fc.integer({ min: 1, max: Number.isInteger(l.version) ? l.version : 1 }),
     date: fc.date({ min: new Date('2000-01-01T00:00:00Z'), max: new Date(NOW), noInvalidDate: true }).map((d) => d.toISOString().replace(/\.000Z$/, 'Z')),
   }).map((x) => ({ haxLabResult: 1, reportedBy: 'cyberAlfred', lab: l.id, version: x.version, date: x.date, goals: x.goals, ...(x.feedback === undefined ? {} : { feedback: x.feedback }) }))
 })
@@ -403,7 +422,8 @@ test('a report is kept under its own key, and never changes the kit\'s checked r
   const before = win.data.get(progress.PROGRESS_KEY)
   const all = sample({ goals: GOALS.map((id) => ({ id, result: 'met', feedback: 'cyberAlfred saw this goal done in your recording.' })) })
   const r = read(all).result
-  const saved = store.add(r, CATALOG, win, new Date('2026-12-17T21:00:00Z'))
+  const { labs: saved, kept } = store.add(r, CATALOG, win, new Date('2026-12-17T21:00:00Z'))
+  assert.equal(kept, true)
   assert.deepEqual(Object.keys(saved), [ID])
   assert.equal(saved[ID].added, '2026-12-17T21:00:00.000Z')
   assert.ok(win.data.has(store.CYBERALFRED_KEY))
@@ -443,7 +463,10 @@ test('what is stored is checked again when read: tampered reports are dropped', 
   assert.deepEqual(store.load(CATALOG, fresh), {})
   // blocked storage: the page's own copy
   const blocked = { get localStorage() { throw new Error('blocked') } }
-  store.add(read(sample()).result, CATALOG, blocked)
+  assert.equal(store.add(read(sample()).result, CATALOG, blocked).kept, false, 'the page says it is kept only while it is open')
+  const full = fakeWindow()
+  full.localStorage.setItem = () => { throw new Error('QuotaExceededError') }
+  assert.equal(store.add(read(sample()).result, CATALOG, full).kept, false)
   assert.deepEqual(Object.keys(store.load(CATALOG, blocked)), [ID])
 })
 

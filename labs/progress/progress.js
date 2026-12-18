@@ -146,9 +146,11 @@ function showPreview(result, name) {
     el('div', { class: 'row' },
       el('button', { type: 'button', class: 'primary', id: 'ca-add', onclick: () => {
         if (!pending) return
-        reports.add(pending, CATALOG)
+        const { kept } = reports.add(pending, CATALOG)
         render()
-        closePreview(`Added cyberAlfred's report for ${l.title}. It shows under that lab above, apart from your checked answers.`)
+        closePreview(kept
+          ? `Added cyberAlfred's report for ${l.title}. It shows under that lab above, apart from your checked answers.`
+          : `This browser won't save it (storage is blocked or full), so cyberAlfred's report for ${l.title} shows above only until you leave this page.`)
       } }, 'Add to my progress'),
       el('button', { type: 'button', class: 'secondary', id: 'ca-cancel', onclick: () => closePreview('Nothing was added.') }, 'Cancel')),
   ].filter(Boolean))

@@ -468,7 +468,7 @@ export function sectionAt(html, name) {
  * @param {object} lab its lab.yaml
  * @returns {string[]} plain-language problems, each about page.html
  */
-export function pageHtmlProblems(html, lab) {
+export function pageHtmlProblems(html, lab, opts = {}) {
   if (typeof html !== 'string' || !html.trim()) return ['is empty. Start from the shared layout: npm run new:lab writes one.']
   if (html.length > PAGE_MAX) return [`is too long (${html.length} characters; keep it under ${PAGE_MAX}).`]
   const out = []
@@ -490,7 +490,7 @@ export function pageHtmlProblems(html, lab) {
         else out.push(`<${t.name}> has ${name}=, which a lab page may not use. ${Object.keys(allowed).length > 1 ? `<${t.name}> may have ${Object.keys(allowed).join(', ')}.` : `<${t.name}> takes no attributes but slot.`}`)
       } else if (kind === 'url' && t.name === 'a' && name === 'href' && looksLikeStartLink(value)) {
         // the one plain http address a page may hold: a cyberAlfred start link, checked exactly
-        const why = startLinkProblem(value, lab)
+        const why = startLinkProblem(value, lab, opts.kitOrigin)
         if (why) out.push(`<a> href=${JSON.stringify(value.slice(0, 60))} ${why}.`)
       } else if (kind === 'url') {
         const why = pageUrlProblem(value)
@@ -681,7 +681,7 @@ export async function validateCatalog(labs, known) {
       const html = Object.hasOwn(known.pages, lab.id) ? known.pages[lab.id] : undefined
       if (html === undefined) bad(lab, 'page.html is missing, and lab.yaml says pages: html. Put the page beside lab.yaml; npm run new:lab writes a starter one, from the shared layout.')
       else {
-        for (const problem of pageHtmlProblems(html, lab)) bad(lab, `page.html ${problem}`)
+        for (const problem of pageHtmlProblems(html, lab, { kitOrigin: known.kitOrigin })) bad(lab, `page.html ${problem}`)
         for (const problem of await pageLeakProblems(html, lab)) bad(lab, `page.html ${problem}`)
       }
     }

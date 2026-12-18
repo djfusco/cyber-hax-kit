@@ -23,6 +23,17 @@ export const START_ORIGIN = 'http://127.0.0.1:8080'
 export const START_URL = `${START_ORIGIN}/start`
 /** The most an exercise file may be, in bytes (cyberAlfred's HAX_LAB_MAX_BYTES default). */
 export const EXERCISE_MAX_BYTES = 65536
+/** Where the kit is published by default (catalog-validate DEFAULT_KIT_ORIGIN, src/data/facts.js KIT). */
+export const DEFAULT_EXERCISE_ORIGIN = 'https://cyber-hax-kit.vercel.app'
+
+/** The kit origin a start link may point at: kitOrigin when it is a bare https origin, else the default. */
+export function exerciseOrigin(kitOrigin) {
+  try {
+    const u = new URL(String(kitOrigin || ''))
+    if (u.protocol === 'https:' && u.origin === String(kitOrigin).replace(/\/$/, '')) return u.origin
+  } catch { /* the default */ }
+  return DEFAULT_EXERCISE_ORIGIN
+}
 
 const PATH_RE = /^\/labs\/programs\/([a-z0-9]+(?:-[a-z0-9]+)*)\/cyberalfred\.yaml$/
 const LOCAL = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[|.*\.local$|.*\.localhost$)/i
@@ -39,11 +50,14 @@ export function exerciseUrl(kitBase, id) {
     return ''
   }
   if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || LOCAL.test(u.hostname)) return ''
-  return exerciseAddressProblem(u.href, id) ? '' : u.href
+  return exerciseAddressProblem(u.href, id, u.origin) ? '' : u.href
 }
 
-/** Why a value is not the https address of lab id's exercise file, or ''. */
-export function exerciseAddressProblem(value, id) {
+/**
+ * Why a value is not the https address of lab id's exercise file on the kit
+ * at kitOrigin, or ''. Without kitOrigin, any public host, on the default port.
+ */
+export function exerciseAddressProblem(value, id, kitOrigin) {
   if (typeof value !== 'string' || !value || value.length > 2000) return 'is not an address'
   if (/[\s\\]/.test(value)) return 'holds a space or a backslash'
   let u
@@ -57,6 +71,10 @@ export function exerciseAddressProblem(value, id) {
   if (u.username || u.password) return 'carries a user name or password'
   if (u.search || u.hash || value.includes('?') || value.includes('#')) return 'has a query or a #part'
   if (isLocalHost(u.hostname) || LOCAL.test(u.hostname) || /^[0-9.]+$/.test(u.hostname)) return 'is on this computer, a local network or a bare IP address'
+  if (u.hostname.endsWith('.')) return 'has a host ending in a dot'
+  if (kitOrigin !== undefined) {
+    if (u.origin !== kitOrigin) return `is not on the Kit's own address (${kitOrigin})`
+  } else if (u.port) return 'names a port'
   if (/%2e|%2f|%5c/i.test(u.pathname)) return 'has an encoded dot or slash in its path'
   const m = PATH_RE.exec(u.pathname)
   if (!m) return `must end with /${exercisePath(id)}`
@@ -66,7 +84,9 @@ export function exerciseAddressProblem(value, id) {
 
 /** The "Start in cyberAlfred" link for an exercise file address, or '' if the address isn't one. */
 export function startLink(address, id) {
-  if (exerciseAddressProblem(address, id)) return ''
+  let origin
+  try { origin = new URL(address).origin } catch { return '' }
+  if (exerciseAddressProblem(address, id, origin)) return ''
   return `${START_URL}?lab=${encodeURIComponent(address)}`
 }
 
@@ -78,9 +98,10 @@ export const looksLikeStartLink = (value) => /^http:\/\/127\.0\.0\.1:8080[/?#]/i
  * http address a lab page may hold, and only on a program lab that declares
  * companion: cyberalfred. Exactly http://127.0.0.1:8080/start?lab=<x>, where
  * x is encodeURIComponent of that lab's https exercise file address: no other
- * query part, no #part, nothing written another way.
+ * query part, no #part, nothing written another way. The address must be
+ * on the kit's own origin (kitOrigin when it is https, else the default).
  */
-export function startLinkProblem(href, lab) {
+export function startLinkProblem(href, lab, kitOrigin) {
   if (!lab || typeof lab !== 'object' || lab.connection !== 'program' || lab.companion !== COMPANION) return 'is a cyberAlfred start link, and only a program lab with companion: cyberalfred in lab.yaml may have one'
   const v = String(href || '')
   if (/&/.test(v)) return 'has more than one query part (or a character reference). A start link carries only ?lab='
@@ -95,7 +116,7 @@ export function startLinkProblem(href, lab) {
     return 'has a broken %-escape'
   }
   if (encodeURIComponent(address) !== enc) return 'must carry the exercise file address encoded exactly as encodeURIComponent writes it'
-  const why = exerciseAddressProblem(address, lab.id)
+  const why = exerciseAddressProblem(address, lab.id, exerciseOrigin(kitOrigin))
   return why ? `carries an exercise file address that ${why}` : ''
 }
 
@@ -223,6 +244,8 @@ export const FEEDBACK_MAX = 500
 const RFC3339_UTC = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z$/
 /** How far in the future a date may be (clock differences), in ms. */
 const FUTURE_SLACK = 24 * 60 * 60 * 1000
+/** A key from the file, safe to show: no hidden characters, short. */
+const shownKey = (k) => JSON.stringify(String(k).replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '')).slice(0, 40)
 // lab-schema's plain text also refuses the line and paragraph separators
 const SEPARATORS = /[\u2028\u2029]/
 
@@ -232,7 +255,7 @@ const SEPARATORS = /[\u2028\u2029]/
  * prototype, so "__proto__" is only a key. Nesting is capped.
  * @throws {SyntaxError}
  */
-export function parseStrictJson(text, maxDepth = 8) {
+export function parseStrictJson(text, maxDepth = 8, opts = {}) {
   const s = String(text)
   let i = 0
   const fail = (why) => { throw new SyntaxError(`${why} at ${i}`) }
@@ -293,6 +316,7 @@ export function parseStrictJson(text, maxDepth = 8) {
     if (c === '"') return str()
     const m = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(s.slice(i, i + 400))
     if (!m) fail('an unexpected character')
+    if (opts.integersOnly && /[.eE]/.test(m[0])) fail('a number that is not a plain whole number')
     i += m[0].length
     return JSON.parse(m[0])
   }
@@ -345,13 +369,13 @@ export function readResultFile(input, catalog, opts = {}) {
   if (text.startsWith('\ufeff')) return no('starts with a byte order mark. cyberAlfred never writes one.')
   let data
   try {
-    data = parseStrictJson(text, 4)
+    data = parseStrictJson(text, 4, { integersOnly: true })
   } catch {
-    return no('is not valid JSON (or it has a field twice).')
+    return no('is not valid JSON (or it has a field twice, or a number that is not a plain whole number).')
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return no('is not a cyberAlfred result file: it must be one JSON object.')
   const problems = []
-  for (const k of Object.keys(data)) if (!RESULT_FIELDS.includes(k)) problems.push(`has a field this format doesn't have (${JSON.stringify(k).slice(0, 40)}). A result file holds only ${RESULT_FIELDS.join(', ')}.`)
+  for (const k of Object.keys(data)) if (!RESULT_FIELDS.includes(k)) problems.push(`has a field this format doesn't have (${shownKey(k)}). A result file holds only ${RESULT_FIELDS.join(', ')}.`)
   if (data.haxLabResult !== 1) problems.push('is not a result file this Kit reads (haxLabResult must be 1).')
   if (data.reportedBy !== 'cyberAlfred') problems.push('must say reportedBy: "cyberAlfred".')
   let lab = null
@@ -361,6 +385,7 @@ export function readResultFile(input, catalog, opts = {}) {
     if (!lab) problems.push(`is for a lab that isn't in this Kit's library (${data.lab}).`)
   }
   if (!Number.isInteger(data.version) || data.version < 1 || data.version > 1000) problems.push('has a version that is not a whole number from 1 to 1000.')
+  else if (lab && data.version > (Number.isInteger(lab.version) ? lab.version : 1)) problems.push(`is for version ${data.version} of the lab, but this Kit has version ${Number.isInteger(lab.version) ? lab.version : 1}. Load it in a Kit that has that version.`)
   const dateWhy = rfc3339UtcProblem(data.date, now)
   if (dateWhy) problems.push(`has a date that ${dateWhy}.`)
   if (data.feedback !== undefined) {
@@ -375,7 +400,7 @@ export function readResultFile(input, catalog, opts = {}) {
     data.goals.forEach((g, n) => {
       const where = `goal ${n + 1}`
       if (!g || typeof g !== 'object' || Array.isArray(g)) return problems.push(`${where} is not a set of fields.`)
-      for (const k of Object.keys(g)) if (!RESULT_GOAL_FIELDS.includes(k)) problems.push(`${where} has a field this format doesn't have (${JSON.stringify(k).slice(0, 40)}).`)
+      for (const k of Object.keys(g)) if (!RESULT_GOAL_FIELDS.includes(k)) problems.push(`${where} has a field this format doesn't have (${shownKey(k)}).`)
       if (typeof g.id !== 'string' || !RESULT_ID.test(g.id)) return problems.push(`${where} has an id that breaks the id rules.`)
       if (seen.has(g.id)) problems.push(`${where} repeats the goal ${g.id}.`)
       seen.add(g.id)

@@ -38,7 +38,7 @@ A JSON file, at most 16 KB, named like `tcp-handshake-wireshark-result.json`:
 | `haxLabResult` | `1`, the format's version. |
 | `reportedBy` | `"cyberAlfred"`. |
 | `lab` | The lab's id: letters, digits, `_`, `.` and `-`, up to 64 characters. It must be a lab in the Kit's library. |
-| `version` | The lab's version, a whole number from 1. |
+| `version` | The lab's version, a whole number from 1 written plainly (not `1.0` or `1e0`), and not newer than the Kit's version of the lab. |
 | `date` | When it was judged, RFC 3339 in UTC, such as `2026-12-17T20:00:00Z`. Not more than a day in the future. |
 | `goals` | 1 to 50 goals, each id once. Each is `id` (a goal of that lab), `result`, and optionally `feedback`. |
 | `result` | `met`, `partly` or `not_yet` (lab-schema's outcome values), or `not_checked`. |
@@ -122,10 +122,15 @@ The lab page has a part, **Practice with cyberAlfred (optional)**, with:
   cyberAlfred answers only a top-level page load. It opens cyberAlfred's
   start page, which shows the lab's name and where it comes from and loads
   nothing until the student agrees;
-- a note, **Not working? Start cyberAlfred first**;
-- what cyberAlfred records (the screen, while the student works), where it
-  goes (it stays on the student's computer, unless cyberAlfred is set to use
-  a cloud AI service), and what the result file holds.
+- a note, **Not working? Start cyberAlfred first**, which also says
+  cyberAlfred takes labs only from the Kit addresses it allows;
+- what cyberAlfred records while the student works (screenshots, window
+  text, the app and window in front, clicks, scrolling and key counts, and
+  whatever notifications or other windows show), with advice to close what
+  they don't want recorded; where it goes (it stays on the student's
+  computer only when the AI model runs there; a cloud AI service or a model
+  on another computer can get screenshots, screen text, questions, the
+  exercise and attached documents); and what the result file holds.
 
 A site made from a Kit that isn't on https (a Kit on your own computer) gets
 no link, and the page says so.
@@ -135,4 +140,6 @@ The kit writes this part itself for a lab with its own page set. In a
 hold, and only on a program lab with `companion: cyberalfred`. It must be
 exactly `http://127.0.0.1:8080/start?lab=` followed by
 `encodeURIComponent` of that lab's exercise file address, with nothing else:
-no other query part, no `#part`, no other host or port.
+no other query part and no `#part`. The address must be on the Kit's own
+origin: `LAB_ORIGIN` when the build has an https one, otherwise
+`https://cyber-hax-kit.vercel.app`. No other host, no port, no trailing dot.

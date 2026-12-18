@@ -29,8 +29,9 @@ export function companionPart(plan, id) {
     h3('Practice with cyberAlfred (optional)'),
     p('cyberAlfred is a practice coach that runs on your own computer. It watches you work in the program and tells you which goals it saw you reach. **This lab works without it.** You can skip this part: your typed answers above are checked here either way.'),
     note('info', 'What cyberAlfred records, and where it goes', ul([
-      'While you work, cyberAlfred records your screen. The recording is kept on your computer, by cyberAlfred. This site never sees it.',
-      'To judge your work, cyberAlfred asks an AI model. With a model on your computer, nothing leaves it. If cyberAlfred is set to use a cloud AI service, it sends screenshots and screen text to that service. Its Settings page says which, so look before you start.',
+      'While you work, cyberAlfred records your screen: screenshots, the text in the windows you use, which app and window are in front, your clicks and scrolling, and how many keys you press (not what you type). Notifications and other open windows can end up in it too, so close what you don\'t want recorded before you start.',
+      'The recording is kept on your computer, by cyberAlfred. This site never sees it.',
+      'To judge your work and answer your questions, cyberAlfred asks an AI model. Everything stays on your computer only when that model runs on your computer. With a cloud AI service, or an AI model on another computer, cyberAlfred can send it screenshots, screen text, your questions, the exercise and any documents you attach. A web search, if you ask for one, sends your question to a search service. cyberAlfred\'s Settings page shows what it uses, so look before you start.',
       'When you finish, you can save a result file. It holds only each goal\'s result and short, fixed feedback: no screenshots, chat, screen text, file paths or your name.',
       'Nothing reaches this site unless you choose: you load the result file in My progress yourself. It is practice, not a grade.',
     ])),
@@ -42,7 +43,7 @@ export function companionPart(plan, id) {
       'In cyberAlfred, add the lab, then start it when you are ready. cyberAlfred never starts recording by itself.',
       raw(`When you finish, choose <strong>Save result for my HAX site</strong> in cyberAlfred. Then open ${a('my-progress', 'My progress')} and choose <strong>Load a result file</strong>.`),
     ]),
-    note('tip', 'Not working? Start cyberAlfred first', 'The link works only while cyberAlfred is running on this computer. Start it, then use the link again. If you do not have cyberAlfred, skip this part, or ask your instructor about it.'),
+    note('tip', 'Not working? Start cyberAlfred first', 'The link works only while cyberAlfred is running on this computer. Start it, then use the link again. cyberAlfred also takes labs only from the Kit addresses it is set to allow (by default, the Cyber HAX Kit\'s own address), so a lab from another Kit is refused until it is allowed in cyberAlfred\'s settings. If you do not have cyberAlfred, skip this part, or ask your instructor about it.'),
   )
 }
 
