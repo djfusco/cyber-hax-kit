@@ -255,15 +255,16 @@ function pickAll(on) {
     box.checked = on
   }
   state.labsTouched = true
-  state.answers = normalizeAnswers({ ...state.answers, labs: [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value) })
-  applyMoreFilter()
+  // the ticks are the whole choice: docker (an old answer set's flag) never adds a lab back
+  state.answers = normalizeAnswers({ ...state.answers, docker: false, labs: [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value) })
+  renderLabs()
   const total = state.answers.labs.length
   $('#pick-status').textContent = on ? `Ticked ${plural(n, 'more lab', 'more labs')}. ${plural(total, 'lab', 'labs')} chosen.` : 'Cleared: no labs chosen.'
 }
 
 /** After a build: the Kit stays, and the choices go back to its suggested labs. */
 function makeAnother() {
-  state.answers = normalizeAnswers({ ...state.answers, labs: [...KIT.suggested], title: '' })
+  state.answers = normalizeAnswers({ ...state.answers, docker: false, labs: [...KIT.suggested], title: '' })
   state.preset = ''
   $('#title').value = ''
   $('#again-row').hidden = true
@@ -357,6 +358,8 @@ $('#wizard').addEventListener('change', (e) => {
     state.labsTouched = true
     state.preset = ''
     a.labs = [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value)
+    // the ticks are the whole choice: unticking the real Splunk lab must not bring it back through docker
+    a.docker = false
     if (KIT) $('#pick-status').textContent = ''
   } else if (t.id === 'target') {
     loadHax()

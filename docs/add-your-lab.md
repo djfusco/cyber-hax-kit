@@ -518,6 +518,7 @@ A maintainer reads every pull request and ticks the checklist in
 licence, no answers in pages, honest needs, the tool's headers, and
 accessibility. Nothing merges or publishes a lab by itself.
 
-A new lab shows in both Kits' pickers, unticked. Presets and goals tick only
+A new lab shows in both Kits' pickers, unticked, and in the library on
+[Make a Kit](for-instructors.md), where an instructor can pick it. Presets and goals tick only
 the kit's own labs (`KIT_OWN_LABS` in `src/kit.js`), so a new lab never
 changes the sites people get by default.

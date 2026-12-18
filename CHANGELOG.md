@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Phase 4: Kits and student choice** ([docs/for-instructors.md](docs/for-instructors.md)).
+  - **Make a Kit** (`/kit-maker/`, linked from the home page): browse the
+    whole library, filter (how it connects, kind, nothing to install,
+    search), pick labs, mark some as suggested, put them in order, name the
+    Kit and **Copy link** (with a live-region confirmation).
+  - **The Kit lives only in the link's fragment**, `#kit=` + base64url of
+    `{v:1, n, l, s}` (`src/kit-link.js`). No server, account, storage or
+    tracking. Every read is untrusted: a 12,000-character cap before
+    decoding, strict base64url and JSON, unknown fields refused, the name as
+    one plain line, lab ids by lab-schema's rule, unique, at most 100.
+  - **The wizard from a Kit link:** "Made by an instructor — not checked by
+    HAX" and the name in quotes; the Kit's labs first, suggested ones ticked;
+    **Select all**, **Clear**, **Add more from the library** with the same
+    filters; **Make another site from this Kit** after a build. Missing labs
+    are skipped and named. The Kit never reaches HAX or the site.
+  - Without a Kit link (or with one that can't be read), the wizard, the Lab
+    Kit and packs/ offer what they did before; tests compare the built bytes.
+  - Fix: in the wizard, unticking the real Splunk lab (or Clear) no longer
+    brings it back through the old `docker` answer.
+  - Tests: `test/kits.test.js` with a fake library of 100 labs
+    (`test/fixtures/library-100`, not in the catalog), fast-check seeds
+    4401-4410; `scripts/e2e-kits.mjs` (real Chrome, keyboard only, light and
+    dark, 390 and 320 px, axe); `scripts/e2e.mjs --hax --kit`.
+
 - **Phase 3: cyberAlfred as an optional companion** (pilot: the Wireshark lab).
   Every lab works without it.
   - **Result file format, [docs/result-file.md](docs/result-file.md):** a
