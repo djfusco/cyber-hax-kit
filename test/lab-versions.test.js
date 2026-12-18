@@ -303,7 +303,9 @@ test('check:lab on the fixture: it passes the rules, then asks for the lock; a r
   fs.cpSync(path.join(root, 'catalog'), path.join(tmp, 'catalog'), { recursive: true })
   fs.rmSync(path.join(tmp, 'catalog/skills/log-reading'), { recursive: true })
   fs.cpSync(FIXTURE, path.join(tmp, 'catalog/skills/log-reading'), { recursive: true })
-  fs.cpSync(path.join(root, 'catalog/skills/log-reading/fixtures'), path.join(tmp, 'catalog/skills/log-reading/fixtures'), { recursive: true })
+  // Copy the fixtures as a fresh checkout has them: *.private.json files are git-ignored
+  // (local only), so leave them out, or this test differs between CI and a maintainer's machine.
+  fs.cpSync(path.join(root, 'catalog/skills/log-reading/fixtures'), path.join(tmp, 'catalog/skills/log-reading/fixtures'), { recursive: true, filter: (src) => !src.endsWith('.private.json') })
   const r = await checkLab(tmp, 'log-reading', { siteLeaks: false })
   assert.deepEqual(r.problems.map((x) => x.file), ['catalog/versions.lock.json'], JSON.stringify(r.problems))
   assert.match(r.problems[0].message, /npm run lock:versions/)
