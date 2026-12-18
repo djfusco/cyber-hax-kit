@@ -141,3 +141,28 @@ input[type="text"], select { font: inherit; width: 100%; max-width: 28rem; paddi
   .card, .lab, button { transition: border-color 120ms ease, background-color 120ms ease; }
 }
 .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 var(--kit-s4); }
+
+/* Kits (kit-maker/ and a wizard opened from a Kit link) */
+.library-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--kit-s4); align-items: end; }
+.library-filter .field { margin: var(--kit-s2) 0; }
+input[type="search"] { font: inherit; width: 100%; padding: var(--kit-s2); border: var(--kit-border) var(--kit-line); border-radius: var(--kit-radius); background: var(--kit-bg); color: var(--kit-text); min-height: 44px; }
+input[readonly] { max-width: none; }
+.kit-order { padding-left: var(--kit-s6); display: grid; gap: var(--kit-s2); }
+.kit-order li { border: 1px solid var(--kit-line); border-radius: var(--kit-radius); padding: var(--kit-s2) var(--kit-s3); }
+.kit-order .kit-title { font-weight: var(--ddd-font-weight-bold, 700); display: block; overflow-wrap: anywhere; }
+.kit-order .opt { margin-right: var(--kit-s3); }
+.kit-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--kit-s2); }
+button.small { padding: var(--kit-s1) var(--kit-s3); }
+a.button { display: inline-flex; align-items: center; min-height: 44px; padding: var(--kit-s2) var(--kit-s4); border-radius: var(--kit-radius); text-decoration: none; }
+a.button.secondary { color: var(--kit-primary); border: var(--kit-border) var(--kit-primary); }
+a.button[hidden] { display: none; }
+.kit-banner { border: var(--kit-border) var(--kit-line); border-radius: var(--kit-radius-lg); padding: var(--kit-s3) var(--kit-s4); margin: var(--kit-s4) 0; background: var(--kit-surface); }
+.kit-banner h2 { margin-top: 0; }
+.kit-banner .kit-name { font-weight: var(--ddd-font-weight-bold, 700); overflow-wrap: anywhere; }
+.kit-banner .who { margin: 0 0 var(--kit-s2); }
+.lab .suggested { grid-column: 2; margin: 0; font-size: var(--ddd-font-size-4xs, 16px); font-weight: var(--ddd-font-weight-bold, 700); }
+.pick-buttons { display: flex; flex-wrap: wrap; gap: var(--kit-s2); margin: var(--kit-s2) 0 var(--kit-s3); }
+code { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .actions a.button { width: 100%; justify-content: center; }
+}

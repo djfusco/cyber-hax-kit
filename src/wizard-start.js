@@ -1,0 +1,27 @@
+// Where the wizard starts: its usual answers, or, opened from an
+// instructor's Kit link, the Kit's suggested labs. Pure, so the tests can show
+// that a page with no Kit link, or a link that can't be read, starts exactly
+// as the wizard always has.
+
+import { DEFAULT_ANSWERS, LAB_IDS, labsForGoal } from './kit.js'
+import { readKitFragment, resolveKit } from './kit-link.js'
+
+/**
+ * @param {unknown} hash location.hash
+ * @param {string[]} [libraryIds] the wizard's library (LAB_IDS)
+ * @returns {{ answers: object, labsTouched: boolean, kit: null | { name: string, labs: string[], suggested: string[], missing: string[], more: string[] }, unreadable: string }}
+ *   kit is null without a usable Kit link; unreadable says why a Kit link was ignored ('' otherwise)
+ */
+export function wizardStart(hash, libraryIds = LAB_IDS) {
+  const usual = { answers: { ...DEFAULT_ANSWERS, labs: labsForGoal(DEFAULT_ANSWERS.goal) }, labsTouched: false, kit: null, unreadable: '' }
+  const read = readKitFragment(hash)
+  if (!read.kit) return read.present ? { ...usual, unreadable: read.problems[0] || 'The Kit link could not be read.' } : usual
+  const r = resolveKit(read.kit, libraryIds)
+  return {
+    answers: { ...DEFAULT_ANSWERS, labs: [...r.suggested] },
+    // the Kit chose the labs: changing the goal doesn't re-tick them
+    labsTouched: true,
+    kit: { name: read.kit.name, ...r },
+    unreadable: '',
+  }
+}

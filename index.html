@@ -17,9 +17,10 @@
     <p class="lede">Answer four questions. The Kit builds your <strong>cyber lab site</strong>, a HAX site where you learn, set up your tools, do the labs and keep your notes, and opens it in HAX.</p>
     <p class="privacy"><span aria-hidden="true">🔒</span> Everything happens in this browser tab. Nothing you choose or type here is sent anywhere until you choose to open your site in HAX.</p>
     <p>Making a course for a class? Try the <a href="lab-kit/">Cybersecurity Lab Kit</a>: pick levels, labs and weeks, and get a course site.</p>
+    <p>Teaching a class? <a href="kit-maker/">Make a Kit</a>: pick labs from the library and share one link. Your students choose from it and build their own sites.</p>
   </header>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <section class="presets" aria-labelledby="presets-title">
       <h2 id="presets-title">Start from an example</h2>
       <div class="preset-row" id="presets"></div>
@@ -80,13 +81,13 @@
 
       <section class="step" data-step="3" aria-labelledby="s3" hidden>
         <h2 id="s3" tabindex="-1">Pick your skills and missions</h2>
-        <div class="filter">
+        <div class="filter" id="step3-filter">
           <label class="opt"><input type="checkbox" id="only-browser" name="onlyBrowser" aria-controls="labs" aria-describedby="labs-shown"> Nothing to install: show only labs that run in the browser</label>
           <p id="labs-shown" class="help" role="status" aria-live="polite"></p>
         </div>
         <fieldset>
           <legend>Skills and missions (choose any number)</legend>
-          <p class="help">Each lab says how it connects: in the page, a web tool in the page, or a program on your computer. Labs that need a program are never chosen for you.</p>
+          <p class="help" id="labs-help">Each lab says how it connects: in the page, a web tool in the page, or a program on your computer. Labs that need a program are never chosen for you.</p>
           <div class="labs" id="labs"></div>
         </fieldset>
       </section>
@@ -101,6 +102,7 @@
           <button type="button" id="download-config" class="secondary" hidden>Download lab config (.zip)</button>
         </div>
         <p id="result" class="result" role="status" aria-live="polite"></p>
+        <div class="actions" id="again-row" hidden><button type="button" id="again" class="secondary">Make another site from this Kit</button></div>
         <details class="advanced">
           <summary>Advanced: which HAX to open, and how labs are packaged</summary>
           <div class="field">
