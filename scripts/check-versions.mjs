@@ -14,14 +14,17 @@ import yaml from 'js-yaml'
 import { LOCK_FILE, readVersions, releasedProblems } from '../tools/lab-tools/lab-versions.js'
 import { readCatalog } from '../tools/lab-tools/check-lab.js'
 
+// --root <dir>: another checkout (the tests use one)
 const args = process.argv.slice(2)
-const at = args.indexOf('--base')
-const base = at > -1 ? args[at + 1] : ''
-if (!base || base.startsWith('-') || args.length !== 2) {
+const value = (flag) => (args.indexOf(flag) > -1 ? args[args.indexOf(flag) + 1] || '' : '')
+const base = value('--base')
+const rootFlag = value('--root')
+const known = new Set(['--base', '--root'])
+if (!base || base.startsWith('-') || args.length % 2 || args.some((a, i) => i % 2 === 0 && !known.has(a)) || (args.includes('--root') && !rootFlag)) {
   console.error('usage: npm run check:versions -- --base <git ref>, such as origin/main')
   process.exit(2)
 }
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const root = rootFlag ? path.resolve(rootFlag) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 24 })
 try {
   git('rev-parse', '--verify', '--quiet', `${base}^{commit}`)

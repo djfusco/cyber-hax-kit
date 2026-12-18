@@ -485,13 +485,23 @@ test('against the base branch: a pull request can\'t rewrite what was released, 
   const run = (...a) => spawnSync(process.execPath, [path.join(root, 'scripts/check-versions.mjs'), ...a], { cwd: root, encoding: 'utf8' })
   assert.equal(run().status, 2)
   assert.equal(run('--base', 'no-such-ref-here').status, 2)
-  let noLock = ''
-  try { noLock = execFileSync('git', ['rev-list', '-1', 'HEAD', '--', 'package.json'], { cwd: root, encoding: 'utf8' }).trim() } catch { /* not a git checkout */ }
-  const first = (() => { try { return execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim().split('\n')[0] } catch { return '' } })()
-  if (first && noLock) {
-    const r = run('--base', first)
-    assert.ok(r.status === 0 && /has no catalog\/versions\.lock\.json yet/.test(r.stdout), r.stdout + r.stderr)
-  }
+  // in a scratch git repository: a base with no lock passes; a pull request that edits a released answer and rewrites its own lock fails
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'check-versions-'))
+  const g = (...a) => execFileSync('git', ['-c', 'user.email=t@example.org', '-c', 'user.name=t', ...a], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  g('init', '-q')
+  fs.mkdirSync(path.join(tmp, 'catalog/skills/log-reading'), { recursive: true })
+  fs.writeFileSync(path.join(tmp, 'catalog/skills/log-reading/lab.yaml'), v1Text)
+  g('add', '-A'); g('commit', '-qm', 'no lock yet')
+  let r = run('--base', 'HEAD', '--root', tmp)
+  assert.ok(r.status === 0 && /has no catalog\/versions\.lock\.json yet/.test(r.stdout), r.stdout + r.stderr)
+  fs.writeFileSync(path.join(tmp, 'catalog/versions.lock.json'), JSON.stringify(baseLock))
+  g('add', '-A'); g('commit', '-qm', 'released')
+  assert.equal(run('--base', 'HEAD', '--root', tmp).status, 0)
+  fs.writeFileSync(path.join(tmp, 'catalog/skills/log-reading/lab.yaml'), v1Text.replace("'706061e647be3ba3551f24bf3ae1804bc2d09242c07d3105fb4d5ab980ec188f'", `'${'f'.repeat(64)}'`))
+  fs.writeFileSync(path.join(tmp, 'catalog/versions.lock.json'), JSON.stringify({ labs: {} }))
+  r = run('--base', 'HEAD', '--root', tmp)
+  assert.ok(r.status === 1 && /goals or answers of released version 1 changed/.test(r.stderr), r.stdout + r.stderr)
+  fs.rmSync(tmp, { recursive: true, force: true })
   // CI runs it against the pull request's base branch
   const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')
   assert.match(ci, /BASE: \$\{\{ github\.base_ref \|\| 'main' \}\}/)
