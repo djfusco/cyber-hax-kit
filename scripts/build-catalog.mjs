@@ -66,7 +66,15 @@ for (const lab of labs) {
   // a plain file only: a link could pull in a file from outside the lab's folder
   if (fs.lstatSync(file, { throwIfNoEntry: false })) pages[lab.id] = read(file)
 }
-const problems = await validateCatalog(labs, { builtinPages: BUILTIN_PAGES, datasets: SCENARIOS.map((s) => s.id), pages, kitOrigin: process.env.LAB_ORIGIN || undefined })
+// a companion's public exercise file (companion: cyberalfred): cyberalfred.yaml beside its lab.yaml
+const exerciseFiles = {}
+for (const lab of labs) {
+  if (!lab || lab.companion === undefined) continue
+  const file = path.join(root, 'catalog', lab.kind === 'mission' ? 'missions' : 'skills', String(lab.id), 'cyberalfred.yaml')
+  // a plain file only, like page.html
+  if (fs.lstatSync(file, { throwIfNoEntry: false })) exerciseFiles[lab.id] = read(file)
+}
+const problems = await validateCatalog(labs, { builtinPages: BUILTIN_PAGES, datasets: SCENARIOS.map((s) => s.id), pages, exerciseFiles, yaml, kitOrigin: process.env.LAB_ORIGIN || undefined })
 for (const fx of fixtures) for (const p of await checkFixture(fx.lab, fx.data)) problems.push({ lab: fx.lab.id, problem: `${fx.file}: ${p}` })
 const folderMismatch = labs.filter((l, i) => l && !fs.existsSync(path.join(root, 'catalog', l.kind === 'mission' ? 'missions' : 'skills', l.id, 'lab.yaml')))
 for (const l of folderMismatch) problems.push({ lab: l.id, problem: `must live in catalog/${l.kind === 'mission' ? 'missions' : 'skills'}/${l.id}/lab.yaml` })

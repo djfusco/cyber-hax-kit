@@ -844,6 +844,7 @@ export const CATALOG = [
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:tcp-handshake",
+    "companion": "cyberalfred",
     "topics": [
       "network",
       "packets"

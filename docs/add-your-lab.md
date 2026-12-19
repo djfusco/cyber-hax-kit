@@ -136,9 +136,12 @@ A **program** lab:
 - lists the program in `needs`;
 - says in `page.html`, under The lab, as numbered steps, how to set the
   program up (with a link to where it comes from) and how to open the lab;
-- takes back typed answers, checked by hash. A small result file from a
-  companion app such as cyberAlfred comes later; its format will be in
-  `docs/result-file.md`.
+- takes back typed answers, checked by hash. A companion app on the
+  student's computer, such as cyberAlfred, may also report results in a
+  small result file the student loads into My progress. It is optional and
+  shown apart from the typed answers. To offer it, add
+  `companion: cyberalfred` to `lab.yaml` and a public `cyberalfred.yaml`
+  beside it: see [result-file.md](result-file.md).
 
 ### Goals and scoring
 

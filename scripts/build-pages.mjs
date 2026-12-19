@@ -76,7 +76,14 @@ for (const group of ['skills', 'missions']) {
     const yamlFile = path.join(labDir, 'lab.yaml')
     if (plainProblem(root, yamlFile)) continue
     const { lab } = readLabYaml(fs.readFileSync(yamlFile, 'utf8'), yaml)
-    if (!lab || lab.id !== id || !Array.isArray(lab.files)) continue
+    if (!lab || lab.id !== id) continue
+    // a companion's public exercise file (docs/result-file.md): served as YAML, under /labs/ for cyberAlfred
+    const companion = path.join(labDir, 'cyberalfred.yaml')
+    if (lab.companion === 'cyberalfred' && !plainProblem(root, companion)) {
+      fs.mkdirSync(path.join(dist, 'labs/programs', id), { recursive: true })
+      fs.copyFileSync(companion, path.join(dist, 'labs/programs', id, 'cyberalfred.yaml'))
+    }
+    if (!Array.isArray(lab.files)) continue
     for (const name of lab.files) {
       if (fileNameProblem(name)) continue
       const from = path.join(labDir, 'files', name)

@@ -9,10 +9,43 @@
 // packet number), so its text avoids writing any small number at all.
 
 import { SERVICES } from '../data/facts.js'
+import { exerciseUrl, startLink } from '../../labs/shared/cyberalfred.js'
 import { a, choice, code, collapse, ext, h, h3, note, ol, p, practiceNote, raw, selfCheck, table, ul } from '../html.js'
 
 const hintLadder = (task, ladder) =>
   collapse(task, h(ladder.map((x) => collapse(`Hint: ${x.label}`, typeof x.body === 'string' ? p(x.body) : x.body))))
+
+// ---------------------------------------------------------------- cyberAlfred
+// An optional practice companion on the student's computer, for a program
+// lab with companion: cyberalfred (docs/result-file.md). Native page text and
+// one plain link, top-level, never a frame: cyberAlfred answers only a link
+// the student clicks. The lab works the same without it.
+
+/** The "Practice with cyberAlfred" part of a lab page. */
+export function companionPart(plan, id) {
+  const address = exerciseUrl(plan.kit.base, id)
+  const link = address ? startLink(address, id) : ''
+  return h(
+    h3('Practice with cyberAlfred (optional)'),
+    p('cyberAlfred is a practice coach that runs on your own computer. It watches you work in the program and tells you which goals it saw you reach. **This lab works without it.** You can skip this part: your typed answers above are checked here either way.'),
+    note('info', 'What cyberAlfred records, and where it goes', ul([
+      'While you work, cyberAlfred records your screen: screenshots, the text in the windows you use, which app and window are in front, your clicks and scrolling, and how many keys you press (not what you type). Notifications and other open windows can end up in it too, so close what you don\'t want recorded before you start.',
+      'The recording is kept on your computer, by cyberAlfred. This site never sees it.',
+      'To judge your work and answer your questions, cyberAlfred asks an AI model. Everything stays on your computer only when that model runs on your computer. With a cloud AI service, or an AI model on another computer, cyberAlfred can send it screenshots, screen text, your questions, the exercise and any documents you attach. A web search, if you ask for one, sends your question to a search service. cyberAlfred\'s Settings page shows what it uses, so look before you start.',
+      'When you finish, you can save a result file. It holds only each goal\'s result and short, fixed feedback: no screenshots, chat, screen text, file paths or your name.',
+      'Nothing reaches this site unless you choose: you load the result file in My progress yourself. It is practice, not a grade.',
+    ])),
+    ol([
+      'Start cyberAlfred on your computer.',
+      link
+        ? raw(`${ext(link, 'Start in cyberAlfred').value}. It opens cyberAlfred's start page on your own computer. That page shows this lab's name and where it comes from, and loads nothing until you agree.`)
+        : 'This site has no Start in cyberAlfred link: the Kit that made it is not at an https address cyberAlfred can load labs from.',
+      'In cyberAlfred, add the lab, then start it when you are ready. cyberAlfred never starts recording by itself.',
+      raw(`When you finish, choose <strong>Save result for my HAX site</strong> in cyberAlfred. Then open ${a('my-progress', 'My progress')} and choose <strong>Load a result file</strong>.`),
+    ]),
+    note('tip', 'Not working? Start cyberAlfred first', 'The link works only while cyberAlfred is running on this computer. Start it, then use the link again. cyberAlfred also takes labs only from the Kit addresses it is set to allow (by default, the Cyber HAX Kit\'s own address), so a lab from another Kit is refused until it is allowed in cyberAlfred\'s settings. If you do not have cyberAlfred, skip this part, or ask your instructor about it.'),
+  )
+}
 
 // ---------------------------------------------------------------- Wireshark
 export const WIRESHARK_URL = 'https://www.wireshark.org/download.html'

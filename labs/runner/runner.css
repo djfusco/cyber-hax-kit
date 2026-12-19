@@ -45,3 +45,6 @@ section.goal h2 { font-size: 18px; display: flex; gap: var(--s2); align-items: b
    partly hatch frames the text instead of running behind it (contrast) */
 section.goal > :is(h2, p, .table-wrap) { background: var(--bg); border-radius: var(--r-xs); padding: var(--s1) var(--s2); }
 section.goal > p { width: fit-content; max-width: 100%; }
+.reported { margin-top: var(--s3); border-top: 1px dashed var(--line); padding-top: var(--s2); }
+#ca-preview { border: 2px solid var(--primary); border-radius: var(--r); padding: var(--s2) var(--s3); margin-top: var(--s2); }
+#ca-preview h3:focus { outline: 3px solid var(--focus); outline-offset: 2px; }

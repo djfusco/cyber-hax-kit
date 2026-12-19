@@ -20,6 +20,7 @@
 import { runnerAddress } from '../../labs/shared/runner-address.js'
 import { CONNECTIONS, LAB_INFO, labById, labSlug } from '../kit.js'
 import { LABS } from './labs.js'
+import { companionPart } from './program-labs.js'
 import { EXERCISES } from '../data/exercises.js'
 import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
 import { a, collapse, cta, embed, ext, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
@@ -236,6 +237,8 @@ export function labPage(plan, id, page) {
       : b && b.before ? b.before(labPlan) : p('Work through the goals in the lab below, then press **Check my progress**.'),
     exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id),
     b && b.material ? b.material(labPlan) : '',
+    // an optional companion app (companion: cyberalfred), after the lab itself
+    lab.companion ? companionPart(labPlan, id) : null,
     h2('Briefing and steps'),
     collapse('About this lab', b ? b.briefing(labPlan) : genericAbout(labPlan, id)),
     collapse('Step by step', b ? b.tasks(labPlan) : genericTasks(labPlan, id)),

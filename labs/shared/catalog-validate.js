@@ -4,6 +4,7 @@
 import { answerForms, matchedHashes, normalizeAnswer, sha256hex, tokens } from './hash.js'
 import { decideDeterministic, goalsOf } from './assess.js'
 import { isLocalHost } from '../../vendor/lab-schema/rules.mjs'
+import { COMPANIONS, EXERCISE_FILE, exerciseFileProblems, exerciseStrings, exerciseTextProblems, looksLikeStartLink, startLinkProblem } from './cyberalfred.js'
 
 // tool: the kit's own tools (terminal, soc, cyberchef), none, or web: a web
 // tool on its own site, at tool_url (lab-schema Tier 0: only a web address)
@@ -110,6 +111,12 @@ export function libraryProblems(lab) {
     out.push(nd
       ? `license ${shown(lab.license)} forbids changes, and a Kit is meant to be changed. Use one of: ${Object.keys(LAB_LICENSES).join(', ')}.`
       : `license ${shown(lab.license)} is not one the library takes. Use one of: ${Object.keys(LAB_LICENSES).join(', ')} (SPDX ids, spelled exactly).`)
+  }
+  // companion: an optional app on the student's computer that can report
+  // results (docs/result-file.md). Only cyberalfred, only on a program lab.
+  if (Object.hasOwn(lab, 'companion')) {
+    if (!COMPANIONS.includes(lab.companion)) out.push(`companion ${shown(lab.companion)} is not one the kit knows. The only one is cyberalfred.`)
+    else if (lab.connection !== 'program') out.push('companion is only for a program lab (connection: program): a companion app runs on the student\'s computer.')
   }
   return out
 }
@@ -461,7 +468,7 @@ export function sectionAt(html, name) {
  * @param {object} lab its lab.yaml
  * @returns {string[]} plain-language problems, each about page.html
  */
-export function pageHtmlProblems(html, lab) {
+export function pageHtmlProblems(html, lab, opts = {}) {
   if (typeof html !== 'string' || !html.trim()) return ['is empty. Start from the shared layout: npm run new:lab writes one.']
   if (html.length > PAGE_MAX) return [`is too long (${html.length} characters; keep it under ${PAGE_MAX}).`]
   const out = []
@@ -481,6 +488,10 @@ export function pageHtmlProblems(html, lab) {
         if (/^on/.test(name)) out.push(`<${t.name}> has ${name}=, an event handler. Lab pages carry no code: remove it.`)
         else if (name === 'style') out.push(`<${t.name}> has style=. Remove it: DDD styles the page.`)
         else out.push(`<${t.name}> has ${name}=, which a lab page may not use. ${Object.keys(allowed).length > 1 ? `<${t.name}> may have ${Object.keys(allowed).join(', ')}.` : `<${t.name}> takes no attributes but slot.`}`)
+      } else if (kind === 'url' && t.name === 'a' && name === 'href' && looksLikeStartLink(value)) {
+        // the one plain http address a page may hold: a cyberAlfred start link, checked exactly
+        const why = startLinkProblem(value, lab, opts.kitOrigin)
+        if (why) out.push(`<a> href=${JSON.stringify(value.slice(0, 60))} ${why}.`)
       } else if (kind === 'url') {
         const why = pageUrlProblem(value)
         if (why) out.push(`<${t.name}> ${name}=${JSON.stringify(value.slice(0, 60))} ${why}.`)
@@ -524,6 +535,30 @@ export function pageHtmlProblems(html, lab) {
     const part = html.slice(at[1], at[2])
     if (!/<ol\b/i.test(part)) out.push('"The lab" must say, as numbered steps, how to get the program and open the lab in it (a program lab).')
   }
+  return out
+}
+
+/**
+ * Check a lab's public cyberAlfred exercise file (cyberalfred.yaml, beside
+ * lab.yaml): its text, its fields, and no answer in any of its values.
+ * @param {string} text the file
+ * @param {object} lab its lab.yaml
+ * @param {{ load: Function, JSON_SCHEMA: object }} yaml js-yaml
+ * @returns {Promise<string[]>} problems, each about cyberalfred.yaml
+ */
+export async function exerciseFileCheck(text, lab, yaml) {
+  if (typeof text !== 'string' || !text.trim()) return ['is empty.']
+  const out = exerciseTextProblems(text)
+  let file
+  try {
+    file = yaml.load(text, { schema: yaml.JSON_SCHEMA, json: false })
+  } catch (e) {
+    return [...out, `is not valid YAML${e && e.mark ? ` near line ${e.mark.line + 1}` : ''}.`]
+  }
+  out.push(...exerciseFileProblems(file, lab))
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const html = exerciseStrings(file).map((t) => `<p>${esc(t)}</p>`).join('\n')
+  for (const why of await pageLeakProblems(html, lab)) out.push(why.replace(/^holds/, 'holds').replace('the page shows, not even in its own data, a practice question or a hint', 'the exercise file says, since it is public'))
   return out
 }
 
@@ -646,9 +681,15 @@ export async function validateCatalog(labs, known) {
       const html = Object.hasOwn(known.pages, lab.id) ? known.pages[lab.id] : undefined
       if (html === undefined) bad(lab, 'page.html is missing, and lab.yaml says pages: html. Put the page beside lab.yaml; npm run new:lab writes a starter one, from the shared layout.')
       else {
-        for (const problem of pageHtmlProblems(html, lab)) bad(lab, `page.html ${problem}`)
+        for (const problem of pageHtmlProblems(html, lab, { kitOrigin: known.kitOrigin })) bad(lab, `page.html ${problem}`)
         for (const problem of await pageLeakProblems(html, lab)) bad(lab, `page.html ${problem}`)
       }
+    }
+    // a companion's public exercise file, checked when the caller read the files (known.exerciseFiles)
+    if (lab.companion !== undefined && known.exerciseFiles) {
+      const text = Object.hasOwn(known.exerciseFiles, lab.id) ? known.exerciseFiles[lab.id] : undefined
+      if (text === undefined) bad(lab, `${EXERCISE_FILE} is missing, and lab.yaml says companion: ${lab.companion}. Put the public exercise file beside lab.yaml (docs/result-file.md).`)
+      else for (const problem of await exerciseFileCheck(text, lab, known.yaml)) bad(lab, `${EXERCISE_FILE} ${problem}`)
     }
     if (lab.files !== undefined) {
       if (!Array.isArray(lab.files) || !lab.files.length || lab.files.length > FILES_MAX) bad(lab, `files must be a list of 1 to ${FILES_MAX} file names in the lab's files/ folder, such as files: [capture.pcap].`)
@@ -710,7 +751,7 @@ export async function validateCatalog(labs, known) {
     }
     // a program lab runs on the student's computer, so nothing reports from it: it takes back typed answers
     if (lab.connection === 'program') {
-      for (const g of goals) if (g.evidence !== 'answer') bad(lab, `goal ${g.id}: a program lab takes back typed answers, so every goal needs evidence: answer, a prompt and answer_sha256. (A result file from a companion app comes later: docs/add-your-lab.md, "A program lab".)`)
+      for (const g of goals) if (g.evidence !== 'answer') bad(lab, `goal ${g.id}: a program lab takes back typed answers, so every goal needs evidence: answer, a prompt and answer_sha256. A companion app's result file (docs/result-file.md) is shown beside the typed answers, never instead of them.`)
     }
     if (needsAi && !AI_PARTS.includes(lab.ai_part)) bad(lab, `some goals need AI to assess, so ai_part must be one of ${AI_PARTS.join(', ')}`)
     if (lab.kind === 'skill' && !(Number.isFinite(lab.pass_score) && lab.pass_score > 0 && lab.pass_score <= 100)) bad(lab, 'pass_score must be between 1 and 100')

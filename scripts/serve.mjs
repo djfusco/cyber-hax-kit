@@ -42,6 +42,8 @@ http
       // HAX serves site pages with COEP credentialless, so an embedded lab
       // page must opt in to being embedded across origins (see docs/hosting.md).
       // a lab's data file is a download, never a page (docs/add-your-lab.md, "A data file")
+      // a companion's public exercise file: YAML, UTF-8, never compressed (docs/result-file.md)
+      if (/^labs\/programs\/[a-z0-9-]+\/cyberalfred\.yaml$/.test(at)) headers['Content-Type'] = 'application/yaml; charset=utf-8'
       if (at.startsWith('labs/files/')) Object.assign(headers, FILE_HEADERS)
       if (at.startsWith('labs/')) Object.assign(headers, { 'Cross-Origin-Embedder-Policy': 'credentialless', 'Cross-Origin-Resource-Policy': 'cross-origin' })
       // the supplier files are public and read across origins (the lab spec, kit-schema)
