@@ -9,6 +9,11 @@ import * as progress from '../shared/progress.js'
 import * as work from '../shared/work.js'
 import { readResultFile, RESULT_MAX_BYTES } from '../shared/cyberalfred.js'
 import * as reports from '../shared/cyberalfred-store.js'
+import { LAB_VERSIONS } from '../../src/data/lab-versions.js'
+import { carryLabRecord } from '../shared/lab-versions.js'
+
+// a lab recorded at two versions is brought to the newer one before merging: kept goals carry over, others are set aside
+const carry = (id, rec, to) => carryLabRecord(CATALOG.find((l) => l.id === id), LAB_VERSIONS, rec, to) || progress.setAside(rec, to)
 
 const $ = (s) => document.querySelector(s)
 const el = (tag, attrs = {}, ...kids) => {
@@ -99,7 +104,7 @@ $('#load-file').addEventListener('change', async (e) => {
   try {
     const text = await f.text()
     const data = JSON.parse(text)
-    const merged = progress.merge(progress.load(), progress.normalize(data))
+    const merged = progress.merge(progress.load(), progress.normalize(data), { carry })
     progress.save(merged)
     if (data.work) work.saveAll({ ...work.normalize(data.work), ...work.loadAll() })
     $('#file-status').textContent = `Loaded ${f.name}: your progress is merged (for each goal, the better result is kept).`

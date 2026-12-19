@@ -21,6 +21,11 @@ function storage(win) {
 }
 const memory = new WeakMap()
 
+// a lab version (lab-versions.js): a record made before versions is version 1
+const ver = (v) => (Number.isInteger(v) && v >= 1 && v <= 1000 ? v : 1)
+const EARLIER_MAX = 20
+const RESULT = /^[a-z0-9_-]{1,64}$/
+
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '')
 const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : '')
 
@@ -30,13 +35,15 @@ export function normalize(raw) {
   if (!raw || typeof raw !== 'object' || raw.version !== 1 || !raw.labs || typeof raw.labs !== 'object') return out
   for (const [id, lab] of Object.entries(raw.labs)) {
     if (!/^[a-z0-9-]{1,64}$/.test(id) || !lab || typeof lab !== 'object') continue
-    const goals = {}
-    for (const [gid, g] of Object.entries(lab.goals || {})) {
-      // own keys only: "constructor" is not a status, and "__proto__" is not a goal id.
-      // Dashes are allowed for <cyber-lab-goal goal-id="find-file">.
-      if (!/^[a-z0-9_-]{1,64}$/.test(gid) || gid === '__proto__' || !g || !Object.hasOwn(RANK, g.status)) continue
-      goals[gid] = { status: g.status, at: iso(g.at), how: ['answer', 'match', 'indicators', 'ai', 'self'].includes(g.how) ? g.how : 'ai', note: str(g.note, 300) }
-    }
+    const goals = goalsFrom(lab.goals)
+    // results set aside when the lab moved to a newer version (lab-versions.js carryOver): kept, never deleted
+    const earlier = (Array.isArray(lab.earlier) ? lab.earlier : []).filter((e) => e && typeof e === 'object').slice(-EARLIER_MAX).map((e) => ({
+      version: ver(e.version),
+      goals: goalsFrom(e.goals),
+      complete: e.complete === true,
+      completedAt: iso(e.completedAt),
+      score: Number.isFinite(e.score) ? Math.max(0, Math.min(100, Math.round(e.score))) : 0,
+    }))
     out.labs[id] = {
       kind: lab.kind === 'mission' ? 'mission' : 'skill',
       title: str(lab.title, 120),
@@ -48,9 +55,27 @@ export function normalize(raw) {
       checks: Number.isFinite(lab.checks) ? Math.max(0, Math.floor(lab.checks)) : 0,
       goals,
     }
+    // only written once a lab has a version after 1, so a record from before reads the same
+    if (ver(lab.version) > 1) out.labs[id].version = ver(lab.version)
+    if (earlier.length) out.labs[id].earlier = earlier
   }
   return out
 }
+
+function goalsFrom(raw) {
+  const goals = {}
+  if (!raw || typeof raw !== 'object') return goals
+  for (const [gid, g] of Object.entries(raw)) {
+    // own keys only: "constructor" is not a status, and "__proto__" is not a goal id.
+    // Dashes are allowed for <cyber-lab-goal goal-id="find-file">.
+    if (!RESULT.test(gid) || gid === '__proto__' || !g || !Object.hasOwn(RANK, g.status)) continue
+    goals[gid] = { status: g.status, at: iso(g.at), how: ['answer', 'match', 'indicators', 'ai', 'self'].includes(g.how) ? g.how : 'ai', note: str(g.note, 300) }
+  }
+  return goals
+}
+
+/** The lab version a lab's progress was made with (1 for a record from before versions). */
+export const versionOf = (labRecord) => ver(labRecord && labRecord.version)
 
 export function load(win = globalThis) {
   const s = storage(win)
@@ -78,17 +103,28 @@ export function save(record, win = globalThis) {
 /**
  * Record one Check my progress. Goals keep their best status ever (a met goal
  * stays met); the lab is complete once it has been complete.
+ * A record's lab version never goes down. When the record is from a newer
+ * version than the one checked, `opts.ignore` names the goals that differ
+ * between the two (lab-versions.js differingGoals): their results are not
+ * recorded, and the score and completion, which belong to the newer version,
+ * are left as they are.
+ * @param {{ ignore?: Set<string> }} [opts]
  */
-export function recordCheck(record, lab, check, now = new Date()) {
+export function recordCheck(record, lab, check, now = new Date(), opts = {}) {
   const r = normalize(record)
   const at = now.toISOString()
   const prev = r.labs[lab.id] || { kind: lab.kind, title: lab.title, started: at, goals: {}, checks: 0, complete: false, completedAt: '', score: 0 }
+  // a lab with no version (a <cyber-lab> page) checks the record's own version
+  const checked = Number.isInteger(lab.version) ? ver(lab.version) : ver(prev.version)
+  const behind = checked < ver(prev.version)
+  const ignore = opts.ignore instanceof Set ? opts.ignore : new Set()
   const goals = { ...prev.goals }
   for (const [gid, res] of Object.entries(check.results || {})) {
+    if (ignore.has(gid)) continue
     const old = goals[gid]
     if (!old || RANK[res.status] > RANK[old.status]) goals[gid] = { status: res.status, at, how: res.how, note: res.note || '' }
   }
-  const complete = prev.complete || check.complete === true
+  const complete = prev.complete || (!behind && check.complete === true)
   r.labs[lab.id] = {
     kind: lab.kind,
     title: lab.title,
@@ -96,23 +132,50 @@ export function recordCheck(record, lab, check, now = new Date()) {
     updated: at,
     complete,
     completedAt: prev.completedAt || (complete ? at : ''),
-    score: Math.max(prev.score || 0, check.score || 0),
+    score: behind ? prev.score || 0 : Math.max(prev.score || 0, check.score || 0),
     checks: (prev.checks || 0) + 1,
     goals,
+    version: Math.max(checked, ver(prev.version)),
+    earlier: prev.earlier,
   }
   return normalize(r)
 }
 
-/** Merge a loaded file into the current record: for each goal the better (then newer) result wins. */
-export function merge(current, incoming) {
+/**
+ * Without the lab's definitions, the safe way to bring a lab's record up to a
+ * newer version: every result is set aside under `earlier` (kept, not
+ * counted). lab-versions.js carryOver keeps the unchanged ones; My progress
+ * passes that in (merge's opts.carry).
+ */
+export function setAside(labRecord, toVersion) {
+  const from = ver(labRecord.version)
+  if (from >= toVersion) return labRecord
+  const earlier = [...(labRecord.earlier || [])]
+  if (Object.keys(labRecord.goals || {}).length) earlier.push({ version: from, goals: labRecord.goals, complete: labRecord.complete, completedAt: labRecord.completedAt, score: labRecord.score })
+  return { ...labRecord, version: toVersion, goals: {}, complete: false, completedAt: '', score: 0, earlier }
+}
+
+/**
+ * Merge a loaded file into the current record: for each goal the better (then
+ * newer) result wins. A lab recorded at two versions is first brought to the
+ * newer one, so results of different versions never mix:
+ * `opts.carry(id, labRecord, toVersion)` does it (default: setAside).
+ * @param {{ carry?: (id: string, labRecord: object, toVersion: number) => object }} [opts]
+ */
+export function merge(current, incoming, opts = {}) {
   const a = normalize(current)
   const b = normalize(incoming)
-  for (const [id, lab] of Object.entries(b.labs)) {
-    const mine = a.labs[id]
+  const carry = typeof opts.carry === 'function' ? opts.carry : (id, rec, to) => setAside(rec, to)
+  for (const [id, theirs] of Object.entries(b.labs)) {
+    let lab = theirs
+    let mine = a.labs[id]
     if (!mine) {
       a.labs[id] = lab
       continue
     }
+    const to = Math.max(ver(mine.version), ver(lab.version))
+    if (ver(mine.version) < to) mine = carry(id, mine, to)
+    if (ver(lab.version) < to) lab = carry(id, lab, to)
     const goals = { ...mine.goals }
     for (const [gid, g] of Object.entries(lab.goals)) {
       const m = goals[gid]
@@ -127,6 +190,9 @@ export function merge(current, incoming) {
       score: Math.max(mine.score, lab.score),
       checks: mine.checks + lab.checks,
       goals,
+      version: to,
+      // the same set-aside results loaded twice are kept once
+      earlier: [...new Map([...(mine.earlier || []), ...(lab.earlier || [])].map((e) => [JSON.stringify(e), e])).values()],
     }
   }
   return normalize(a)

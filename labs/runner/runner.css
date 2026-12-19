@@ -48,3 +48,15 @@ section.goal > p { width: fit-content; max-width: 100%; }
 .reported { margin-top: var(--s3); border-top: 1px dashed var(--line); padding-top: var(--s2); }
 #ca-preview { border: 2px solid var(--primary); border-radius: var(--r); padding: var(--s2) var(--s3); margin-top: var(--s2); }
 #ca-preview h3:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* A newer version of the lab (lab-versions.js): what changed, and the two choices.
+   Never shown unless the Kit has a newer version than the page asks for. */
+.update-notice { border: 2px solid var(--primary); border-left-width: 6px; border-radius: var(--r); background: var(--surface); padding: var(--s2) var(--s4); margin: var(--s3) 0; max-width: 900px; overflow-wrap: anywhere; }
+.update-notice h2 { margin: 0 0 var(--s2); font-size: 19px; }
+.update-notice h3 { margin: var(--s3) 0 var(--s1); font-size: 16px; }
+.update-notice p, .update-notice ul { margin: var(--s1) 0; }
+.update-actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: var(--s3); }
+.update-actions button { min-height: 44px; }
+.version-status { margin: var(--s2) 0; max-width: 900px; font-size: 15px; border-left: 6px solid var(--primary); padding: var(--s1) var(--s3); }
+.version-status:focus { outline: 3px solid var(--focus); outline-offset: 2px; }
+.version-status:empty { border: 0; padding: 0; margin: 0; }

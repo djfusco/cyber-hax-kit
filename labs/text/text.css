@@ -1,0 +1,10 @@
+/* The newest page text of a lab (labs/text/): plain reading, DDD tokens from soc.css. */
+.lab-text { max-width: 760px; margin: 0 auto; padding: var(--s3) var(--s4); overflow-wrap: anywhere; }
+.lab-text .kicker { margin: 0; font-weight: 700; color: var(--muted); }
+.lab-text h1 { margin-top: var(--s1); }
+.lab-text pre { white-space: pre-wrap; background: var(--surface); padding: var(--s2) var(--s3); border-radius: var(--r-xs); font-family: var(--mono); }
+.lab-text blockquote { margin: var(--s3) 0; border-left: 6px solid var(--primary); background: var(--surface); padding: var(--s1) var(--s3); }
+.lab-text details { border: 1px solid var(--line); border-radius: var(--r-xs); padding: var(--s1) var(--s3); margin: var(--s2) 0; }
+.lab-text summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.lab-text table { display: block; overflow-x: auto; }
+.lab-text h1 { font-size: 30px; line-height: 1.2; }

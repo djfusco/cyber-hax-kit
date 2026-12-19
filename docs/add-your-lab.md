@@ -74,10 +74,13 @@ git checkout -b add-my-lab
    `node scripts/convert-catalog.mjs`
 6. **Check it.** `npm run check:lab <id>` lists each problem, the file, and
    what to do. For a window lab, add `-- --online` once to check the tool's
-   headers. Then run `npm run precheck`, the whole test suite.
+   headers. Once it passes, record the lab's version 1 in the lock, once:
+   `npm run lock:versions` (see [Updating a lab](#updating-a-lab)). Then run
+   `npm run precheck`, the whole test suite.
 7. **Open a pull request.** Run `npm run build:catalog`, then commit the
-   lab's folder and the three files it writes: `src/data/catalog.js`,
-   `src/data/exercises.js` and `src/data/lab-pages.js`. CI fails if they are
+   lab's folder, `catalog/versions.lock.json`, and the files the build
+   writes: `src/data/catalog.js`, `src/data/exercises.js`,
+   `src/data/lab-pages.js` and `src/data/lab-versions.js`. CI fails if they are
    out of step with `catalog/`. Push, and open a pull
    request. The template asks you to tick the review checklist.
 
@@ -475,6 +478,72 @@ goals:
 
 </details>
 
+## Updating a lab
+
+Sites already made keep running the version they were made with. A learner
+is asked before anything changes. So a change to a lab that people already
+use takes a few steps.
+
+**Raise the version only for changes a learner would notice:** a goal added
+or removed, an answer that changed, a prompt or hint reworded. A typo in
+the summary, or better wording in your notes, needs no new version.
+
+1. Copy `lab.yaml` as it was released to `versions/<n>.yaml` beside it
+   (`git show HEAD:catalog/skills/<id>/lab.yaml > catalog/skills/<id>/versions/1.yaml`).
+   Never edit that copy again: sites made with version `<n>` run it.
+2. Make your change in `lab.yaml`, and raise `version` by one.
+3. Add one line for learners under `changes:`, saying what changed for them
+   (plain text, up to 280 characters, one note per version after 1):
+
+   ```yaml
+   version: 2
+   changes:
+     2: "Added a goal: the account the attacker signed in with. The hint for the first server is reworded."
+   ```
+
+4. Keep each goal id's meaning. A goal that stays keeps its kind of
+   evidence; for a new question, use a new id. If a goal's answer changed
+   (an accepted answer is gone), name it under `changed_goals:` for that
+   version. Its progress starts again, and the learner is told:
+
+   ```yaml
+   changed_goals:
+     2: [exfil_destination]
+   ```
+
+   Adding more accepted forms of an answer is not a change.
+5. Run `npm run check:lab <id>`. Once it passes, record the release:
+   `npm run lock:versions`, and commit `catalog/versions.lock.json` with the
+   change. The lock is written only when a version is released (a new lab,
+   or a raised version); a change that keeps the version never needs it.
+
+`check:lab` and the build refuse a version with no note, a missing or
+edited earlier version, a version that goes down, a goal whose evidence
+changed under the same id, a changed answer that isn't named in
+`changed_goals`, and goals or answers that changed without a new version.
+The lock (`catalog/versions.lock.json`) records what was released, so these
+can be checked; never edit it by hand. A pull request could rewrite its own
+lock, so CI also compares the released versions with the pull request's base
+branch: `npm run check:versions -- --base origin/main` runs the same check
+(a released lab or kept version removed or edited, a version gone down,
+released goals changed, or a new `versions/<n>.yaml` that isn't the base
+branch's `lab.yaml` exactly). A goal id taken out of a lab is never used
+again.
+
+What the learner sees: a page made with version 1 still runs version 1. The
+lab says a newer version is ready, lists the notes, says which goals keep
+their results and which start again, and offers **Update this lab** and
+**Keep my version**. Nothing switches without a click. The choice is kept
+in that browser, never in the site. Results for changed goals are set
+aside in the progress record, never deleted.
+
+The page around the lab (briefing, steps, hints) is the learner's or the
+instructor's HAX page, and an update never changes it. The notice says so
+and links to the newest page text on the Kit (`labs/text/?lab=<id>`), to
+copy from in HAX. This is the runner only: in the exercise site
+(`<cyber-lab>`), the goals and answers are part of the HAX page itself, so
+there is no newer definition to switch to; the page is updated in HAX.
+
 ## What `check:lab` checks
 
 ```bash
@@ -506,6 +575,9 @@ npm run check:lab -- --all         # every lab; precheck runs this
   `npm run build:catalog` first (`npm run precheck` does).
 - `lineage.json`: kit-schema's lineage format, with the same author and licence.
 - `exercise.html`: in step with `lab.yaml`.
+- Versions: a change note for each version after 1, every earlier
+  version kept and unchanged once released, goal ids that keep their
+  meaning, and the lock up to date ([Updating a lab](#updating-a-lab)).
 - Starter text: a warning for one lab, a problem with `--all`, so a lab with
   "Replace with" left in it can't pass precheck.
 

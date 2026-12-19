@@ -314,5 +314,11 @@ throwaway and not in this repo. The screenshots are in
 
 ## Not done yet
 
+- **Lab updates** ("a newer version is ready") are in the lab runner only
+  (the default, embedded site). Here the goals, hints and answer hashes are
+  part of the HAX page itself, so there is no newer definition the element
+  could switch to; the page's owner updates the page in HAX
+  ([add-your-lab.md, Updating a lab](../../docs/add-your-lab.md#updating-a-lab)).
+
 - Translations: English only. Strings go through `this.t`, ready for
   `locales/`.

@@ -62,7 +62,11 @@ license: Apache-2.0        # an SPDX id; the same as lineage.json
   bidi or zero-width characters, lab-schema's rules). A program lab must list
   at least one. The pickers show these lines, and "Nothing to install" shows
   only page and window labs.
-- **version** starts at 1. Raising it is for later (lab updates).
+- **version** starts at 1. Raise it only for a change a learner would
+  notice, with a `changes:` note, and keep the earlier version in
+  `versions/<n>.yaml` ([add-your-lab.md, Updating a lab](add-your-lab.md#updating-a-lab)).
+  The runner address carries it as `version=v<n>` (`labs/shared/runner-address.js`);
+  an address without it is version 1.
 - **author** and **license** must match the last entry of `lineage.json`.
   The library takes Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, CC0-1.0,
   CC-BY-4.0, CC-BY-SA-4.0, CC-BY-NC-4.0 and CC-BY-NC-SA-4.0; no "no

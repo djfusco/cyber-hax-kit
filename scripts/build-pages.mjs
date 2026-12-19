@@ -63,6 +63,7 @@ copy('labs/shared', 'labs/shared')
 copy('labs/settings', 'labs/settings')
 copy('labs/runner', 'labs/runner')
 copy('labs/progress', 'labs/progress')
+copy('labs/text', 'labs/text')
 // program labs' files a learner downloads (the Wireshark lab's capture); the generator script stays behind
 copy('labs/programs', 'labs/programs', (src) => !src.endsWith('.js'))
 // a library lab's data files, served as downloads from labs/files/<id>/: only
