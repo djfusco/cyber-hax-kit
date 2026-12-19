@@ -34,6 +34,14 @@
       ]
     },
     {
+      "source": "/labs/files/(.*)",
+      "headers": [
+        { "key": "Content-Type", "value": "application/octet-stream" },
+        { "key": "Content-Disposition", "value": "attachment" },
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; sandbox" }
+      ]
+    },
+    {
       "source": "/labs/(.*)",
       "headers": [
         { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },

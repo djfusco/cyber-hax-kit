@@ -23,7 +23,9 @@
     "build:pack": "node scripts/build-pack.mjs",
     "build:pcap": "node scripts/make-handshake-pcap.mjs",
     "check:kit": "node tools/kit-check/kit-check.mjs",
-    "precheck": "node scripts/build-catalog.mjs && node scripts/build-elements.mjs --check && node scripts/build-pack.mjs --check && npm test && node tools/kit-check/kit-check.mjs && node scripts/build-zips.mjs --check"
+    "new:lab": "node scripts/new-lab.mjs",
+    "check:lab": "node scripts/check-lab.mjs",
+    "precheck": "node scripts/build-catalog.mjs && node scripts/check-lab.mjs --all && node scripts/build-elements.mjs --check && node scripts/build-pack.mjs --check && npm test && node tools/kit-check/kit-check.mjs && node scripts/build-zips.mjs --check"
   },
   "devDependencies": {
     "@haxtheweb/haxcms-plugin-spec": "github:haxtheweb/haxcms-plugins#06e657c277ae1fe0edb4500d16de7001db3b27a0",

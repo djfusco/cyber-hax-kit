@@ -11,7 +11,9 @@
 // runner, embedded from the Kit (iframe-loader), which holds only the tool,
 // the goals and the progress check.
 // A lab with `pages: builtin:<id>` fills those parts from src/content/labs.js;
-// `pages: generated` fills them from its lab.yaml.
+// `pages: generated` fills them from its lab.yaml; `pages: html` is a library
+// lab's own page.html (docs/add-your-lab.md), with the lab put in before
+// Briefing and steps.
 // The same layout, empty, is the page template every site carries
 // (src/lab-page-template.js).
 
@@ -20,7 +22,9 @@ import { CONNECTIONS, LAB_INFO, labById, labSlug } from '../kit.js'
 import { LABS } from './labs.js'
 import { EXERCISES } from '../data/exercises.js'
 import { DEFAULT_LAB_ORIGIN } from '../convert-lab.js'
-import { a, collapse, cta, embed, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
+import { a, collapse, cta, embed, ext, h, h2, h3, note, ol, p, raw, ul } from '../html.js'
+import { LAB_GOES_BEFORE, sectionAt } from '../../labs/shared/catalog-validate.js'
+import { LAB_PAGES } from '../data/lab-pages.js'
 
 /** The provider this lab's AI part starts with. */
 export const aiForLab = (plan, id) => {
@@ -43,7 +47,7 @@ export function runnerEmbed(plan, id) {
   const lab = labById(id)
   // layout=shared: this page has the shared layout, so the runner shows only the tool, goals and check
   const source = runnerAddress(plan.kit.runner, id, { ai: lab.ai_part ? aiForLab(plan, id) : '' })
-  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
+  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' || lab.tool === 'web' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
 }
 
 /**
@@ -140,6 +144,36 @@ function genericHints(plan, id) {
   return h(hints.map((x) => collapse(`Hint: ${(goals.find((g) => g.id === x.goal) || { title: x.goal }).title}`, p(x.text))))
 }
 
+/**
+ * A web tool on its own site (tool: web), by its address only (lab-schema
+ * Tier 0). Nothing from it loads before the learner acts (lab-schema,
+ * Security rules), and iframe-loader has no click-to-load step, so the page
+ * gives a link that opens the tool in a new tab, says whose it is and what it
+ * needs, and frames nothing. (An exercise frames it inside <cyber-lab>, whose
+ * Start step comes first.) The runner under it holds the goals and Check my
+ * progress.
+ */
+export function webTool(id) {
+  return webToolLink(labById(id), LAB_INFO[id].needs)
+}
+
+/** webTool for one lab object and its needs (exported for the tests). */
+export function webToolLink(lab, needs = []) {
+  if (!lab || lab.tool !== 'web' || !lab.tool_url) return null
+  const host = new URL(lab.tool_url).host
+  const info = { needs }
+  return h(
+    p(`The tool comes from **${host}**, not from this site or the Kit. ${info.needs.length ? `It needs: ${info.needs.join('; ')}.` : 'It needs only a web browser.'} Nothing from it loads until you open it.`),
+    raw(`<p>${ext(lab.tool_url, `Open the tool on ${host}`)}</p>`),
+    p('Work in it, then come back and answer in the lab below.'),
+  )
+}
+
+/** A lab's data files: page.html links files/<name>; the site links the Kit's copy (dist/labs/files/<id>/). */
+export function labFilesMoved(html, plan, id) {
+  return html.replace(/(\s(?:href|link|source)=")files\/([a-z0-9][a-z0-9._-]*)"/g, (all, a1, name) => `${a1}${new URL(`labs/files/${id}/${name}`, plan.kit.base).href}"`)
+}
+
 /** What you need: how the lab connects, and its needs (lab.yaml). */
 export function whatYouNeed(id) {
   const info = LAB_INFO[id]
@@ -180,11 +214,23 @@ export function labPage(plan, id, page) {
   const exercise = (plan.exercises || []).includes(id)
   // an exercise carries its own hints, under each goal
   const hints = exercise ? '' : b ? b.hints(labPlan) : genericHints(labPlan, id)
+  // a library lab's page.html (pages: html): the author's page, with the lab
+  // itself put in just before Briefing and steps (catalog-validate checks it has the sections)
+  if (lab.pages === 'html' && Object.hasOwn(LAB_PAGES, id)) {
+    const body = labFilesMoved(LAB_PAGES[id].trim(), plan, id)
+    // the real top-level heading (catalog-validate checks there is one, and that every tag is closed)
+    const cut = sectionAt(body, LAB_GOES_BEFORE)
+    const theLab = h(exercise ? null : webTool(id), exercise ? raw(exerciseHtml(labPlan, id)) : runnerEmbed(labPlan, id))
+    const at = cut < 0 ? body.length : cut
+    return page(labSlug(id), info.title, `${info.label}. ${info.summary}`, raw(`${body.slice(0, at).trimEnd()}\n${theLab}\n${body.slice(at)}`))
+  }
   const html = h(
     p(`${info.summary} ${facts(id)}`),
     whatYouNeed(id),
     h2('The lab'),
     b && b.open ? b.open(labPlan) : '',
+    // an exercise shows its own tool; the runner holds no web tool, so the page does
+    exercise ? null : webTool(id),
     exercise
       ? p(lab.tool === 'none' ? 'Answer under each goal in the lab below, then press **Check my progress**.' : 'Work in the tool inside the lab below, answer under each goal, then press **Check my progress**.')
       : b && b.before ? b.before(labPlan) : p('Work through the goals in the lab below, then press **Check my progress**.'),

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_LAB_OUTPUT, DOCKER_LAB_ID, LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
+import { DEFAULT_LAB_OUTPUT, DOCKER_LAB_ID, KIT_OWN_LABS, LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
 import { kitBase, kitLinks } from '../src/kit-links.js'
 import { buildConfig } from '../src/build-config.js'
 import { CUSTOM_CODE_PATH, buildSite, carriesCode, outline } from '../src/build-site.js'
@@ -102,7 +102,7 @@ test('every question element has feedback and every background page ends with a 
 
 test('the site is simple: few menu items, one page per lab, the lab at the top', () => {
   const p0 = plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true, embedsOnly: false })
-  assert.deepEqual(p0.exercises, ['log-reading', 'crypto-basics', 'tcp-handshake-wireshark', 'real-splunk-lab', 'suspicious-account'], 'terminal labs keep the runner until phase 5')
+  assert.deepEqual(p0.exercises.filter((id) => KIT_OWN_LABS.includes(id)), ['log-reading', 'crypto-basics', 'tcp-handshake-wireshark', 'real-splunk-lab', 'suspicious-account'], 'terminal labs keep the runner until phase 5')
   const tree = outline(p0)
   assert.deepEqual(tree.map((n) => n.slug), ['start-here', 'skills', 'missions', 'my-progress', 'my-notebook', 'ai-settings', 'real-splunk-lab', 'help'])
   const start = tree[0].html
@@ -136,10 +136,14 @@ test('Docker sections appear only when the person opts in to the real lab', () =
   for (const s of ['real-splunk-lab', 'real-splunk-lab/install-the-tools', 'real-splunk-lab/controls', 'help/docker']) assert.ok(withDocker.includes(s), s)
 })
 
+// The one exception: a library lab's web tool (tool: web), at the address its
+// lab.yaml declares, linked (never framed) on its own page only
+// (docs/add-your-lab.md).
 test('labs are embedded from the Kit itself, never from another site', () => {
   const kitUrl = 'https://example.github.io/cyber-hax-kit/'
-  const { files } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true, embedsOnly: false }, { siteId: 's', now: 1, kitUrl })
+  const { files, siteJson } = buildSite({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, docker: true, embedsOnly: false }, { siteId: 's', now: 1, kitUrl })
   const html = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => c).join('\n')
+  // an outside tool is never framed, on any page
   const sources = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
   assert.deepEqual([...new Set(sources.map((u) => u.split('?')[0]))].sort(), [`${kitUrl}labs/progress/`, `${kitUrl}labs/runner/`, `${kitUrl}labs/settings/`])
   const ex = plan({ labs: LAB_IDS, ai: 'ollama', memoryGb: 128, embedsOnly: false }).exercises
@@ -147,12 +151,16 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   // an exercise's tool: a lab supplier file at the Kit's origin root, a lab page under the Kit's base
   const tools = [...html.matchAll(/<cyber-lab lab-id="([^"]+)"(?: tool="([^"]*)")?/g)].map((m) => [m[1], m[2] || ''])
   assert.deepEqual(tools.map(([id]) => id).sort(), [...ex].sort())
-  assert.deepEqual(Object.fromEntries(tools), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'tcp-handshake-wireshark': '', 'real-splunk-lab': '', 'suspicious-account': 'https://example.github.io/.well-known/lab-supplier.json' })
+  assert.deepEqual(Object.fromEntries(tools.filter(([id]) => KIT_OWN_LABS.includes(id))), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'tcp-handshake-wireshark': '', 'real-splunk-lab': '', 'suspicious-account': 'https://example.github.io/.well-known/lab-supplier.json' })
   // its lab reference names the Kit's host, since machineName is the host the file is served from
   assert.ok(html.includes('tool="https://example.github.io/.well-known/lab-supplier.json" tool-lab="example.github.io#soc"'))
   for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
   assert.ok(html.includes(`${kitUrl}labs/soc-docker/local-ai-cyberlab.zip`), 'the Docker lab downloads from the Kit')
-  assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(html), 'no outside copies of the labs')
+  // each lab's declared tool_url is taken out of its own page only
+  const pageOf = (id) => files[siteJson.items.find((i) => i.slug === labSlug(id)).location]
+  const ownPages = new Map(LAB_IDS.map(labById).filter((l) => l.tool === 'web').map((l) => [pageOf(l.id), l.tool_url.replace(/&/g, '&amp;')]))
+  const rest = Object.entries(files).filter(([p]) => p.endsWith('.html')).map(([, c]) => (ownPages.has(c) ? c.split(ownPages.get(c)).join('') : c)).join('\n')
+  assert.ok(!/vercel\.app|gchq\.github\.io|git clone/.test(rest), 'no outside copies of the labs')
   assert.ok(html.includes('OLLAMA_ORIGINS &quot;https://example.github.io&quot;'), 'Ollama fix names the Kit origin')
 })
 

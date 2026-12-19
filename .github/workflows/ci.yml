@@ -18,6 +18,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: The catalog builds, and its generated files are committed
+        run: |
+          node scripts/build-catalog.mjs
+          git diff --exit-code -- src/data || { echo "::error::src/data is out of step with catalog/. Run npm run build:catalog and commit src/data/catalog.js, exercises.js and lab-pages.js."; exit 1; }
+      - name: Every lab passes check:lab (offline)
+        run: node scripts/check-lab.mjs --all
       - name: Tests
         run: npm test
       - name: The file Kit matches the wizard

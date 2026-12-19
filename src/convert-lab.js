@@ -34,6 +34,7 @@ export const TOOL_PATHS = Object.freeze({
   soc: '/.well-known/lab-supplier.json',
   terminal: `/${KIT.labs.linux}`,
   cyberchef: `/${KIT.labs.cyberchef}`,
+  web: '',
   none: '',
 })
 
@@ -50,14 +51,19 @@ export function toolRef(lab, labOrigin = DEFAULT_LAB_ORIGIN) {
 }
 
 /** Which tools can send what the goals need: commands and notes need the protocol. */
-export const TOOL_SENDS_EVIDENCE = Object.freeze({ soc: true, terminal: false, cyberchef: false, none: false })
+export const TOOL_SENDS_EVIDENCE = Object.freeze({ soc: true, terminal: false, cyberchef: false, web: false, none: false })
 
 const goalsOf = (lab) => (lab.kind === 'mission' ? lab.milestones : lab.goals) || []
 const attrs = (o) => Object.entries(o).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ` ${k}="${esc(v)}"`).join('')
 const line = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim()
 
-/** The tool address for a lab, on a lab origin (https, or http on loopback). */
+/**
+ * The tool address for a lab, on a lab origin (https, or http on loopback).
+ * A web tool on its own site (tool: web) is its tool_url, as it is: a plain
+ * embed (lab-schema Tier 0), never moved to the Kit's origin.
+ */
 export function toolAddress(lab, labOrigin = DEFAULT_LAB_ORIGIN) {
+  if (lab.tool === 'web') return typeof lab.tool_url === 'string' ? lab.tool_url : ''
   const p = TOOL_PATHS[lab.tool] || ''
   if (!p) return ''
   const origin = new URL(labOrigin).origin

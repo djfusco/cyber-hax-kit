@@ -15,7 +15,7 @@ import fc from 'fast-check'
 import { CATALOG } from '../src/data/catalog.js'
 import { EXERCISES } from '../src/data/exercises.js'
 import { CONNECTIONS as VALID_CONNECTIONS, GOAL_ID, LAB_LICENSES, LIMITS, libraryProblems, lineageProblems, plainTextProblem, readLabYaml, validateCatalog } from '../labs/shared/catalog-validate.js'
-import { CONNECTIONS, DOCKER_LAB_ID, LAB_IDS, LAB_INFO, LAB_KIT_LAB_IDS, labSlug, needsText, nothingToInstall, plan } from '../src/kit.js'
+import { CONNECTIONS, DOCKER_LAB_ID, KIT_OWN_LABS, LAB_IDS, LAB_INFO, LAB_KIT_LAB_IDS, labSlug, needsText, nothingToInstall, plan } from '../src/kit.js'
 import { buildSite, outline } from '../src/build-site.js'
 import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { TEMPLATE_INDEX } from '../src/lab-kit/templates.js'
@@ -26,6 +26,7 @@ import { answerForms, answerHash, normalizeAnswer, tokens } from '../labs/shared
 import { decideDeterministic } from '../labs/shared/assess.js'
 import { RUNNER_LAYOUT, readRunnerAddress, runnerAddress, showsLabText } from '../labs/shared/runner-address.js'
 import { applyInstallFilter } from '../wizard/lab-filter.js'
+import { pageCandidates, siteLeakProblems, visibleText } from '../tools/lab-tools/site-leaks.js'
 import { HAX_ELEMENTS, HTML_ELEMENTS, buildAndCheck, tagsIn } from './_helpers.js'
 
 const fuzzConfig = (seed) => ({ seed: Number(process.env.FUZZ_SEED || seed), numRuns: Number(process.env.FUZZ_RUNS || 200) })
@@ -209,9 +210,12 @@ test('every lab page in both Kits has the shared layout, in order, in native HAX
     assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), `${slug}: ${SECTIONS.filter((s, i) => at[i] < 0).join(', ') || 'out of order'}`)
     for (const tag of tagsIn(html)) assert.ok(HAX_ELEMENTS.has(tag) || HTML_ELEMENTS.has(tag), `${slug}: <${tag}> is native HAX or HTML`)
     // in the default site, only the runner (tool, goals, progress check) is in a frame
+    // (a web tool on its own site, tool: web, is a link, never a frame)
     const frames = [...html.matchAll(/<iframe-loader source="([^"]+)"/g)].map((m) => m[1])
+    const own = CATALOG.find((l) => l.id === slug.split('/')[1])
     assert.equal(frames.length, 1, slug)
     assert.match(frames[0], /\/labs\/runner\/\?lab=/, slug)
+    if (own && own.tool === 'web') assert.ok(html.includes(`<a href="${own.tool_url.replace(/&/g, '&amp;')}" target="_blank" rel="noopener noreferrer">`), `${slug}: its tool is a link`)
   }
 })
 
@@ -440,18 +444,10 @@ test('the Wireshark lab accepts reasonable forms of each answer, and still refus
 // ---------------------------------------------------------------- program lab answers stay in the program
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
-const visibleText = (html) => html.replace(/<[^>]*?\s[a-z-]+="([^"]*)"[^>]*>/gi, (m) => ` ${[...m.matchAll(/="([^"]*)"/g)].map((x) => x[1]).join(' ')} `).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-function pageCandidates(text) {
-  const out = new Set(tokens(text))
-  const words = text.split(/\s+/).filter(Boolean)
-  for (let n = 1; n <= 4; n++) for (let i = 0; i + n <= words.length; i++) out.add(normalizeAnswer(words.slice(i, i + n).join(' ')))
-  for (const t of [...out]) for (const f of answerForms(t)) out.add(f)
-  return out
-}
-
+// the same rule check:lab runs (tools/lab-tools/site-leaks.js)
 test('a program lab\'s answers are never in another page of the same site, evidence extracts included', () => {
   const programLabs = CATALOG.filter((l) => l.connection === 'program')
-  assert.deepEqual(programLabs.map((l) => l.id).sort(), [DOCKER_LAB_ID, 'tcp-handshake-wireshark'])
+  assert.deepEqual(programLabs.map((l) => l.id).filter((id) => KIT_OWN_LABS.includes(id)).sort(), [DOCKER_LAB_ID, 'tcp-handshake-wireshark'])
   const sites = [
     buildSite({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 128, os: 'macos', docker: true }, { siteId: 's', now: 1 }),
     buildLabKitSite({ levels: ['beginner', 'intermediate', 'advanced'], labs: LAB_KIT_LAB_IDS }, { siteId: 's', now: 1 }),
@@ -470,6 +466,7 @@ test('a program lab\'s answers are never in another page of the same site, evide
     }
   }
   assert.deepEqual([...new Set(leaks)], [])
+  for (const l of programLabs) assert.deepEqual(siteLeakProblems(l), [], l.id)
 })
 
 test('the real Splunk lab\'s answers are what the full dataset holds, and not what the log extract shows', async () => {

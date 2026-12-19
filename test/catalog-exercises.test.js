@@ -43,7 +43,8 @@ test('every exercise reads cleanly as a <cyber-lab>, with the same lab id and go
     assert.deepEqual(x.problems, [], `${lab.id}: ${JSON.stringify(x.problems)}`)
     assert.deepEqual(x.goals.map((g) => g.id), goalsOf(lab).map((g) => g.id))
     const p = TOOL_PATHS[lab.tool]
-    assert.equal(x.tool, p ? `${DEFAULT_LAB_ORIGIN}${p}` : '', `${lab.id}: the tool is on the default lab origin`)
+    // a web tool on its own site (tool: web) keeps its own address
+    assert.equal(x.tool, lab.tool === 'web' ? lab.tool_url : p ? `${DEFAULT_LAB_ORIGIN}${p}` : '', `${lab.id}: the tool is on the default lab origin`)
     // a supplier file tool names its lab as <machineName>#<id>; plain tools name none
     assert.equal(x.toolLab, TOOL_LABS[lab.tool] ? `${new URL(DEFAULT_LAB_ORIGIN).hostname}#${TOOL_LABS[lab.tool]}` : '', `${lab.id}: tool-lab`)
   }
