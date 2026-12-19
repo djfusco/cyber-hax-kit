@@ -311,15 +311,16 @@ if (args.includes('--hax')) {
       // iframe-loader loads lazily, when it scrolls into view, as it would for a student
       await page.evaluate(() => document.querySelector('iframe-loader').scrollIntoView({ block: 'center' }))
       // HAX asks before loading third-party embeds: allow it, as a student would
-      for (let i = 0; i < 20; i++) {
-        const clicked = await page.evaluate(() => {
+      // Make's gate can miss a click made while it is still settling: click again until the frame appears
+      for (let i = 0; i < 40; i++) {
+        if (hax.frames().some((f) => f.url().startsWith(new URL(lab, KIT).href))) break
+        await page.evaluate(() => {
           const deep = (root, out = []) => { root.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
           const btn = deep(document).find((e) => e.tagName === 'BUTTON' && /allow|load|show/i.test(e.textContent) && e.closest && (e.getRootNode().host || e).closest('hax-consent-gate, iframe-loader'))
           if (btn) { btn.click(); return btn.textContent.trim() }
           return null
         })
-        if (clicked || hax.frames().some((f) => f.url().startsWith(new URL(lab, KIT).href))) break
-        await new Promise((r) => setTimeout(r, 500))
+        await new Promise((r) => setTimeout(r, 750))
       }
       let frame
       for (let i = 0; i < 60 && !frame; i++) {
