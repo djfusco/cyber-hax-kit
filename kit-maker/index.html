@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make a Kit for your class</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231e407c' d='M16 2 4 7v8c0 7.5 5.1 13.6 12 15 6.9-1.4 12-7.5 12-15V7z'/%3E%3Cpath fill='%23fff' d='M14.5 20.5 9.8 15.8l1.9-1.9 2.8 2.8 6.8-6.8 1.9 1.9z'/%3E%3C/svg%3E">
+  <meta name="description" content="Pick labs from the library, mark the ones you suggest, name the Kit and share one link. Students open it, choose labs and build their own HAX sites.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="../wizard/wizard.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" id="skip">Skip to the form</a>
+  <header class="masthead">
+    <p class="kicker">HAX Cyber Kit</p>
+    <h1>Make a Kit for your class</h1>
+    <p class="lede">Pick labs from the library, mark the ones you suggest, name the Kit and share the link. Your students open it in the <a href="../">Cyber Kit Generator</a>, choose labs, and build as many HAX sites as they like.</p>
+    <p class="privacy"><span aria-hidden="true">🔒</span> The Kit lives only in the link, after the <code>#</code>. Nothing is sent anywhere or saved: no account, no server, no tracking. Anyone who has the link can read the Kit.</p>
+    <p class="help">A Kit made here is not checked by HAX or by anyone else. Students see it as made by an instructor.</p>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <form id="maker" novalidate>
+      <section aria-labelledby="s-name">
+        <h2 id="s-name">1. Name your Kit</h2>
+        <div class="field">
+          <label for="kit-name">Kit name</label>
+          <input id="kit-name" type="text" maxlength="80" autocomplete="off" required aria-describedby="kit-name-help" placeholder="Week 3: logs and Linux">
+          <p class="help" id="kit-name-help">One line, up to 80 characters. Students see it as plain text.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="s-pick">
+        <h2 id="s-pick">2. Pick labs from the library</h2>
+        <div id="filters"></div>
+        <p id="library-shown" class="help" role="status" aria-live="polite"></p>
+        <fieldset>
+          <legend>The library (tick the labs for your Kit)</legend>
+          <div class="labs" id="library"></div>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="s-kit">
+        <h2 id="s-kit">3. Your Kit, in order</h2>
+        <p class="help">Students see these labs first, in this order. Suggested labs start ticked for them, and they can untick any.</p>
+        <p id="kit-count" role="status" aria-live="polite"></p>
+        <p id="kit-moved" class="help" role="status" aria-live="polite"></p>
+        <ol class="kit-order" id="kit-order"></ol>
+      </section>
+
+      <section aria-labelledby="s-share">
+        <h2 id="s-share">4. Share the link</h2>
+        <p id="link-why" class="note" hidden></p>
+        <div class="field">
+          <label for="link">Share link</label>
+          <input id="link" type="text" readonly aria-describedby="link-help">
+          <p class="help" id="link-help"></p>
+        </div>
+        <div class="actions">
+          <button type="button" id="copy" class="primary">Copy link</button>
+          <a id="try" class="button secondary" href="../" target="_blank" rel="noopener noreferrer">Open it as a student</a>
+        </div>
+        <p id="copied" class="result" role="status" aria-live="polite"></p>
+      </section>
+    </form>
+  </main>
+
+  <footer class="foot">
+    <p>Made with <a href="https://haxtheweb.org/">HAX</a>. The Kit is Apache-2.0.</p>
+  </footer>
+</body>
+</html>

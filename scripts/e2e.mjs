@@ -11,6 +11,8 @@
 //                                        Start in cyberAlfred link in HAX (docs/result-file.md). The link
 //                                        is only made from an https Kit, so run the Kit behind https:
 //                                        KIT=https://kit.test:8443/ CHROME_FLAGS="--host-resolver-rules=MAP kit.test 127.0.0.1 --ignore-certificate-errors"
+//   node scripts/e2e.mjs --hax --kit     start the site from an instructor's Kit link, not a preset
+//                                        (scripts/e2e-kits.mjs checks the Kit pages themselves)
 //   CHROME_FLAGS=--disable-features=LocalNetworkAccessChecks   for a local Kit with --hax: Chrome blocks
 //                                        an https page from framing http://127.0.0.1 otherwise
 //
@@ -237,10 +239,15 @@ await step('lab runner', async () => {
 if (args.includes('--hax')) {
   await step('Site in HAX', async () => {
     const wiz = await browser.newPage()
-    await wiz.goto(`${KIT}?hax=${HAX.includes('127.0.0.1:8080') ? 'local' : 'cloud'}`, { waitUntil: 'networkidle0' })
+    // --kit: start from an instructor's Kit link (src/kit-link.js) instead of a preset
+    const kitToken = Buffer.from(JSON.stringify({ v: 1, n: 'E2E Kit', l: ['suspicious-account', 'log-reading', 'crypto-basics', 'dispatch-bin', 'spotting-phishing'], s: [0, 2, 3, 4] })).toString('base64url')
+    await wiz.goto(`${KIT}?hax=${HAX.includes('127.0.0.1:8080') ? 'local' : 'cloud'}${args.includes('--kit') ? `#kit=${kitToken}` : ''}`, { waitUntil: 'networkidle0' })
     await wiz.$eval('#target', (e, v) => { e.value = v }, HAX)
     await wiz.evaluate(() => document.querySelector('#target').dispatchEvent(new Event('change', { bubbles: true })))
-    await wiz.evaluate(() => [...document.querySelectorAll('#presets button')][2].click())
+    if (args.includes('--kit')) {
+      const k = await wiz.evaluate(() => ({ banner: (document.querySelector('#kit-banner') || {}).innerText || '', ticked: [...document.querySelectorAll('input[name=labs]:checked')].map((i) => i.value) }))
+      check('Wizard from a Kit link: the Kit\'s suggested labs are ticked, and it says who made it', /not checked by HAX/.test(k.banner) && k.ticked.join() === 'suspicious-account,crypto-basics,dispatch-bin,spotting-phishing', k.ticked.join())
+    } else await wiz.evaluate(() => [...document.querySelectorAll('#presets button')][2].click())
     // a program lab is never in a preset: tick it by hand, as a student would
     if (args.includes('--cyberalfred')) await wiz.$eval('input[name=labs][value=tcp-handshake-wireshark]', (e) => { if (!e.checked) e.click() })
     await wiz.click('#stepper button[data-goto="2"]')
@@ -304,15 +311,16 @@ if (args.includes('--hax')) {
       // iframe-loader loads lazily, when it scrolls into view, as it would for a student
       await page.evaluate(() => document.querySelector('iframe-loader').scrollIntoView({ block: 'center' }))
       // HAX asks before loading third-party embeds: allow it, as a student would
-      for (let i = 0; i < 20; i++) {
-        const clicked = await page.evaluate(() => {
+      // Make's gate can miss a click made while it is still settling: click again until the frame appears
+      for (let i = 0; i < 40; i++) {
+        if (hax.frames().some((f) => f.url().startsWith(new URL(lab, KIT).href))) break
+        await page.evaluate(() => {
           const deep = (root, out = []) => { root.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
           const btn = deep(document).find((e) => e.tagName === 'BUTTON' && /allow|load|show/i.test(e.textContent) && e.closest && (e.getRootNode().host || e).closest('hax-consent-gate, iframe-loader'))
           if (btn) { btn.click(); return btn.textContent.trim() }
           return null
         })
-        if (clicked || hax.frames().some((f) => f.url().startsWith(new URL(lab, KIT).href))) break
-        await new Promise((r) => setTimeout(r, 500))
+        await new Promise((r) => setTimeout(r, 750))
       }
       let frame
       for (let i = 0; i < 60 && !frame; i++) {
@@ -426,6 +434,23 @@ if (args.includes('--hax')) {
         await runner.waitForFunction(() => / met\./.test(document.querySelector('#check-status').textContent), { timeout: 30000 })
         check('Check my progress works inside the site', true, await runner.$eval('#check-status', (e) => e.textContent))
       }
+    }
+    // --kit: a lab only the Lab Kit offers, picked by the Kit, has its page and runner in the site
+    if (args.includes('--kit')) {
+      const slug = 'skills/spotting-phishing'
+      const site = await siteFrame()
+      await site.goto(site.url().replace(/(\/_sites\/[^/]+\/).*/, '$1') + slug, { waitUntil: 'domcontentloaded' })
+      let page = await siteFrame()
+      for (let i = 0; i < 60 && !page.url().endsWith(slug); i++) {
+        await new Promise((r) => setTimeout(r, 500))
+        page = await siteFrame()
+      }
+      await page.waitForFunction(() => /phishing/i.test(document.body.innerText) && /Briefing and steps/.test(document.body.innerText), { timeout: 60000 })
+      const runner = await page.evaluate(() => {
+        const deep = (root, out = []) => { root.querySelectorAll('*').forEach((e) => { out.push(e); if (e.shadowRoot) deep(e.shadowRoot, out) }); return out }
+        return deep(document).some((e) => /labs\/runner\/\?lab=spotting-phishing/.test(e.getAttribute && (e.getAttribute('source') || e.getAttribute('src') || '')))
+      })
+      check('A Lab Kit lab picked by a Kit has its page in the site, with the lab runner', runner)
     }
     // the Wireshark lab: a native Start in cyberAlfred link in the page, never in a frame
     if (args.includes('--cyberalfred')) {

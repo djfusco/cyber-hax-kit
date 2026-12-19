@@ -57,6 +57,9 @@ the site itself.
 
 Live: **https://cyber-hax-kit.vercel.app/**
 
+Teaching a class? See [For instructors](docs/for-instructors.md): pick labs,
+share one link, and your students build their own sites from it.
+
 ## Run it
 
 ```bash
@@ -70,6 +73,7 @@ npm run check:kit     # the Kit checks on every pack (tools/kit-check)
 npm run new:lab       # start a library lab (docs/add-your-lab.md)
 npm run check:lab -- --all   # every catalog lab, as a reviewer would
 node scripts/e2e.mjs --hax   # real Chrome: the labs, and a site in HAX
+node scripts/e2e-kits.mjs    # real Chrome: Make a Kit and the wizard from a Kit link
 ```
 
 The first `npm start` builds the terminal, which takes a minute. After that,
@@ -80,6 +84,7 @@ The first `npm start` builds the terminal, which takes a minute. After that,
 | Path | What |
 |---|---|
 | `index.html`, `wizard/` | The wizard |
+| `kit-maker/` | Make a Kit for your class: an instructor's list of labs, shared as a link (`docs/for-instructors.md`) |
 | `src/` | The pure builders (answers in, site and config out), the content, the facts |
 | `catalog/` | The skills and missions (`exercise.html`, `lineage.json`, fixtures; `lab.yaml` is retired), compiled by `npm run build:catalog` |
 | `elements/` | `<cyber-lab>` and `<lab-embed>`, and `site-build/`, which `npm run build:elements` bundles into the site's own code |

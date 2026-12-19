@@ -42,7 +42,7 @@ test('building a site makes no network calls', () => {
 // src/data/custom-build.js is not the wizard's code: it is the lab elements
 // (elements/), bundled for the site to carry, and runs only in the site. Their
 // own tests cover what they send (test/lab-embed*.test.js, cyber-lab*.test.js).
-const sources = () => ['wizard/app.js', ...fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter((f) => f.endsWith('.js') && f !== 'data/custom-build.js').map((f) => `src/${f}`)]
+const sources = () => ['wizard/app.js', 'wizard/library-ui.js', 'kit-maker/app.js', ...fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter((f) => f.endsWith('.js') && f !== 'data/custom-build.js').map((f) => `src/${f}`)]
 
 test('the wizard never runs the bundled lab elements', () => {
   for (const f of ['wizard/app.js', ...sources()]) {
@@ -87,4 +87,13 @@ test('the wizard only loads scripts from HAX, and never with what was typed', ()
 
 test('the source follows HAX JavaScript conventions (no optional chaining)', () => {
   for (const f of sources()) assert.ok(!/\?\.[a-zA-Z_[(]/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} uses ?.`)
+})
+
+test('the Kit page loads only HAX\'s design tokens, and puts the Kit only in the fragment', () => {
+  const code = fs.readFileSync(path.join(root, 'kit-maker/app.js'), 'utf8')
+  assert.equal(code.split('import(').length - 1, 1)
+  assert.ok(code.includes("import('https://cdn.hax.cloud/cdn/build/es6/node_modules/@haxtheweb/d-d-d/lib/DDDStyles.js')"))
+  // the link is made by kitLink, which writes the Kit after the # only
+  assert.match(code, /link = kitLink\(WIZARD_URL, k\)/)
+  assert.ok(!/location\.(search|href\s*=)|history\.|pushState|replaceState/.test(code), 'the page never changes its own address')
 })

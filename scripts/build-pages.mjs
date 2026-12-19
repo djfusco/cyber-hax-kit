@@ -11,6 +11,7 @@
 // dist/
 //   index.html, wizard/, src/, vendor/   the wizard
 //   lab-kit/                              the Cybersecurity Lab Kit (src/lab-kit)
+//   kit-maker/                            Make a Kit for your class: an instructor's Kit, as a link (src/kit-link.js)
 //   labs/soc/                             in-browser SOC console + data/*.jsonl.gz
 //   labs/linux/                           the browser Linux terminal (static export)
 //   labs/cyberchef/                       CyberChef (pinned release, checksum checked)
@@ -51,7 +52,7 @@ fs.rmSync(dist, { recursive: true, force: true })
 fs.mkdirSync(dist, { recursive: true })
 
 // 1. the wizard
-for (const p of ['index.html', 'wizard', 'lab-kit', 'src', 'vendor']) copy(p, p)
+for (const p of ['index.html', 'wizard', 'lab-kit', 'kit-maker', 'src', 'vendor']) copy(p, p)
 fs.writeFileSync(path.join(dist, '.nojekyll'), '')
 log('wizard and the Cybersecurity Lab Kit')
 

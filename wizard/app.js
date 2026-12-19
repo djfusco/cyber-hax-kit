@@ -8,17 +8,27 @@
 // (src/handoff.js: Open in HAX, with the Kit and its lineage).
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
-import { AI_CHOICES, AI_PARTS, CONNECTIONS, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, labAvailability, labsForGoal, needsText, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { AI_CHOICES, AI_PARTS, CONNECTIONS, DEFAULT_ANSWERS, ALL_LAB_IDS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, labAvailability, labsForGoal, needsText, normalizeAnswers, plan as makePlan } from '../src/kit.js'
 import { applyInstallFilter } from './lab-filter.js'
 import { buildSite, carriesCode, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
 import { zipFiles } from '../src/zip.js'
 import { openInHax } from '../src/handoff.js'
+import { kitChoiceProblem, wizardStart } from '../src/wizard-start.js'
+import { missingNote } from '../src/kit-link.js'
+import { labMatches, searchText, shownText } from '../src/library-filter.js'
+import { filterControls, readFilter } from './library-ui.js'
 
 const $ = (sel) => document.querySelector(sel)
 // Where this Kit is published: the labs are embedded from here (see src/kit-links.js).
 const KIT_URL = new URL('./', location.href).href
-const state = { splitAi: false, step: 1, answers: { ...DEFAULT_ANSWERS, labs: labsForGoal(DEFAULT_ANSWERS.goal) }, preset: '', labsTouched: false }
+// Opened from an instructor's Kit link (#kit=..., src/kit-link.js), the wizard
+// shows the Kit's labs first. Without one, or with one it can't read, it
+// starts as it always has (src/wizard-start.js).
+// a Kit picks from every lab in the catalog (ALL_LAB_IDS)
+const START = wizardStart(location.hash, ALL_LAB_IDS)
+const KIT = START.kit
+const state = { splitAi: false, step: 1, answers: START.answers, preset: '', labsTouched: START.labsTouched }
 const TOTAL = 4
 
 // ---------------------------------------------------------------- DDD
@@ -126,6 +136,7 @@ function renderAdvice() {
 }
 
 function renderLabs() {
+  if (KIT) return renderKitLabs()
   // a group with its heading: the install filter hides it when it hides all its labs
   const group = (kind, heading, intro) => el('div', { 'data-lab-group': kind },
     el('h3', { text: heading }),
@@ -139,7 +150,7 @@ function renderLabs() {
   applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
 }
 
-function labRow(id) {
+function labRow(id, suggested = false) {
   const a = state.answers
   const info = LAB_INFO[id]
   const av = labAvailability(id, a)
@@ -153,6 +164,7 @@ function labRow(id) {
     el('label', { for: cid }, el('strong', { text: info.title })),
     el('p', { class: 'runs', id: `${cid}-runs`, text: `${info.summary} ${level}, about ${info.minutes} minutes.${builds}` }),
     needsRow(id, `${cid}-needs`),
+    suggested ? el('p', { class: 'suggested', text: 'Suggested by your instructor' }) : null,
     av.ok ? null : el('p', { class: 'why', id: whyId, text: `Not available: ${av.reason}` }))
 }
 
@@ -162,6 +174,113 @@ function needsRow(id, rowId) {
   return el('p', { class: 'needs', id: rowId },
     el('span', { class: `conn conn-${info.connection}`, text: CONNECTIONS[info.connection].label }),
     ` ${needsText(id)}`)
+}
+
+// ---------------------------------------------------------------- a Kit from an instructor
+// Only with a Kit link. The Kit is untrusted: its name is shown as quoted
+// plain text, and nothing here says HAX checked or approved it.
+const HAYSTACK = KIT ? new Map(KIT.more.map((id) => [id, searchText(id, LAB_INFO[id])])) : null
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+function renderKitBanner() {
+  const k = KIT
+  const box = el('section', { class: 'kit-banner', id: 'kit-banner', 'aria-labelledby': 'kit-banner-title' },
+    el('h2', { id: 'kit-banner-title', text: 'A Kit from your instructor' }),
+    el('p', { class: 'who', text: 'Made by an instructor — not checked by HAX.' }),
+    el('p', {}, 'Kit name: ', el('q', { class: 'kit-name', text: k.name })),
+    el('p', { text: k.labs.length
+      ? `${plural(k.labs.length, 'lab', 'labs')} in this Kit, ${k.suggested.length} suggested. In step 3 the suggested labs are ticked: untick any, and add more from the library.`
+      : 'None of the labs in this Kit are in this library. Pick labs from the library in step 3.' }),
+    k.missing.length ? el('p', { class: 'note', text: missingNote(k.missing) }) : null,
+    // the same address without the fragment, keeping its query (such as ?hax=local)
+    el('p', {}, el('a', { href: `${location.pathname}${location.search}`, text: 'Use the wizard without this Kit' })),
+    el('p', { id: 'kit-status', class: 'help', role: 'status', 'aria-live': 'polite' }))
+  $('#main').prepend(box)
+  $('.presets').hidden = true
+  $('#labs-help').textContent = 'Each lab says how it connects: in the page, a web tool in the page, or a program on your computer. Your instructor\'s suggested labs start ticked.'
+  $('#step3-filter').hidden = true
+}
+
+function renderUnreadableNote(why) {
+  $('#main').prepend(el('p', { class: 'note', id: 'kit-unreadable', text: `This Kit link could not be read, so the wizard shows its usual choices. ${why}` }))
+}
+
+let kitBuilt = false
+function renderKitLabs() {
+  if (!kitBuilt) {
+    kitBuilt = true
+    $('#labs').replaceChildren(
+      el('div', { class: 'pick-buttons' },
+        el('button', { type: 'button', class: 'secondary', id: 'select-all', 'aria-describedby': 'pick-status', text: 'Select all' }),
+        el('button', { type: 'button', class: 'secondary', id: 'clear-all', 'aria-describedby': 'pick-status', text: 'Clear' })),
+      el('p', { id: 'pick-status', class: 'help', role: 'status', 'aria-live': 'polite' }),
+      el('div', { 'data-kit-group': 'kit' },
+        el('h3', { text: 'This Kit\'s labs' }),
+        el('p', { class: 'help', text: 'Your instructor picked these, in this order.' }),
+        el('div', { class: 'labs', id: 'kit-labs' })),
+      el('div', { 'data-kit-group': 'more' },
+        el('h3', { text: 'Add more from the library' }),
+        el('p', { class: 'help', text: 'The rest of the library. Tick any you want.' }),
+        filterControls('more', 'more-labs', 'more-shown', applyMoreFilter),
+        el('p', { id: 'more-shown', class: 'help', role: 'status', 'aria-live': 'polite' }),
+        el('div', { class: 'labs', id: 'more-labs' })))
+    $('#select-all').addEventListener('click', () => pickAll(true))
+    $('#clear-all').addEventListener('click', () => pickAll(false))
+  }
+  const sug = new Set(KIT.suggested)
+  $('#kit-labs').replaceChildren(...(KIT.labs.length ? KIT.labs.map((id) => labRow(id, sug.has(id))) : [el('p', { class: 'help', text: 'None of this Kit\'s labs are in this library.' })]))
+  $('#more-labs').replaceChildren(...(KIT.more.length ? KIT.more.map((id) => labRow(id)) : [el('p', { class: 'help', text: 'Every lab in the library is in this Kit.' })]))
+  applyMoreFilter()
+}
+
+/** Show the library labs that pass the filter. A hidden lab that is ticked stays ticked. */
+function applyMoreFilter() {
+  const f = readFilter('more')
+  let shown = 0
+  let chosenHidden = 0
+  for (const row of $('#more-labs').querySelectorAll('[data-connection]')) {
+    const id = row.querySelector('input').value
+    const ok = labMatches(id, LAB_INFO[id], f, HAYSTACK.get(id))
+    row.hidden = !ok
+    if (ok) shown++
+    else if (row.querySelector('input:checked')) chosenHidden++
+  }
+  const text = KIT.more.length && !shown ? `No lab matches. ${shownText(0, KIT.more.length, chosenHidden)}` : shownText(shown, KIT.more.length, chosenHidden)
+  if ($('#more-shown').textContent !== text) $('#more-shown').textContent = text
+}
+
+/** Select all ticks every lab that is shown and can run here; Clear unticks every lab. */
+function pickAll(on) {
+  let n = 0
+  for (const box of $('#labs').querySelectorAll('input[name="labs"]')) {
+    if (box.disabled || (on && box.closest('[hidden]'))) continue
+    if (box.checked !== on) n++
+    box.checked = on
+  }
+  state.labsTouched = true
+  // the ticks are the whole choice: docker (an old answer set's flag) never adds a lab back
+  state.answers = normalizeAnswers({ ...state.answers, docker: false, labs: [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value) })
+  renderLabs()
+  const total = state.answers.labs.length
+  $('#pick-status').textContent = on ? `Ticked ${plural(n, 'more lab', 'more labs')}. ${plural(total, 'lab', 'labs')} chosen.` : 'Cleared: no labs chosen.'
+}
+
+/** After a build: the Kit stays, and the choices go back to its suggested labs. */
+function makeAnother() {
+  state.answers = normalizeAnswers({ ...state.answers, docker: false, labs: [...KIT.suggested], title: '' })
+  state.preset = ''
+  $('#title').value = ''
+  $('#again-row').hidden = true
+  setResult('', '')
+  renderLabs()
+  $('#pick-status').textContent = ''
+  go(1)
+  $('#kit-status').textContent = ''
+  setTimeout(() => { $('#kit-status').textContent = 'New site: your choices are back to the Kit\'s suggested labs. Name your next site, then go on.' }, 50)
+}
+
+function showAgain() {
+  if (KIT) $('#again-row').hidden = false
 }
 
 function renderSummary() {
@@ -204,6 +323,19 @@ function renderAll() {
 
 function go(step) {
   state.step = Math.max(1, Math.min(TOTAL, step))
+  // with a Kit, an empty choice would build the goal's labs (plan()): stop at step 3 and say so
+  const empty = KIT && state.step === TOTAL ? kitChoiceProblem(KIT, state.answers) : ''
+  if (empty) {
+    state.step = 3
+    renderStepper()
+    $('#pick-status').className = 'note'
+    $('#pick-status').textContent = ''
+    setTimeout(() => { $('#pick-status').textContent = empty }, 50)
+    const h = $('#s3')
+    if (h) h.focus()
+    return
+  }
+  if (KIT) $('#pick-status').className = 'help'
   if (state.step === TOTAL) {
     renderSummary()
     prepareSite()
@@ -242,12 +374,16 @@ $('#wizard').addEventListener('change', (e) => {
     state.labsTouched = true
     state.preset = ''
     a.labs = [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value)
+    // the ticks are the whole choice: unticking the real Splunk lab must not bring it back through docker
+    a.docker = false
+    if (KIT) $('#pick-status').textContent = ''
   } else if (t.id === 'target') {
     loadHax()
     return
   } else return
   state.answers = normalizeAnswers(a)
   if (t.name !== 'labs') renderLabs()
+  else if (KIT) applyMoreFilter()
   else applyInstallFilter($('#labs'), $('#only-browser').checked, $('#labs-shown'))
   if (t.name === 'ai' || t.name === 'splitAi' || t.name === 'aiPart') renderParts()
   if (t.name === 'os' || t.name === 'memoryGb' || t.name === 'ai' || t.name === 'appleSilicon' || t.name === 'aiPart' || t.name === 'splitAi') {
@@ -332,6 +468,7 @@ $('#open-hax').addEventListener('click', async () => {
   const res = await openInHax({ zip: site.zip, title: site.title, target: hax.target || $('#target').value, kitBase: KIT_URL, generator: { name: 'Cyber Kit Generator', url: KIT_URL }, customCode: carriesCode(site.plan) })
   if (res && res.ok) {
     setResult(`Your site "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
+    showAgain()
   } else {
     const code = (res && res.error) || 'import-failed'
     setResult(RESULTS[code] || `HAX reported: ${code}. Use the download instead.`, 'bad')
@@ -342,6 +479,7 @@ $('#download-site').addEventListener('click', () => {
   if (!built) prepareSite()
   download(built.zip, built.name)
   setResult(`Downloaded ${built.name}. In HAX, use "Import site" (or open it in browser.hax.cloud) to edit it.`, 'ok')
+  showAgain()
 })
 
 $('#download-config').addEventListener('click', () => {
@@ -355,5 +493,19 @@ $('#download-config').addEventListener('click', () => {
 // ?hax=local selects the local HAX (haxcms-browser) for testing.
 if (new URLSearchParams(location.search).get('hax') === 'local') $('#target').value = 'http://127.0.0.1:8080/haxcms-browser/'
 $('#as-exercises').checked = !state.answers.embedsOnly // starts from DEFAULT_LAB_OUTPUT (src/kit.js)
+if (KIT) {
+  renderKitBanner()
+  $('#again').addEventListener('click', makeAnother)
+  // the skip link moves focus without touching the address, so the Kit stays in it
+  $('.skip').addEventListener('click', (e) => {
+    e.preventDefault()
+    $('#main').focus()
+  })
+} else if (START.unreadable) renderUnreadableNote(START.unreadable)
+// the shown Kit always matches the address: a Kit link added, changed or removed reloads the page
+window.addEventListener('hashchange', (e) => {
+  const was = new URL(e.oldURL).hash
+  if (was.startsWith('#kit=') || location.hash.startsWith('#kit=')) location.reload()
+})
 renderAll()
 loadHax()

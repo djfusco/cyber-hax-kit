@@ -161,7 +161,11 @@ export function normalizeAnswers(input = {}) {
   memoryGb = Math.min(memoryGb, 4096)
   // `docker: true` (answer sets from before Phase 1) means the real Splunk lab
   const wanted = Array.isArray(a.labs) ? a.labs : []
-  const labs = LAB_IDS.filter((id) => wanted.includes(id) || (id === DOCKER_LAB_ID && a.docker === true))
+  // library: 'all' (only from an instructor's Kit link, src/wizard-start.js)
+  // lets the wizard build any lab in the catalog, the Lab Kit's too. Without
+  // it the wizard offers LAB_IDS, as it always has.
+  const all = a.library === 'all'
+  const labs = (all ? ALL_LAB_IDS : LAB_IDS).filter((id) => wanted.includes(id) || (id === DOCKER_LAB_ID && a.docker === true))
   const title = typeof a.title === 'string' ? a.title.replace(/\s+/g, ' ').trim().slice(0, 80) : ''
   return {
     goal: pick(a.goal, GOALS.map((g) => g.id), DEFAULT_ANSWERS.goal),
@@ -174,6 +178,7 @@ export function normalizeAnswers(input = {}) {
     aiParts: Object.fromEntries(AI_PARTS.map((part) => [part.id, pick(a.aiParts && a.aiParts[part.id], ['same', ...AI_CHOICES.map((c) => c.id)], 'same')])),
     title,
     embedsOnly: typeof a.embedsOnly === 'boolean' ? a.embedsOnly : DEFAULT_ANSWERS.embedsOnly,
+    ...(all ? { library: 'all' } : {}),
   }
 }
 
