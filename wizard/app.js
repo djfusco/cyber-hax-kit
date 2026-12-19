@@ -8,7 +8,7 @@
 // (src/handoff.js: Open in HAX, with the Kit and its lineage).
 
 import { AI, COST_MODEL, costEstimate } from '../src/data/facts.js'
-import { AI_CHOICES, AI_PARTS, CONNECTIONS, DEFAULT_ANSWERS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, labAvailability, labsForGoal, needsText, normalizeAnswers, plan as makePlan } from '../src/kit.js'
+import { AI_CHOICES, AI_PARTS, CONNECTIONS, DEFAULT_ANSWERS, ALL_LAB_IDS, DOCKER_LAB, GOALS, LAB_IDS, LAB_INFO, MEMORY_OPTIONS, OSES, PRESETS, aiAdvice, aiFor, labAvailability, labsForGoal, needsText, normalizeAnswers, plan as makePlan } from '../src/kit.js'
 import { applyInstallFilter } from './lab-filter.js'
 import { buildSite, carriesCode, siteName } from '../src/build-site.js'
 import { buildConfig } from '../src/build-config.js'
@@ -25,7 +25,8 @@ const KIT_URL = new URL('./', location.href).href
 // Opened from an instructor's Kit link (#kit=..., src/kit-link.js), the wizard
 // shows the Kit's labs first. Without one, or with one it can't read, it
 // starts as it always has (src/wizard-start.js).
-const START = wizardStart(location.hash, LAB_IDS)
+// a Kit picks from every lab in the catalog (ALL_LAB_IDS)
+const START = wizardStart(location.hash, ALL_LAB_IDS)
 const KIT = START.kit
 const state = { splitAi: false, step: 1, answers: START.answers, preset: '', labsTouched: START.labsTouched }
 const TOTAL = 4

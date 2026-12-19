@@ -5,7 +5,7 @@
 // page sends nothing anywhere, stores nothing, and loads only HAX's design
 // tokens. Every text is set with textContent.
 
-import { CONNECTIONS, LAB_IDS, LAB_INFO, needsText } from '../src/kit.js'
+import { ALL_LAB_IDS, CONNECTIONS, LAB_INFO, needsText } from '../src/kit.js'
 import { KIT_LABS_MAX, missingNote, kitLink, kitNameProblem, kitProblems, readKitFragment, resolveKit } from '../src/kit-link.js'
 import { labMatches, searchText, shownText } from '../src/library-filter.js'
 import { el, filterControls, readFilter } from '../wizard/library-ui.js'
@@ -13,7 +13,8 @@ import { el, filterControls, readFilter } from '../wizard/library-ui.js'
 const $ = (s) => document.querySelector(s)
 // the student wizard: the Cyber Kit Generator, one folder up
 const WIZARD_URL = new URL('../', location.href).href
-const HAYSTACK = new Map(LAB_IDS.map((id) => [id, searchText(id, LAB_INFO[id])]))
+// the library: every lab in the catalog, the Lab Kit's too
+const HAYSTACK = new Map(ALL_LAB_IDS.map((id) => [id, searchText(id, LAB_INFO[id])]))
 const cap = (s) => `${s[0].toUpperCase()}${s.slice(1)}`
 
 // the Kit being made: labs in the Kit's order, and which are suggested
@@ -38,7 +39,7 @@ function libraryRow(id, chosen) {
 
 function renderLibrary() {
   const chosen = new Set(kit.labs)
-  $('#library').replaceChildren(...LAB_IDS.map((id) => libraryRow(id, chosen)))
+  $('#library').replaceChildren(...ALL_LAB_IDS.map((id) => libraryRow(id, chosen)))
   applyFilter()
 }
 
@@ -54,7 +55,7 @@ function applyFilter() {
     if (ok) shown++
     else if (chosen.has(id)) chosenHidden++
   }
-  const text = shown ? shownText(shown, LAB_IDS.length, chosenHidden) : `No lab matches. ${shownText(0, LAB_IDS.length, chosenHidden)}`
+  const text = shown ? shownText(shown, ALL_LAB_IDS.length, chosenHidden) : `No lab matches. ${shownText(0, ALL_LAB_IDS.length, chosenHidden)}`
   if ($('#library-shown').textContent !== text) $('#library-shown').textContent = text
 }
 
@@ -202,7 +203,7 @@ $('#s-kit').setAttribute('tabindex', '-1')
 {
   const read = readKitFragment(location.hash)
   if (read.kit) {
-    const r = resolveKit(read.kit, LAB_IDS)
+    const r = resolveKit(read.kit, ALL_LAB_IDS)
     $('#kit-name').value = read.kit.name
     kit.labs = r.labs
     kit.suggested = new Set(r.suggested)

@@ -45,8 +45,10 @@ labs without a Kit. The Kit's name and link are not in it.
   Anyone who has the link can read the Kit.
 - It is not a kit-schema Kit: it has no supplier, signature or trust, and
   nobody checks it. The wizard treats every link as untrusted input.
-- The library is the Cyber Kit Generator's. Labs only the Cybersecurity Lab
-  Kit offers (`kits:` in lab.yaml) are not in it.
+- The library is every lab in the catalog, including the labs the
+  Cybersecurity Lab Kit offers (`kits:` in lab.yaml). The wizard builds any of
+  them when a Kit picks it, with the same lab page the Lab Kit uses. Without a
+  Kit link, each Kit still offers only its own labs.
 
 ## The link format
 

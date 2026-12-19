@@ -197,10 +197,10 @@ async function unchanged(width, scheme) {
 async function missing(link) {
   const token = link.split('#kit=')[1]
   const kit = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'))
-  kit.l.push('gone-lab', 'spotting-phishing')
+  kit.l.push('gone-lab', 'gone-too')
   const page = await open(`${KIT}#kit=${Buffer.from(JSON.stringify(kit)).toString('base64url')}`, 390, 'light')
   const note = await page.$eval('#kit-banner .note', (e) => e.textContent)
-  check('Wizard: labs not in the library are skipped, with a note naming them', /2 labs in this Kit are not in this library, so they were skipped: gone-lab, spotting-phishing\./.test(note), note)
+  check('Wizard: labs not in the library are skipped, with a note naming them', /2 labs in this Kit are not in this library, so they were skipped: gone-lab, gone-too\./.test(note), note)
   // ?hax=local is kept on the way out of the Kit
   const local = await open(`${KIT}?hax=local#kit=${Buffer.from(JSON.stringify(kit)).toString('base64url')}`, 390, 'light')
   const out = await local.$eval('#kit-banner a', (a) => a.href)

@@ -12,7 +12,7 @@ import fc from 'fast-check'
 import { KIT_FIELDS, KIT_LABS_MAX, KIT_NAME_MAX, KIT_TOKEN_MAX, missingNote, decodeKit, encodeKit, kitLink, kitProblems, readKitFragment, resolveKit } from '../src/kit-link.js'
 import { filterLabs, labMatches, normalizeFilter, searchText, shownText } from '../src/library-filter.js'
 import { kitChoiceProblem, wizardStart } from '../src/wizard-start.js'
-import { ALL_LAB_IDS, DEFAULT_ANSWERS, LAB_IDS, LAB_INFO, labsForGoal, plan } from '../src/kit.js'
+import { ALL_LAB_IDS, DEFAULT_ANSWERS, LAB_IDS, LAB_INFO, labsForGoal, normalizeAnswers, plan } from '../src/kit.js'
 import { buildSite } from '../src/build-site.js'
 import { zipFiles } from '../src/zip.js'
 import { CATALOG } from '../src/data/catalog.js'
@@ -241,13 +241,50 @@ test('a Kit never looks certified, and borrows no kit-schema names', () => {
 
 test('missing labs are skipped and listed; the Kit keeps its order', () => {
   const kit = { name: 'K', labs: ['suspicious-account', 'gone-lab', 'log-reading', 'another-gone'], suggested: ['gone-lab', 'log-reading'] }
-  const r = resolveKit(kit, LAB_IDS)
+  const r = resolveKit(kit, ALL_LAB_IDS)
   assert.deepEqual(r.labs, ['suspicious-account', 'log-reading'])
   assert.deepEqual(r.suggested, ['log-reading'])
   assert.deepEqual(r.missing, ['gone-lab', 'another-gone'])
-  assert.deepEqual(r.more, LAB_IDS.filter((id) => !['suspicious-account', 'log-reading'].includes(id)))
-  // a lab only the Cybersecurity Lab Kit offers is not in the wizard's library
-  assert.deepEqual(resolveKit({ name: 'K', labs: ['spotting-phishing'], suggested: [] }, LAB_IDS).missing, ['spotting-phishing'])
+  assert.deepEqual(r.more, ALL_LAB_IDS.filter((id) => !['suspicious-account', 'log-reading'].includes(id)))
+  // a Kit picks from the whole catalog: the Lab Kit's own labs are in it too
+  assert.deepEqual(resolveKit({ name: 'K', labs: ['spotting-phishing'], suggested: [] }, ALL_LAB_IDS).missing, [])
+})
+
+test('a Kit can hold any lab in the catalog, and the wizard builds its page', () => {
+  const lkOnly = ALL_LAB_IDS.filter((id) => !LAB_IDS.includes(id))
+  assert.deepEqual(lkOnly.sort(), ['incident-response-tabletop', 'passwords-and-hashing', 'spotting-phishing'])
+  const kit = { name: 'Every lab', labs: [...ALL_LAB_IDS].reverse(), suggested: [...ALL_LAB_IDS] }
+  const s = wizardStart(`#kit=${encodeKit(kit)}`)
+  assert.deepEqual(s.kit.missing, [])
+  assert.deepEqual(s.kit.labs, kit.labs)
+  assert.equal(s.answers.library, 'all')
+  for (const embedsOnly of [true, false]) {
+    const { plan: p, siteJson, files } = buildSite({ ...s.answers, memoryGb: 128, embedsOnly }, { siteId: 'all', now: 1, kitUrl: WIZARD })
+    assert.deepEqual([...p.labs].sort(), [...ALL_LAB_IDS].sort())
+    for (const id of lkOnly) {
+      const item = siteJson.items.find((i) => i.slug === `skills/${id}`)
+      assert.ok(item, `${id} has a page`)
+      const html = files[item.location]
+      assert.ok(typeof html === 'string' && html.length > 200, id)
+      // the same labPage the Lab Kit uses: the runner embed, or the exercise
+      if (embedsOnly) assert.ok(html.includes(`labs/runner/?lab=${id}`), `${id} embeds the runner`)
+    }
+  }
+  // the library choice only comes from a Kit: normalised answers without one are as before
+  assert.ok(!Object.hasOwn(normalizeAnswers({ labs: ['spotting-phishing'] }), 'library'))
+  assert.deepEqual(normalizeAnswers({ labs: ['spotting-phishing', 'log-reading'] }).labs, ['log-reading'])
+  assert.deepEqual(normalizeAnswers({ library: 'all', labs: ['spotting-phishing', 'log-reading'] }).labs, ['log-reading', 'spotting-phishing'])
+  assert.ok(!Object.hasOwn(normalizeAnswers({ library: 'some', labs: [] }), 'library'))
+})
+
+test('100 fake labs alongside the real catalog: the Kit keeps its order, the rest follows', () => {
+  const library = [...ALL_LAB_IDS, ...FAKE_IDS]
+  const labs = [FAKE_IDS[99], 'spotting-phishing', FAKE_IDS[0], 'log-reading', 'gone-lab']
+  const r = resolveKit({ name: 'K', labs, suggested: ['spotting-phishing', 'gone-lab'] }, library)
+  assert.deepEqual(r.labs, labs.slice(0, 4))
+  assert.deepEqual(r.suggested, ['spotting-phishing'])
+  assert.deepEqual(r.missing, ['gone-lab'])
+  assert.equal(r.more.length, library.length - 4)
 })
 
 test('100 labs: the Kit first in its order, then the rest of the library, nothing twice', () => {

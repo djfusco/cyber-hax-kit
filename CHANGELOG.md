@@ -7,6 +7,11 @@
     whole library, filter (how it connects, kind, nothing to install,
     search), pick labs, mark some as suggested, put them in order, name the
     Kit and **Copy link** (with a live-region confirmation).
+  - **The library is the whole catalog** (`ALL_LAB_IDS`): Make a Kit and the
+    wizard opened from a Kit link offer every lab, the Lab Kit's own
+    (spotting-phishing, passwords-and-hashing, incident-response-tabletop)
+    too. The wizard builds their pages with the same `labPage` the Lab Kit
+    uses. Without a Kit link, each Kit offers exactly what it did.
   - **The Kit lives only in the link's fragment**, `#kit=` + base64url of
     `{v:1, n, l, s}` (`src/kit-link.js`). No server, account, storage or
     tracking. Every read is untrusted: a 12,000-character cap before
