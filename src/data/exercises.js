@@ -128,6 +128,39 @@ export const EXERCISES = {
       }
     ]
   },
+  "real-splunk-lab": {
+    "html": "<cyber-lab lab-id=\"real-splunk-lab\">\n  <h3 slot=\"title\">Search the real Splunk on your laptop</h3>\n  <cyber-lab-goal goal-id=\"failed_attempts\" match=\"sha256:7413cb11f7188ec408d8dcbc53dc367eb77a5f33a94a92e3979d470f1d3f7155\" match-lab=\"real-splunk-lab\" prompt=\"How many failed passwords did the attacker&#39;s address send, in the whole week?\">How hard the attacker guessed</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"second_target\" match=\"sha256:e37402cbdc965ae6c8226b5e27d2b3dc3322c6f5bbb32b1ab04495596b77edc9\" match-lab=\"real-splunk-lab\" prompt=\"After m.okafor, which account did the attacker try most often?\">Who else was targeted</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"outbound_connections\" match=\"sha256:5e539590fc215a190b3e9abb79ec49618901c9fb8beedff089c8deed44e02e3d\" match-lab=\"real-splunk-lab\" prompt=\"After signing in to one server, the attacker moved on to a second. How many firewall connections did that server open to the outside address it sent the most data to?\">How often the second server called out</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"first_download_bytes\" match=\"sha256:1273d72b6b46c35a754fc30082dac74735afa39a46f69b4976c20e2c2c8f9ccf\" match-lab=\"real-splunk-lab\" prompt=\"Before its largest transfer, that server downloaded a file from the same address. How many bytes came in (bytes_in) on that first connection?\">The download before the transfer</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: How hard the attacker guessed</summary><p>Search index=cyberlab sourcetype=linux_secure action=failure with All time, and count the events by src.</p></details>\n  <details slot=\"hint\"><summary>Hint: Who else was targeted</summary><p>Count the same failures by user, for the attacker&#39;s address only.</p></details>\n  <details slot=\"hint\"><summary>Hint: How often the second server called out</summary><p>Search index=cyberlab sourcetype=&quot;cyberlab:firewall&quot; direction=outbound with that server&#39;s address as src_ip (where the first server connected to on port 22), sort by bytes_out to find the destination, then count the events to it. The biggest transfer of the whole network is a backup, not this.</p></details>\n  <details slot=\"hint\"><summary>Hint: The download before the transfer</summary><p>Sort those firewall events by _time. The first one comes a few minutes before the largest; read its bytes_in.</p></details>\n</cyber-lab>\n",
+    "lineage": [
+      {
+        "title": "local-ai-cyberlab: Splunk, the MCP server and Open WebUI in Docker",
+        "source": "https://github.com/djfusco/local-ai-cyberlab/tree/1e441d8f11df04dbd25cfe338385089db4bda32e",
+        "date": "2026-11-30",
+        "author": {
+          "name": "djfusco",
+          "url": "https://github.com/djfusco"
+        },
+        "license": {
+          "id": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        },
+        "modified": false
+      },
+      {
+        "title": "Search the real Splunk on your laptop",
+        "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/real-splunk-lab/exercise.html",
+        "author": {
+          "name": "djfusco",
+          "url": "https://github.com/djfusco"
+        },
+        "license": {
+          "id": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        },
+        "date": "2026-12-17",
+        "modified": true
+      }
+    ]
+  },
   "spotting-phishing": {
     "html": "<cyber-lab lab-id=\"spotting-phishing\">\n  <h3 slot=\"title\">Spotting phishing</h3>\n  <cyber-lab-goal goal-id=\"lookalike_domain\" match=\"sha256:7b6b831c2785c04caf4f611f3838e0e996992d26affd3dc372ffc270616a838e sha256:c456effd585ae16cad94fbeca7a29b8d4915c87ed465775a67c2faa52156fe83\" match-lab=\"spotting-phishing\" prompt=\"Email B looks like it is from the college. Which domain does it really come from?\">The look-alike sender</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"real_link\" match=\"sha256:6eb311b9e9cc2e08b8d3514b42a3b11a6ca1e5d9f2397c8c8786cd92b1decf60 sha256:0f606e9d567e89d23823812c6d490ec23fa4c0b166d1bd90cd92b36a72c3f657 sha256:08d3ab35ddd33598b3fa925fbb0d85037b054744faeaf9d40e9edb07ca08e3f1\" match-lab=\"spotting-phishing\" prompt=\"Which domain does Email B&#39;s button really take you to?\">Where the button really goes</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"reply_to\" match=\"sha256:c226506f12f567a8928619b8327b9e9b8b2407defcb64a8b51b391763be2f1fe\" match-lab=\"spotting-phishing\" prompt=\"If you reply to Email C, which address gets your reply?\">Where a reply would go</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"genuine\" match=\"sha256:ff4e8dddf4cb1c28fc2638a28c9c65b211c0d6b3842d1b977fc42303aa25235d sha256:cc4bc5d168eb62a8aa4abda85fd4ec83a3a0b93ea3e074c73b9bd9e74bfbab06 sha256:29ff1f28585d997d23331c42ef94fbc900b8429309d93e362588da009297c5b5 sha256:5ef68bc96ea3c13bcb0ae6cfa8392208f62412b45c36985c0d97cd8c18fdb5fd sha256:0f23772261ee441c385ccaa0d3a6cf399b128b36be91efe7d8fc34ce567d8f71 sha256:3edab58a6e992a2957bc440be09127ee9c8ff7718a219fdb1fc7ea5eb3181731 sha256:46e8f1e713c295d6b64dbb517385488550830a333cb663992aa6efac5772473b sha256:cbf7455a0eb53449fee50f077472200067f41af819f90398ca478e0d7d259059 sha256:9e53250540d75559fe92d555e6c99d033f9cd9626ddf95498ba2c9487314335b\" match-lab=\"spotting-phishing\" prompt=\"Two of the four emails are genuine. Type their letters, for example X and Y.\">The genuine emails</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: The look-alike sender</summary><p>Read the sender&#39;s address one character at a time, and compare it with the college&#39;s own address in Email A.</p></details>\n  <details slot=\"hint\"><summary>Hint: Where the button really goes</summary><p>The words on a button can say anything. Look at the address shown when you hover over it.</p></details>\n  <details slot=\"hint\"><summary>Hint: Where a reply would go</summary><p>Look at the lines above the subject. Is there one besides From?</p></details>\n  <details slot=\"hint\"><summary>Hint: The genuine emails</summary><p>A genuine email comes from the real domain, asks for nothing secret, and does not rush you.</p></details>\n</cyber-lab>\n",
     "lineage": [
@@ -143,6 +176,25 @@ export const EXERCISES = {
           "url": "https://www.apache.org/licenses/LICENSE-2.0"
         },
         "date": "2026-12-16",
+        "modified": false
+      }
+    ]
+  },
+  "tcp-handshake-wireshark": {
+    "html": "<cyber-lab lab-id=\"tcp-handshake-wireshark\">\n  <h3 slot=\"title\">Recognize a TCP handshake in Wireshark</h3>\n  <cyber-lab-goal goal-id=\"open-capture\" match=\"sha256:1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02\" match-lab=\"tcp-handshake-wireshark\" prompt=\"How many packets are in the capture?\">Open the capture and count its packets</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"syn-ack-packet\" match=\"sha256:6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974\" match-lab=\"tcp-handshake-wireshark\" prompt=\"Which packet number (the No. column) is the SYN-ACK?\">Find the server&#39;s reply</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"client-port\" match=\"sha256:2a23857ad34ce78ebf93041c32ef627d77c98487299b0a7d70f534f75a0e6413\" match-lab=\"tcp-handshake-wireshark\" prompt=\"Which source port did the client use?\">The client&#39;s source port</cyber-lab-goal>\n  <cyber-lab-goal goal-id=\"server-address\" match=\"sha256:770681771b4c35839256c5885c0ddb5f12d13cef04d3bd716afec8e03bb4f32c\" match-lab=\"tcp-handshake-wireshark\" prompt=\"What is the server&#39;s IP address?\">The server&#39;s address</cyber-lab-goal>\n  <details slot=\"hint\"><summary>Hint: Open the capture and count its packets</summary><p>Wireshark numbers every packet in the No. column of the packet list, at the top of the window.</p></details>\n  <details slot=\"hint\"><summary>Hint: Find the server&#39;s reply</summary><p>Read the Info column. The client asks first with SYN; the server answers with SYN and ACK together.</p></details>\n  <details slot=\"hint\"><summary>Hint: The client&#39;s source port</summary><p>The client is the side that sends the first SYN. Its port is the Src Port in that packet&#39;s Info, or under Transmission Control Protocol in the details.</p></details>\n  <details slot=\"hint\"><summary>Hint: The server&#39;s address</summary><p>The server is the side that answers. Look at the Source column of the SYN-ACK.</p></details>\n</cyber-lab>\n",
+    "lineage": [
+      {
+        "title": "Recognize a TCP handshake in Wireshark",
+        "source": "https://github.com/djfusco/cyber-hax-kit/tree/main/catalog/skills/tcp-handshake-wireshark/exercise.html",
+        "author": {
+          "name": "djfusco",
+          "url": "https://github.com/djfusco"
+        },
+        "license": {
+          "id": "Apache-2.0",
+          "url": "https://www.apache.org/licenses/LICENSE-2.0"
+        },
+        "date": "2026-12-17",
         "modified": false
       }
     ]

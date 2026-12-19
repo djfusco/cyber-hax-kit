@@ -1,0 +1,14 @@
+{
+  "note": "Wrong answers are rejected.",
+  "evidence": {
+    "answers": {
+      "open-capture": "5",
+      "syn-ack-packet": "1",
+      "client-port": "80",
+      "server-address": "198.51.100.7"
+    }
+  },
+  "expect": {
+    "not_met": ["open-capture", "syn-ack-packet", "client-port", "server-address"]
+  }
+}

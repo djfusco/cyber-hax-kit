@@ -7,6 +7,12 @@ summary: "Crack a leaked password hash with a wordlist, tell hash types apart by
 level: intermediate
 minutes: 30
 tool: cyberchef
+# the library entry (docs/adding-a-lab.md)
+connection: window
+needs: []
+version: 1
+author: djfusco
+license: Apache-2.0
 pass_score: 100
 builds_on: []
 pages: builtin:passwords

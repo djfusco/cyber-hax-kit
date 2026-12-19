@@ -1,0 +1,14 @@
+{
+  "note": "Wrong answers are rejected: what the short log extract shows is not what the full week in Splunk shows.",
+  "evidence": {
+    "answers": {
+      "failed_attempts": "2",
+      "second_target": "admin",
+      "outbound_connections": "1",
+      "first_download_bytes": "48200000"
+    }
+  },
+  "expect": {
+    "not_met": ["failed_attempts", "second_target", "outbound_connections", "first_download_bytes"]
+  }
+}

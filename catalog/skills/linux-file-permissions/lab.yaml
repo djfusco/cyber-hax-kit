@@ -7,6 +7,14 @@ summary: Create a folder and a file in the terminal, and make the file readable 
 level: beginner
 minutes: 15
 tool: terminal
+# the library entry (docs/adding-a-lab.md)
+connection: window
+needs:
+  - "A laptop or desktop browser: the Linux computer runs inside the page"
+  - "Optional: AI hints, from Ollama on your computer or your own OpenRouter key"
+version: 1
+author: djfusco
+license: Apache-2.0
 ai_part: terminal
 pass_score: 100
 builds_on: []

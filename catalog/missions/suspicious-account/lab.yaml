@@ -8,6 +8,13 @@ summary: An overnight alert on a company account. Investigate about 10,000 log e
 level: intermediate
 minutes: 60
 tool: soc
+# the library entry (docs/adding-a-lab.md)
+connection: window
+needs:
+  - "Optional: an AI analyst, from Ollama on your computer or your own OpenRouter key"
+version: 1
+author: djfusco
+license: Apache-2.0
 ai_part: soc
 dataset: suspicious-account
 builds_on: [log-reading]

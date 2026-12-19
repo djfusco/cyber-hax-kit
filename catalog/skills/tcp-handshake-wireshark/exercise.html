@@ -1,0 +1,11 @@
+<cyber-lab lab-id="tcp-handshake-wireshark">
+  <h3 slot="title">Recognize a TCP handshake in Wireshark</h3>
+  <cyber-lab-goal goal-id="open-capture" match="sha256:1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02" match-lab="tcp-handshake-wireshark" prompt="How many packets are in the capture?">Open the capture and count its packets</cyber-lab-goal>
+  <cyber-lab-goal goal-id="syn-ack-packet" match="sha256:6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974" match-lab="tcp-handshake-wireshark" prompt="Which packet number (the No. column) is the SYN-ACK?">Find the server&#39;s reply</cyber-lab-goal>
+  <cyber-lab-goal goal-id="client-port" match="sha256:2a23857ad34ce78ebf93041c32ef627d77c98487299b0a7d70f534f75a0e6413" match-lab="tcp-handshake-wireshark" prompt="Which source port did the client use?">The client&#39;s source port</cyber-lab-goal>
+  <cyber-lab-goal goal-id="server-address" match="sha256:770681771b4c35839256c5885c0ddb5f12d13cef04d3bd716afec8e03bb4f32c" match-lab="tcp-handshake-wireshark" prompt="What is the server&#39;s IP address?">The server&#39;s address</cyber-lab-goal>
+  <details slot="hint"><summary>Hint: Open the capture and count its packets</summary><p>Wireshark numbers every packet in the No. column of the packet list, at the top of the window.</p></details>
+  <details slot="hint"><summary>Hint: Find the server&#39;s reply</summary><p>Read the Info column. The client asks first with SYN; the server answers with SYN and ACK together.</p></details>
+  <details slot="hint"><summary>Hint: The client&#39;s source port</summary><p>The client is the side that sends the first SYN. Its port is the Src Port in that packet&#39;s Info, or under Transmission Control Protocol in the details.</p></details>
+  <details slot="hint"><summary>Hint: The server&#39;s address</summary><p>The server is the side that answers. Look at the Source column of the SYN-ACK.</p></details>
+</cyber-lab>

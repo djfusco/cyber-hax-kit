@@ -9,6 +9,11 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 30,
     "tool": "cyberchef",
+    "connection": "window",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:crypto-basics",
@@ -126,6 +131,14 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 30,
     "tool": "terminal",
+    "connection": "window",
+    "needs": [
+      "A laptop or desktop browser: the Linux computer runs inside the page",
+      "Optional: AI hints, from Ollama on your computer or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "ai_part": "terminal",
     "pass_score": 100,
     "builds_on": [],
@@ -231,6 +244,11 @@ export const CATALOG = [
     "level": "advanced",
     "minutes": 45,
     "tool": "none",
+    "connection": "page",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:tabletop",
@@ -331,6 +349,14 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 15,
     "tool": "terminal",
+    "connection": "window",
+    "needs": [
+      "A laptop or desktop browser: the Linux computer runs inside the page",
+      "Optional: AI hints, from Ollama on your computer or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "ai_part": "terminal",
     "pass_score": 100,
     "builds_on": [],
@@ -414,6 +440,11 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 30,
     "tool": "none",
+    "connection": "page",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:log-reading",
@@ -500,6 +531,11 @@ export const CATALOG = [
     "level": "intermediate",
     "minutes": 30,
     "tool": "cyberchef",
+    "connection": "window",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:passwords",
@@ -584,6 +620,106 @@ export const CATALOG = [
     }
   },
   {
+    "id": "real-splunk-lab",
+    "kind": "skill",
+    "order": 70,
+    "title": "Search the real Splunk on your laptop",
+    "summary": "Run Splunk, an MCP server and an AI analyst in Docker on your own computer, load the suspicious-account logs, and find the attack with real Splunk searches.",
+    "level": "advanced",
+    "minutes": 120,
+    "tool": "none",
+    "connection": "program",
+    "needs": [
+      "Docker Desktop, free for personal and education use",
+      "A Mac with Apple Silicon and at least 16 GB of memory (only macOS is tested so far)",
+      "About 20 GB of free disk space",
+      "An AI: Ollama on your computer, or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:real-splunk",
+    "topics": [
+      "soc",
+      "splunk",
+      "incident-response"
+    ],
+    "kits": [
+      "cyber-kit-generator"
+    ],
+    "instructions": "Set up the lab with the Real Splunk lab pages, load the practice data, then search it in Splunk Web or ask the AI analyst in Open WebUI. Answer each question below from your searches: the answers are counts and values that only the full week of logs in Splunk shows. Your answers are checked here and saved to your progress.\n",
+    "goals": [
+      {
+        "id": "failed_attempts",
+        "title": "How hard the attacker guessed",
+        "demonstration": "The learner counted the failed passwords from the attacker's address in Splunk.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "How many failed passwords did the attacker's address send, in the whole week?",
+        "answer_sha256": [
+          "7413cb11f7188ec408d8dcbc53dc367eb77a5f33a94a92e3979d470f1d3f7155"
+        ]
+      },
+      {
+        "id": "second_target",
+        "title": "Who else was targeted",
+        "demonstration": "The learner found the account the attacker tried most often after the victim's.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "After m.okafor, which account did the attacker try most often?",
+        "answer_sha256": [
+          "e37402cbdc965ae6c8226b5e27d2b3dc3322c6f5bbb32b1ab04495596b77edc9"
+        ]
+      },
+      {
+        "id": "outbound_connections",
+        "title": "How often the second server called out",
+        "demonstration": "The learner found the server the attacker moved to, where it sent the most data, and counted its connections there.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "After signing in to one server, the attacker moved on to a second. How many firewall connections did that server open to the outside address it sent the most data to?",
+        "answer_sha256": [
+          "5e539590fc215a190b3e9abb79ec49618901c9fb8beedff089c8deed44e02e3d"
+        ]
+      },
+      {
+        "id": "first_download_bytes",
+        "title": "The download before the transfer",
+        "demonstration": "The learner read bytes_in of the first connection to that address, before the large transfer.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Before its largest transfer, that server downloaded a file from the same address. How many bytes came in (bytes_in) on that first connection?",
+        "answer_sha256": [
+          "1273d72b6b46c35a754fc30082dac74735afa39a46f69b4976c20e2c2c8f9ccf"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "failed_attempts",
+        "text": "Search index=cyberlab sourcetype=linux_secure action=failure with All time, and count the events by src."
+      },
+      {
+        "goal": "second_target",
+        "text": "Count the same failures by user, for the attacker's address only."
+      },
+      {
+        "goal": "outbound_connections",
+        "text": "Search index=cyberlab sourcetype=\"cyberlab:firewall\" direction=outbound with that server's address as src_ip (where the first server connected to on port 22), sort by bytes_out to find the destination, then count the events to it. The biggest transfer of the whole network is a backup, not this."
+      },
+      {
+        "goal": "first_download_bytes",
+        "text": "Sort those firewall events by _time. The first one comes a few minutes before the largest; read its bytes_in."
+      }
+    ],
+    "mentor": {
+      "help_level": 1,
+      "reveal_answer": false
+    }
+  },
+  {
     "id": "spotting-phishing",
     "kind": "skill",
     "order": 35,
@@ -592,6 +728,11 @@ export const CATALOG = [
     "level": "beginner",
     "minutes": 25,
     "tool": "none",
+    "connection": "page",
+    "needs": [],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "pass_score": 100,
     "builds_on": [],
     "pages": "builtin:phishing",
@@ -684,6 +825,100 @@ export const CATALOG = [
     }
   },
   {
+    "id": "tcp-handshake-wireshark",
+    "kind": "skill",
+    "order": 60,
+    "title": "Recognize a TCP handshake in Wireshark",
+    "summary": "Open a small network capture in Wireshark and read the handshake that starts every TCP connection.",
+    "level": "beginner",
+    "minutes": 20,
+    "tool": "none",
+    "connection": "program",
+    "needs": [
+      "Wireshark, free from wireshark.org (Windows, macOS or Linux)",
+      "A computer where you may install programs"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
+    "pass_score": 100,
+    "builds_on": [],
+    "pages": "builtin:tcp-handshake",
+    "topics": [
+      "network",
+      "packets"
+    ],
+    "instructions": "Download the capture file from this lab's page and open it in Wireshark. Read the packet list, then answer each question below. Your answers are checked here and saved to your progress.\n",
+    "goals": [
+      {
+        "id": "open-capture",
+        "title": "Open the capture and count its packets",
+        "demonstration": "The learner opened the capture in Wireshark and typed how many packets it holds.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "How many packets are in the capture?",
+        "answer_sha256": [
+          "1176b25e2beb3720ccbe234630bfb4e578aab6b1000deb7b8eff4f22abd54f02"
+        ]
+      },
+      {
+        "id": "syn-ack-packet",
+        "title": "Find the server's reply",
+        "demonstration": "The learner typed the packet number (the No. column) of the SYN-ACK.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which packet number (the No. column) is the SYN-ACK?",
+        "answer_sha256": [
+          "6c68f2ff7f86db45782b3187dbfc773034a37eb0e9fb69b6472ec713d57da974"
+        ]
+      },
+      {
+        "id": "client-port",
+        "title": "The client's source port",
+        "demonstration": "The learner typed the source port the client used.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "Which source port did the client use?",
+        "answer_sha256": [
+          "2a23857ad34ce78ebf93041c32ef627d77c98487299b0a7d70f534f75a0e6413"
+        ]
+      },
+      {
+        "id": "server-address",
+        "title": "The server's address",
+        "demonstration": "The learner typed the IP address of the server.",
+        "weight": 25,
+        "evidence": "answer",
+        "prompt": "What is the server's IP address?",
+        "answer_sha256": [
+          "770681771b4c35839256c5885c0ddb5f12d13cef04d3bd716afec8e03bb4f32c"
+        ]
+      }
+    ],
+    "hints": [
+      {
+        "goal": "open-capture",
+        "text": "Wireshark numbers every packet in the No. column of the packet list, at the top of the window."
+      },
+      {
+        "goal": "syn-ack-packet",
+        "text": "Read the Info column. The client asks first with SYN; the server answers with SYN and ACK together."
+      },
+      {
+        "goal": "client-port",
+        "text": "The client is the side that sends the first SYN. Its port is the Src Port in that packet's Info, or under Transmission Control Protocol in the details."
+      },
+      {
+        "goal": "server-address",
+        "text": "The server is the side that answers. Look at the Source column of the SYN-ACK."
+      }
+    ],
+    "mentor": {
+      "help_level": 2,
+      "reveal_answer": false
+    }
+  },
+  {
     "id": "suspicious-account",
     "kind": "mission",
     "order": 10,
@@ -692,6 +927,13 @@ export const CATALOG = [
     "level": "intermediate",
     "minutes": 60,
     "tool": "soc",
+    "connection": "window",
+    "needs": [
+      "Optional: an AI analyst, from Ollama on your computer or your own OpenRouter key"
+    ],
+    "version": 1,
+    "author": "djfusco",
+    "license": "Apache-2.0",
     "ai_part": "soc",
     "dataset": "suspicious-account",
     "builds_on": [

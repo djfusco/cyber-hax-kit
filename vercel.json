@@ -27,6 +27,13 @@
       ]
     },
     {
+      "source": "/labs/programs/(.*)\\.pcap",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.tcpdump.pcap" },
+        { "key": "Content-Disposition", "value": "attachment" }
+      ]
+    },
+    {
       "source": "/labs/(.*)",
       "headers": [
         { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },

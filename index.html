@@ -80,13 +80,14 @@
 
       <section class="step" data-step="3" aria-labelledby="s3" hidden>
         <h2 id="s3" tabindex="-1">Pick your skills and missions</h2>
+        <div class="filter">
+          <label class="opt"><input type="checkbox" id="only-browser" name="onlyBrowser" aria-controls="labs" aria-describedby="labs-shown"> Nothing to install: show only labs that run in the browser</label>
+          <p id="labs-shown" class="help" role="status" aria-live="polite"></p>
+        </div>
         <fieldset>
           <legend>Skills and missions (choose any number)</legend>
+          <p class="help">Each lab says how it connects: in the page, a web tool in the page, or a program on your computer. Labs that need a program are never chosen for you.</p>
           <div class="labs" id="labs"></div>
-        </fieldset>
-        <fieldset>
-          <legend>Optional: the real Splunk lab (advanced)</legend>
-          <div class="labs" id="docker-opt"></div>
         </fieldset>
       </section>
 

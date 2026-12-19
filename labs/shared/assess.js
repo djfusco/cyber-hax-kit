@@ -14,7 +14,7 @@
 // is cut to EVIDENCE_LIMIT; the result reports both so the page can say so.
 // Pure functions (no DOM, no network); the AI call is passed in.
 
-import { answerHash, matchedHashes } from './hash.js'
+import { answerHashes, matchedHashes } from './hash.js'
 
 export const STATUSES = ['met', 'partly', 'not_yet']
 
@@ -104,8 +104,9 @@ export async function decideDeterministic(lab, ev) {
         decided[g.id] = { status: 'not_yet', how: 'answer', note: 'No answer yet.' }
         continue
       }
-      const h = await answerHash(lab.id, typed)
-      const ok = [].concat(g.answer_sha256).includes(h)
+      // the answer as typed, or without a label or unit ("packet #2"): hash.js answerForms
+      const accepted = [].concat(g.answer_sha256)
+      const ok = (await answerHashes(lab.id, typed)).some((h) => accepted.includes(h))
       decided[g.id] = { status: ok ? 'met' : 'not_yet', how: 'answer', note: ok ? 'Correct.' : 'Not that one yet: check your work and try again.' }
       continue
     }

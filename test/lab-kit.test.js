@@ -8,8 +8,8 @@ import { unzipSync, strFromU8 } from '../vendor/fflate.js'
 import { checker, HAX_ELEMENTS, HTML_ELEMENTS, tagsIn } from './_helpers.js'
 import { zipFiles } from '../src/zip.js'
 import { siteName } from '../src/build-site.js'
-import { ALL_LAB_IDS as LAB_IDS, LAB_INFO, labSlug } from '../src/kit.js'
-import { DEFAULTS, LABS_BY_LEVEL, LAB_KIT_ID, LAB_KIT_LISTED_NAME, LAB_KIT_NAME, LAB_KIT_PATH, LEVELS, LICENSES, MAX_WEEKS, labsForLevels, normalizeAnswers, plan, schedule } from '../src/lab-kit/lab-kit.js'
+import { LAB_KIT_LAB_IDS as LAB_IDS, LAB_INFO, labSlug } from '../src/kit.js'
+import { DEFAULTS, LABS_BY_LEVEL, LAB_KIT_ID, LAB_KIT_LISTED_NAME, LAB_KIT_NAME, LAB_KIT_PATH, LEVELS, LICENSES, MAX_WEEKS, defaultLabs, labsForLevels, normalizeAnswers, plan, schedule } from '../src/lab-kit/lab-kit.js'
 import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { TEMPLATE_ID, TEMPLATE_INDEX, templateLocation } from '../src/lab-kit/templates.js'
 import { KIT_IDS, kitSupplier } from '../src/kit-supplier.js'
@@ -119,7 +119,9 @@ test('every link between pages goes to a page in the site', () => {
 
 test('the plan has exactly the labs asked for, and a page for each', () => {
   const p = plan({ levels: ['beginner', 'intermediate'] })
-  assert.deepEqual(p.labs, labsForLevels(['beginner', 'intermediate']), 'no labs picked: every lab at the levels')
+  assert.deepEqual(p.labs, defaultLabs(['beginner', 'intermediate']), 'no labs picked: every lab at the levels that needs nothing installed')
+  assert.ok(labsForLevels(['beginner']).includes('tcp-handshake-wireshark') && !p.labs.includes('tcp-handshake-wireshark'), 'a program lab is offered, but picked by hand')
+  assert.ok(plan({ levels: ['beginner'], labs: ['tcp-handshake-wireshark'] }).labs.includes('tcp-handshake-wireshark'))
   const { siteJson } = buildLabKitSite({ levels: ['intermediate'], labs: ['suspicious-account'] }, OPTS)
   const slugs = siteJson.items.map((i) => i.slug)
   assert.ok(slugs.includes(labSlug('suspicious-account')))
@@ -182,14 +184,16 @@ test('the Lab Kit\'s offer names its own Kit and lineage, and refuses a Kit on a
   assert.throws(() => offerMessage({ title: 'x', size: 1, kitBase, generator: { name: 'x', url: kitBase }, date: 0, customCode: false, kit: { ...kit, url: 'https://evil.example/lab-kit/' } }), /origin/)
 })
 
-test('the written labs are in the Lab Kit only; the Cyber Kit Generator keeps its five', async () => {
+test('the written labs are in the Lab Kit only; the Cyber Kit Generator keeps its own, plus the program labs', async () => {
   const { LAB_IDS: GENERATOR_IDS } = await import('../src/kit.js')
   const only = ['spotting-phishing', 'passwords-and-hashing', 'incident-response-tabletop']
   for (const id of only) {
     assert.ok(LAB_IDS.includes(id), `${id} is in the Lab Kit`)
     assert.ok(!GENERATOR_IDS.includes(id), `${id} is not in the generator`)
   }
-  assert.deepEqual([...GENERATOR_IDS].sort(), ['crypto-basics', 'dispatch-bin', 'linux-file-permissions', 'log-reading', 'suspicious-account'])
+  assert.deepEqual([...GENERATOR_IDS].sort(), ['crypto-basics', 'dispatch-bin', 'linux-file-permissions', 'log-reading', 'real-splunk-lab', 'suspicious-account', 'tcp-handshake-wireshark'])
+  assert.ok(LAB_IDS.includes('tcp-handshake-wireshark'), 'the Wireshark lab is in both Kits')
+  assert.ok(!LAB_IDS.includes('real-splunk-lab'), 'the real Splunk lab needs the generator\'s setup pages, so it is not in the Lab Kit')
   assert.deepEqual(LEVELS.map((l) => labsForLevels([l.id]).length > 0), [true, true, true], 'every level has a lab')
   const { validateCatalog } = await import('../labs/shared/catalog-validate.js')
   const { CATALOG } = await import('../src/data/catalog.js')

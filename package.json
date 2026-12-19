@@ -21,6 +21,7 @@
     "check:checker": "node scripts/check-checker.mjs",
     "diagrams": "node scripts/render-diagrams.mjs",
     "build:pack": "node scripts/build-pack.mjs",
+    "build:pcap": "node scripts/make-handshake-pcap.mjs",
     "check:kit": "node tools/kit-check/kit-check.mjs",
     "precheck": "node scripts/build-catalog.mjs && node scripts/build-elements.mjs --check && node scripts/build-pack.mjs --check && npm test && node tools/kit-check/kit-check.mjs && node scripts/build-zips.mjs --check"
   },

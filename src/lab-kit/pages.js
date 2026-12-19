@@ -13,6 +13,9 @@ const levelNames = (ids) => {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
 }
 const hasAi = (plan) => plan.parts.terminal || plan.parts.soc
+/** The course's labs that run in a program on the student's computer (connection: program). */
+const programLabs = (plan) => plan.labs.filter((id) => LAB_INFO[id].connection === 'program')
+const titles = (ids) => ids.map((id) => LAB_INFO[id].title).join(', ')
 const links = (items) => raw(`<ul>\n${items.map(([slug, t, d]) => `  <li>${a(slug, t)}: ${esc(d)}</li>`).join('\n')}\n</ul>`)
 
 /** A short note for the instructor, at the top of Start here. They delete it. */
@@ -20,7 +23,7 @@ function instructorNote() {
   return note('info', 'For the instructor (delete this note when you are ready)', h(
     p('This site was made by the Cybersecurity Lab Kit. Everything on it is yours to edit in HAX.'),
     ul([
-      '**Add a lab later:** in the editor, open **Templates**, then **This site**. Every lab in the Kit is there as a page template, with a few smaller pieces (a check your understanding question, a reflection prompt, a week overview).',
+      '**Add a lab later:** in the editor, open **Templates**, then **This site**. Every lab in the Kit is there as a page template, with a few smaller pieces (a check your understanding question, a reflection prompt, a week overview), and the empty lab page layout for a lab of your own.',
       '**Change the schedule:** edit **Syllabus and schedule**: add dates, readings or your own weeks.',
       '**Nothing is graded here.** Labs check answers in each student\'s browser, for practice. Students can download their results from My progress to hand in.',
     ]),
@@ -33,7 +36,7 @@ export function startPage(plan) {
   return h(
     instructorNote(),
     p(plan.instructor ? `Welcome to ${plan.title}, with ${plan.instructor}.` : `Welcome to ${plan.title}.`),
-    p(`This course is hands-on: you practise cybersecurity in labs that run in your browser. The labs are at ${levelNames(plan.levels)} level, over ${plan.weeks === 1 ? 'one week' : `${plan.weeks} weeks`}.`),
+    p(`This course is hands-on: you practise cybersecurity in labs that run in your browser${programLabs(plan).length ? `, and in ${programLabs(plan).length === 1 ? 'one lab' : 'some labs'} with a program on your own computer` : ''}. The labs are at ${levelNames(plan.levels)} level, over ${plan.weeks === 1 ? 'one week' : `${plan.weeks} weeks`}.`),
     h2('Before your first lab'),
     links([
       ['how-the-labs-work', 'How the labs work', 'what a lab is, how it is checked, and what to do when you are stuck.'],
@@ -55,7 +58,8 @@ export function startPage(plan) {
 
 export function howLabsWorkPage(plan) {
   return h(
-    p('Each lab is one page. The lab itself is at the top: the goals on one side, and the tool you work in (a Linux terminal, a security console, CyberChef, or the evidence to read) on the other.'),
+    p('Each lab is one page, laid out the same way: what you need, then the lab itself (the goals on one side, and the tool you work in, such as a Linux terminal, a security console, CyberChef, or the evidence to read, on the other), then the briefing, steps, hints, practice questions and a few questions to look back on.'),
+    programLabs(plan).length ? p(`Some labs use a program on your own computer instead (${titles(programLabs(plan))}). Their page says how to install and open it, and you type what you found into the lab.`) : '',
     h2('Doing a lab'),
     ul([
       'Read the goals, then work in the tool. Each lab page says how long it takes and what it builds on.',
@@ -125,7 +129,7 @@ export function syllabusPage(plan) {
   const license = LICENSES.find((l) => l.id === plan.license)
   return h(
     p(plan.instructor ? `${plan.title}, taught by ${plan.instructor}.` : `${plan.title}.`),
-    p(`Levels: ${levelNames(plan.levels)}. Length: ${plan.weeks === 1 ? 'one week' : `${plan.weeks} weeks`}. Each lab is done in the browser; you need no software of your own.`),
+    p(`Levels: ${levelNames(plan.levels)}. Length: ${plan.weeks === 1 ? 'one week' : `${plan.weeks} weeks`}. ${programLabs(plan).length ? `Most labs are done in the browser. ${titles(programLabs(plan))} ${programLabs(plan).length === 1 ? 'needs' : 'need'} a program on your own computer: see ${programLabs(plan).length === 1 ? 'its page' : 'their pages'}.` : 'Each lab is done in the browser; you need no software of your own.'}`),
     h2('Schedule'),
     table(['Week', 'What you do'], rows, 'Schedule'),
     note('info', 'For the instructor', 'Add dates, readings and assignments here: this page is yours to edit. A week overview template is in Templates, This site.'),

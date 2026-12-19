@@ -7,6 +7,12 @@ summary: "Lead the response to a ransomware attack at a small clinic, one update
 level: advanced
 minutes: 45
 tool: none
+# the library entry (docs/adding-a-lab.md)
+connection: page
+needs: []
+version: 1
+author: djfusco
+license: Apache-2.0
 pass_score: 100
 builds_on: []
 pages: builtin:tabletop

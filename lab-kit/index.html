@@ -43,8 +43,13 @@
 
       <section aria-labelledby="s-labs">
         <h2 id="s-labs">Labs</h2>
+        <div class="filter">
+          <label class="opt"><input type="checkbox" id="only-browser" name="onlyBrowser" aria-controls="labs" aria-describedby="labs-shown"> Nothing to install: show only labs that run in the browser</label>
+          <p id="labs-shown" class="help" role="status" aria-live="polite"></p>
+        </div>
         <fieldset>
           <legend>Labs at those levels (untick any you do not want)</legend>
+          <p class="help">Each lab says how it connects: in the page, a web tool in the page, or a program on the student's computer. Labs that need a program start unticked: tick them if your students can install it.</p>
           <div class="labs" id="labs"></div>
         </fieldset>
       </section>
@@ -87,7 +92,7 @@
   </main>
 
   <footer class="foot">
-    <p>Made with <a href="https://haxtheweb.org/">HAX</a>. The Kit is Apache-2.0. Your course site carries no code of its own: each lab is an embedded page from this Kit.</p>
+    <p>Made with <a href="https://haxtheweb.org/">HAX</a>. The Kit is Apache-2.0. Your course site carries no code of its own: each lab's goals and checks are an embedded page from this Kit.</p>
   </footer>
 </body>
 </html>

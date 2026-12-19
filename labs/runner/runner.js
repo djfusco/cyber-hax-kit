@@ -1,5 +1,8 @@
 // Lab runner: one catalog lab (?lab=<id>), its goals and the tool you work
-// in, side by side, with Check my progress. DOM only; the logic is in
+// in, side by side, with Check my progress. From a page with the shared lab
+// layout (layout=shared, runner-address.js) that is all it shows: the briefing,
+// steps and hints are on the page. From an older site's address it also
+// shows them, as before. DOM only; the logic is in
 // labs/shared (assess, progress, work, ai-settings), which the tests cover.
 // Every piece of text from a lab, the learner or the AI is shown with
 // textContent. No <form> submissions: HAX embeds this page in a sandboxed
@@ -11,6 +14,7 @@ import * as progress from '../shared/progress.js'
 import * as work from '../shared/work.js'
 import { forPart, load as loadAi, urlDefaults } from '../shared/ai-settings.js'
 import { chatOnce } from '../soc/ai.js'
+import { readRunnerAddress, showsLabText } from '../shared/runner-address.js'
 
 const $ = (s) => document.querySelector(s)
 const el = (tag, attrs = {}, ...kids) => {
@@ -61,7 +65,9 @@ function textBlock(md) {
 }
 
 const params = new URLSearchParams(location.search)
-const lab = CATALOG.find((l) => l.id === params.get('lab'))
+const address = readRunnerAddress(location.search)
+const lab = CATALOG.find((l) => l.id === address.lab)
+const withLabText = showsLabText(address)
 const STATUS = { met: { icon: '✓', text: 'Met' }, partly: { icon: '◐', text: 'Partly' }, not_yet: { icon: '○', text: 'Not yet' } }
 
 if (!lab) {
@@ -80,7 +86,7 @@ function start() {
   const saveDraft = () => { draft = work.saveLab(lab.id, draft) }
 
   // briefing (missions) and instructions
-  $('#briefing').replaceChildren(
+  if (withLabText) $('#briefing').replaceChildren(
     ...(lab.kind === 'mission' ? [el('details', {}, el('summary', { text: 'The briefing' }), textBlock(lab.briefing))] : []),
     el('details', {}, el('summary', { text: 'What to do, in full' }), textBlock(lab.instructions)),
   )
@@ -101,7 +107,7 @@ function start() {
       }
       if (r.note) kids.push(el('p', { class: 'note help', text: r.note }))
       const hint = (lab.hints || []).find((h) => h.goal === g.id)
-      if (hint && r.status !== 'met') kids.push(el('details', {}, el('summary', { text: 'Hint' }), el('p', { class: 'help', text: hint.text })))
+      if (withLabText && hint && r.status !== 'met') kids.push(el('details', {}, el('summary', { text: 'Hint' }), el('p', { class: 'help', text: hint.text })))
       return el('li', { class: `goal ${r.status}` }, ...kids)
     }))
     const s = saved

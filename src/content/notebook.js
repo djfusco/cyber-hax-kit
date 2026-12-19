@@ -70,6 +70,12 @@ export function licensesPage(plan) {
       ['Docker Desktop', 'Proprietary. Free for personal use, education and small businesses under Docker\'s terms.', 'You install it'],
     )
   }
+  if (plan.labs.includes('tcp-handshake-wireshark')) {
+    rows.push(
+      ['The handshake capture (tcp-handshake.pcap)', 'Apache-2.0. Made by a script in the Kit, with documentation addresses only.', 'You download it from the Kit'],
+      ['Wireshark', 'GPL-2.0 or later, by the Wireshark Foundation. It is not part of this site or the Kit: the lab only links to it.', 'You install it'],
+    )
+  }
   if (plan.uses.ollama) rows.push(['Ollama', 'MIT.', 'You install it'], ['qwen3-coder-next', 'Apache-2.0 model weights.', 'You download it'])
   if (plan.uses.openrouter) rows.push(['OpenRouter and the models it serves', 'Paid online services under their own terms. Your key, your account.', 'You sign up'])
   // each exercise's lineage (catalog/**/lineage.json): where it came from and its license

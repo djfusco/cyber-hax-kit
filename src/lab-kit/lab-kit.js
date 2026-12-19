@@ -7,7 +7,7 @@
 // Kit, so a site it makes carries no code of its own. Every lab also comes
 // along as a template, so an instructor can add one later in the editor.
 
-import { ALL_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
+import { LAB_KIT_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
 
 export const LAB_KIT_ID = 'cybersecurity-lab-kit'
 export const LAB_KIT_NAME = 'Cybersecurity Lab Kit'
@@ -51,12 +51,14 @@ export const LABS_BY_LEVEL = [...LAB_IDS].sort((x, y) => levelRank(x) - levelRan
 
 /** The labs that fit a set of levels, easiest first. */
 export const labsForLevels = (levels) => LABS_BY_LEVEL.filter((id) => levels.includes(LAB_INFO[id].level))
+/** The labs chosen for an instructor who has not picked: those that need nothing installed (a program lab is picked by hand). */
+export const defaultLabs = (levels) => labsForLevels(levels).filter((id) => LAB_INFO[id].connection !== 'program')
 
 const oneLine = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim() : '')
 
 /**
  * Turn whatever the form (or a test) gives into a complete, valid answer set.
- * labs: null means "every lab at the chosen levels"; a list keeps only the
+ * labs: null means "every lab at the chosen levels that needs nothing installed"; a list keeps only the
  * labs that are at those levels.
  */
 export function normalizeAnswers(input = {}) {
@@ -100,7 +102,7 @@ export function schedule(labs, weeks) {
 /** Everything the builder needs. The shape the shared lab pages expect, plus the course's own fields. */
 export function plan(answers) {
   const a = normalizeAnswers(answers)
-  const labs = a.labs === null ? labsForLevels(a.levels) : a.labs
+  const labs = a.labs === null ? defaultLabs(a.levels) : a.labs
   const tool = (t) => labs.some((id) => LAB_INFO[id].tool === t)
   return {
     answers: a,

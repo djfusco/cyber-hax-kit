@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_LAB_OUTPUT, LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
+import { DEFAULT_LAB_OUTPUT, DOCKER_LAB_ID, LAB_IDS, PRESETS, dockerAvailability, labAvailability, labById, labSlug, normalizeAnswers, plan } from '../src/kit.js'
 import { kitBase, kitLinks } from '../src/kit-links.js'
 import { buildConfig } from '../src/build-config.js'
 import { CUSTOM_CODE_PATH, buildSite, carriesCode, outline } from '../src/build-site.js'
@@ -102,7 +102,7 @@ test('every question element has feedback and every background page ends with a 
 
 test('the site is simple: few menu items, one page per lab, the lab at the top', () => {
   const p0 = plan({ labs: LAB_IDS, ai: 'openrouter', memoryGb: 16, docker: true, embedsOnly: false })
-  assert.deepEqual(p0.exercises, ['log-reading', 'crypto-basics', 'suspicious-account'], 'terminal labs keep the runner until phase 5')
+  assert.deepEqual(p0.exercises, ['log-reading', 'crypto-basics', 'tcp-handshake-wireshark', 'real-splunk-lab', 'suspicious-account'], 'terminal labs keep the runner until phase 5')
   const tree = outline(p0)
   assert.deepEqual(tree.map((n) => n.slug), ['start-here', 'skills', 'missions', 'my-progress', 'my-notebook', 'ai-settings', 'real-splunk-lab', 'help'])
   const start = tree[0].html
@@ -111,8 +111,11 @@ test('the site is simple: few menu items, one page per lab, the lab at the top',
     const lab = section.children.find((n) => n.slug === labSlug(id))
     assert.ok(lab, `${id} has a page`)
     assert.equal(lab.children.length, 0, `${id}: one page, no sub-pages`)
+    // the shared layout: What you need, then The lab, then the rest
     const at = lab.html.indexOf(p0.exercises.includes(id) ? `<cyber-lab lab-id="${id}"` : 'labs/runner/?lab=')
-    assert.ok(at > 0 && at < lab.html.indexOf('<h2>'), `${id}: the lab is at the top, before any heading`)
+    const order = ['<h2>What you need</h2>', '<h2>The lab</h2>', '<h2>Briefing and steps</h2>', '<h2>Look back</h2>'].map((x) => lab.html.indexOf(x))
+    assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `${id}: the shared layout, in order`)
+    assert.ok(at > order[1] && at < order[2], `${id}: the lab is under The lab, before the briefing`)
     if (labById(id).pages.startsWith('builtin:')) assert.match(lab.html, /<h2>Check your understanding<\/h2>/)
     assert.ok(start.includes(`<simple-cta link="${labSlug(id)}"`), `Start here has a button for ${id}`)
     assert.ok(section.html.includes(`<simple-cta link="${labSlug(id)}"`), `its section has a button for ${id}`)
@@ -144,7 +147,7 @@ test('labs are embedded from the Kit itself, never from another site', () => {
   // an exercise's tool: a lab supplier file at the Kit's origin root, a lab page under the Kit's base
   const tools = [...html.matchAll(/<cyber-lab lab-id="([^"]+)"(?: tool="([^"]*)")?/g)].map((m) => [m[1], m[2] || ''])
   assert.deepEqual(tools.map(([id]) => id).sort(), [...ex].sort())
-  assert.deepEqual(Object.fromEntries(tools), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'suspicious-account': 'https://example.github.io/.well-known/lab-supplier.json' })
+  assert.deepEqual(Object.fromEntries(tools), { 'log-reading': '', 'crypto-basics': `${kitUrl}labs/cyberchef/`, 'tcp-handshake-wireshark': '', 'real-splunk-lab': '', 'suspicious-account': 'https://example.github.io/.well-known/lab-supplier.json' })
   // its lab reference names the Kit's host, since machineName is the host the file is served from
   assert.ok(html.includes('tool="https://example.github.io/.well-known/lab-supplier.json" tool-lab="example.github.io#soc"'))
   for (const u of sources) assert.ok(!/key|token|sk-/i.test(u.split('?')[1] || ''), `no secret in ${u}`)
@@ -160,13 +163,13 @@ test('each part can use a different AI, and the labs start with that choice', ()
   assert.deepEqual(p.uses, { ollama: true, openrouter: true })
   const { files } = buildSite(a, { siteId: 's', now: 1, kitUrl: 'https://k.test/' })
   const html = Object.entries(files).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
-  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=linux-file-permissions&amp;ai=ollama"'))
+  assert.ok(html.includes('source="https://k.test/labs/runner/?lab=linux-file-permissions&amp;ai=ollama&amp;layout=shared"'))
   assert.ok(html.includes('<cyber-lab lab-id="suspicious-account" tool="https://k.test/.well-known/lab-supplier.json" tool-lab="k.test#soc">'), 'the mission is its exercise, its tool on the Kit, naming the SOC lab')
   assert.ok(html.includes('<cyber-lab-settings></cyber-lab-settings>'), 'one AI settings place for the exercises')
   const old = buildSite({ ...a, embedsOnly: true }, { siteId: 's', now: 1, kitUrl: 'https://k.test/' }).files
   const oldHtml = Object.entries(old).filter(([f]) => f.endsWith('.html')).map(([, c]) => c).join('\n')
-  assert.ok(oldHtml.includes('source="https://k.test/labs/runner/?lab=suspicious-account&amp;ai=openrouter"'), 'embeds only: the runner, with the AI choice')
-  assert.ok(oldHtml.includes('source="https://k.test/labs/runner/?lab=crypto-basics"'), 'labs without AI get no ai setting')
+  assert.ok(oldHtml.includes('source="https://k.test/labs/runner/?lab=suspicious-account&amp;ai=openrouter&amp;layout=shared"'), 'embeds only: the runner, with the AI choice')
+  assert.ok(oldHtml.includes('source="https://k.test/labs/runner/?lab=crypto-basics&amp;layout=shared"'), 'labs without AI get no ai setting')
   assert.ok(!/<cyber-lab/.test(oldHtml), 'embeds only: no Kit elements')
   assert.ok(/labs\/settings\/\?terminal=ollama&amp;soc=openrouter&amp;parts=terminal%2Csoc/.test(html))
   assert.match(html, /terminal&#39;s AI hints and checks<\/td><td>Local AI with Ollama/)
@@ -185,8 +188,9 @@ test('the Kit address cannot point the site at an unsafe site', () => {
   assert.equal(kitLinks('https://a.test/k/').linux, 'https://a.test/k/labs/linux/')
 })
 
-test('every lab runs in the browser; the Docker add-on keeps the machine rules', () => {
-  for (const id of LAB_IDS) for (const m of [{ os: 'windows', ai: 'none', memoryGb: 8 }, { os: 'chromeos' }]) assert.equal(labAvailability(id, m).ok, true, id)
+test('every lab but the real Splunk lab runs on any computer; that one keeps the machine rules', () => {
+  for (const id of LAB_IDS) if (id !== DOCKER_LAB_ID) for (const m of [{ os: 'windows', ai: 'none', memoryGb: 8 }, { os: 'chromeos' }]) assert.equal(labAvailability(id, m).ok, true, id)
+  assert.equal(labAvailability(DOCKER_LAB_ID, { os: 'windows', ai: 'openrouter', memoryGb: 64 }).ok, false, 'its availability is the Docker rules')
   const av = (a) => dockerAvailability(a).ok
   assert.equal(av({ os: 'macos', memoryGb: 16, ai: 'openrouter' }), true)
   assert.equal(av({ os: 'macos', memoryGb: 128, ai: 'ollama' }), true)
@@ -196,10 +200,16 @@ test('every lab runs in the browser; the Docker add-on keeps the machine rules',
   assert.equal(av({ os: 'windows', memoryGb: 64, ai: 'openrouter' }), false, 'macOS only for now')
   assert.match(dockerAvailability({ os: 'macos', memoryGb: 32, ai: 'ollama' }).reason, /choose cloud AI/)
   const p = plan({ os: 'macos', memoryGb: 32, ai: 'ollama', labs: LAB_IDS, docker: true })
-  assert.deepEqual(p.labs, LAB_IDS, 'the mission itself is kept')
-  assert.deepEqual(p.skipped.map((s) => s.id), ['soc-docker'])
+  assert.deepEqual(p.labs, LAB_IDS.filter((id) => id !== DOCKER_LAB_ID), 'the mission itself is kept')
+  assert.deepEqual(p.skipped.map((s) => s.id), [DOCKER_LAB_ID])
   assert.equal(p.docker, false)
-  assert.equal(plan({ labs: ['dispatch-bin'], docker: true, ai: 'openrouter' }).docker, false, 'Docker only comes with the mission')
+  // a normal lab now: chosen on its own, and an old answer set's docker: true still means it
+  assert.equal(plan({ labs: ['dispatch-bin', DOCKER_LAB_ID], ai: 'openrouter' }).docker, true, 'chosen like any lab')
+  assert.equal(plan({ labs: ['dispatch-bin'], docker: true, ai: 'openrouter' }).docker, true, 'docker: true (before Phase 1) adds it')
+  assert.equal(plan({ labs: ['dispatch-bin'], ai: 'openrouter' }).docker, false)
+  // never ticked for the learner: presets and goals leave the program labs out
+  for (const preset of PRESETS) assert.ok(!preset.labs.includes(DOCKER_LAB_ID) && !preset.labs.includes('tcp-handshake-wireshark'), preset.id)
+  assert.ok(!plan({}).labs.includes(DOCKER_LAB_ID), 'the default site has no Docker lab')
 })
 
 test('odd answers are normalised, never crash, and still build a valid site', () => {

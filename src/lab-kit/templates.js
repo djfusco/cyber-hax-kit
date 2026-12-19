@@ -5,9 +5,10 @@
 // and its HTML in _config/templates/<id>.html. A site zip import keeps them
 // ("Importing a site zip carries its site config"). They carry no files.
 
-import { ALL_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
+import { LAB_KIT_LAB_IDS as LAB_IDS, LAB_INFO } from '../kit.js'
 import { labPage } from '../content/catalog-pages.js'
-import { choice, collapse, h, h2, h3, note, p, practiceNote, selfCheck, table, ul } from '../html.js'
+import { labPageTemplate } from '../lab-page-template.js'
+import { choice, h, h2, note, p, practiceNote, selfCheck, table, ul } from '../html.js'
 
 export const TEMPLATE_INDEX = '_config/entities/templates.json'
 export const templateLocation = (id) => `templates/${id}.html`
@@ -99,30 +100,6 @@ const PIECES = [
       p('Say what to hand in, and when. For a lab, the results file from My progress works well.'),
     ),
   },
-  {
-    id: 'cyber-empty-lab',
-    title: 'An empty lab page',
-    type: 'page',
-    description: 'The shape of a lab page, to fill with your own lab: an embedded tool, goals, hints and a check.',
-    html: () => h(
-      p('Say what the student will do, how long it takes, and what it builds on.'),
-      note('info', 'Add the lab here', 'Add an embedded page for the tool (in the editor, the block is called Iframe), or the evidence the student reads. Then list the goals below.'),
-      h2('Goals'),
-      ul(['Write the first goal.', 'Write the second goal.']),
-      h2('Hints'),
-      p('Open one only when you are stuck. Each gives away a little more.'),
-      collapse('Hint 1: a nudge', p('Point at where to look.')),
-      collapse('Hint 2: the idea', p('Explain the idea, without the answer.')),
-      h2('Check your understanding'),
-      practiceNote(),
-      choice('Write a practice question here.', [
-        { text: 'The right answer', correct: true },
-        { text: 'A wrong answer' },
-      ], { incorrect: 'Say what to look at again.', correct: 'Say why it is right.' }),
-      h3('Notes'),
-      p('Remind students to write what they did and found in My notebook.'),
-    ),
-  },
 ]
 
 /**
@@ -146,13 +123,15 @@ export function templates(plan) {
     }
   })
   const pieces = PIECES.map((t) => ({ ...t, content: String(t.html()) }))
-  return [...labs, ...pieces].map((t, order) => ({
+  const records = [...labs, ...pieces].map((t, order) => ({
     id: t.id,
     title: t.title,
     order,
     metadata: { templateType: t.type, description: t.description, tags: TAGS },
     content: t.content.endsWith('\n') ? t.content : `${t.content}\n`,
   }))
+  // the shared lab layout, empty, to fill with a lab of one's own
+  return [...records, labPageTemplate(records.length)]
 }
 
 /** The files the templates add to a site: the index, then one HTML file each. */

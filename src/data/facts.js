@@ -130,7 +130,7 @@ export function costEstimate(model = COST_MODEL, ai = AI.openrouter) {
 // builder, so a site embeds the labs from the same Kit that made it.
 export const KIT = {
   defaultUrl: 'https://cyber-hax-kit.vercel.app/',
-  labs: { linux: 'labs/linux/', soc: 'labs/soc/', cyberchef: 'labs/cyberchef/', dockerZip: 'labs/soc-docker/local-ai-cyberlab.zip', linuxSources: 'labs/linux/SOURCES.md', settings: 'labs/settings/', runner: 'labs/runner/', progress: 'labs/progress/' },
+  labs: { linux: 'labs/linux/', soc: 'labs/soc/', cyberchef: 'labs/cyberchef/', dockerZip: 'labs/soc-docker/local-ai-cyberlab.zip', linuxSources: 'labs/linux/SOURCES.md', settings: 'labs/settings/', runner: 'labs/runner/', progress: 'labs/progress/', handshakePcap: 'labs/programs/tcp-handshake-wireshark/tcp-handshake.pcap' },
 }
 
 // Lab 1. Copied from ai-polylab browser-linux-ai-lab (labs/linux/app).
