@@ -11,7 +11,7 @@ import { DEFAULTS, LAB_KIT_ID, LAB_KIT_NAME, LEVELS, LICENSES, labsForLevels, no
 import { buildLabKitSite } from '../src/lab-kit/build.js'
 import { siteName } from '../src/build-site.js'
 import { zipFiles } from '../src/zip.js'
-import { openInHax } from '../src/handoff.js'
+import { haxLink, openInHax, waitForHax } from '../src/handoff.js'
 
 // the Kit's base is the folder above this page; the labs are embedded from there
 const KIT_URL = new URL('../', location.href).href
@@ -136,7 +136,7 @@ const RESULTS = {
   'invalid-site': 'HAX refused the site as an invalid site. Use the download instead.',
   timeout: 'HAX did not answer in time. Check the HAX tab finished loading, then try again.',
   'import-failed': 'HAX could not import the site. Try again, or use the download.',
-  'popup-blocked': 'Your browser blocked the new HAX tab. Allow pop-ups for this page and try again, or use the download.',
+  'popup-blocked': 'Your browser, or an extension, stopped the new HAX tab. Use this link instead, or the download:',
   closed: 'The HAX tab was closed before it finished. Try again when you are ready.',
 }
 const setResult = (text, kind) => {
@@ -149,13 +149,32 @@ $('#open-hax').addEventListener('click', async () => {
   if (!built || !built.ok) return
   setResult('Opening HAX in a new tab. Allow the import there to open your site.', '')
   const site = built
-  const res = await openInHax({ zip: site.zip, title: site.title, target: hax.target || $('#target').value, kitBase: KIT_URL, generator: { name: LAB_KIT_NAME, url: PAGE_URL }, customCode: false, kit: KIT })
+  const handoff = { zip: site.zip, title: site.title, target: hax.target || $('#target').value, kitBase: KIT_URL, generator: { name: LAB_KIT_NAME, url: PAGE_URL }, customCode: false, kit: KIT }
+  const res = await openInHax(handoff)
+  if (res && res.error === 'popup-blocked') offerHaxLink(handoff, site)
+  else showHaxResult(res, site)
+})
+
+function showHaxResult(res, site) {
   if (res && res.ok) setResult(`Your site "${res.name || site.title}" is open in HAX. Keep the download too, as a backup.`, 'ok')
   else {
     const code = (res && res.error) || 'import-failed'
     setResult(RESULTS[code] || `HAX reported: ${code}. Use the download instead.`, 'bad')
   }
-})
+}
+
+// The tab didn't open: offer a link, which isn't a pop-up, and hand the site
+// to the tab it opens (src/handoff.js waitForHax).
+function offerHaxLink(handoff, site) {
+  setResult(RESULTS['popup-blocked'], 'bad')
+  const link = haxLink(handoff.target)
+  link.textContent = 'Open HAX in a new tab'
+  link.addEventListener('click', async () => {
+    setResult('Opening HAX in a new tab. Allow the import there to open your site.', '')
+    showHaxResult(await waitForHax(handoff), site)
+  }, { once: true })
+  $('#result').append(' ', link)
+}
 
 $('#download-site').addEventListener('click', () => {
   if (!built) prepareSite()

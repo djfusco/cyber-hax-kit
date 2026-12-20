@@ -3,7 +3,8 @@
 // The Kit sends the messages itself rather than load Make's open-in-hax.js
 // into its page at run time. It follows the same rules:
 // - post only to the Workbench's origin, never "*";
-// - take messages only from the tab it opened, and only from that origin;
+// - take messages only from the tab it opened, and only from that origin
+//   (opened by a link, when the browser stops the tab: see waitForHax);
 // - send the zip only after consent with allowed: true, and only once;
 // - ignore a result before the offer, and a consent after the zip;
 // - `size` is the zip's real size;
@@ -75,20 +76,62 @@ export function offerMessage({ title, size, kitBase, generator, date, customCode
   })
 }
 
+/** The Workbench address the handoff opens: the target with ?handoff=1. */
+export function haxAddress(target) {
+  const url = new URL(target)
+  if (!url.searchParams.has('handoff')) url.searchParams.set('handoff', '1')
+  return url
+}
+
 /**
  * Open the Workbench in a new tab and hand it the site. Call it from a click.
+ * Resolves { ok: false, error: 'popup-blocked' } when no tab comes back: then
+ * offer a link (haxLink) and call waitForHax from that link's click.
  * @param {{ zip: Blob, title: string, target: string, kitBase: string, generator: {name, url}, customCode: boolean, kit?: {id, name, url}, win?: Window }} o
  * @returns {Promise<{ok: boolean, name?: string, error?: string}>}
  */
-export function openInHax({ zip, title, target, kitBase, generator, customCode, kit, win = globalThis }) {
-  const url = new URL(target)
-  if (!url.searchParams.has('handoff')) url.searchParams.set('handoff', '1')
+export function openInHax(o) {
+  const win = o.win || globalThis
+  const url = haxAddress(o.target)
   const tab = win.open(url.href, '_blank')
   if (!tab) return Promise.resolve({ ok: false, error: 'popup-blocked' })
+  return handshake({ ...o, win, url, tab })
+}
+
+/**
+ * The fallback when the browser, or an extension, stops openInHax's tab: a
+ * plain link that opens the Workbench. A link the person clicks isn't a
+ * pop-up. rel="opener" keeps window.opener, which the Workbench answers
+ * (target="_blank" alone means noopener now). Call waitForHax on its click.
+ */
+export function haxLink(target, doc = globalThis.document) {
+  const a = doc.createElement('a')
+  a.href = haxAddress(target).href
+  a.target = '_blank'
+  a.rel = 'opener'
+  return a
+}
+
+/**
+ * Hand the site to a Workbench tab opened by haxLink. There is no window
+ * handle, so it takes the tab from the first "ready" that comes from the
+ * Workbench origin, from a top-level window this page opened (its opener is
+ * this window). After that, only that tab, as in openInHax.
+ */
+export function waitForHax(o) {
+  const win = o.win || globalThis
+  return handshake({ ...o, win, url: haxAddress(o.target), tab: null })
+}
+
+function opened(source, win) {
+  try { return !!source && source !== win && source.top === source && source.opener === win } catch { return false }
+}
+
+function handshake({ zip, title, url, tab, kitBase, generator, customCode, kit, win }) {
   return new Promise((resolve) => {
     let done = false
     const timer = setTimeout(() => end({ ok: false, error: 'timeout' }), WAIT_MS)
-    const watch = setInterval(() => { if (tab.closed) end({ ok: false, error: 'closed' }) }, 1000)
+    const watch = setInterval(() => { if (tab && tab.closed) end({ ok: false, error: 'closed' }) }, 1000)
     function end(result) {
       if (done) return
       done = true
@@ -101,8 +144,11 @@ export function openInHax({ zip, title, target, kitBase, generator, customCode, 
     let offered = false
     let sent = false
     function onMessage(event) {
-      if (event.source !== tab || event.origin !== url.origin) return
+      if (event.origin !== url.origin) return
       const data = event.data
+      // from a link: the first ready, from a tab this page opened, picks the tab
+      if (!tab && isMessage(data, 'ready') && opened(event.source, win)) tab = event.source
+      if (!tab || event.source !== tab) return
       if (isMessage(data, 'ready') && !offered) {
         if (!Array.isArray(data.versions) || !data.versions.includes(VERSION)) return end({ ok: false, error: 'import-failed' })
         offered = true
