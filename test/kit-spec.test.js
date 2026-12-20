@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import Ajv2020 from 'ajv/dist/2020.js'
 import { KIT_IDS, KIT_ICON_SVG, kitIdFor, kitSupplier, supplierAddress } from '../src/kit-supplier.js'
-import { offerMessage, openInHax, siteLineage } from '../src/handoff.js'
+import { haxLink, offerMessage, openInHax, siteLineage, waitForHax } from '../src/handoff.js'
 import { LAB_KIT_ID, LAB_KIT_NAME, LAB_KIT_PATH, LAB_KIT_THEME } from '../src/lab-kit/lab-kit.js'
 import { EXERCISES } from '../src/data/exercises.js'
 import { CATALOG } from '../src/data/catalog.js'
@@ -192,6 +192,43 @@ test('Open in HAX: declined sends nothing; an unknown version stops; a blocked t
   assert.equal(h2.posted.length, 0)
   const blocked = { open: () => null, addEventListener() {}, removeEventListener() {} }
   assert.deepEqual(await openInHax({ zip, title: 'T', target: 'https://browser.hax.cloud/', kitBase, generator, win: blocked }), { ok: false, error: 'popup-blocked' })
+})
+
+test('Open in HAX by link (the tab was stopped): rel=opener, and only a tab this page opened', async () => {
+  const doc = { createElement: () => ({}) }
+  const a = haxLink('https://browser.hax.cloud/', doc)
+  assert.deepEqual({ href: a.href, target: a.target, rel: a.rel }, { href: 'https://browser.hax.cloud/?handoff=1', target: '_blank', rel: 'opener' })
+  const h = harness()
+  h.tab.top = h.tab
+  h.tab.opener = h.win
+  const done = waitForHax({ zip, title: 'T', target: 'https://browser.hax.cloud/', kitBase, generator, win: h.win })
+  assert.equal(h.win.opened, undefined, 'opens nothing itself')
+  // a window this page didn't open, a frame, the page itself, another origin: ignored
+  const stranger = { postMessage: () => assert.fail('posted to a stranger') }
+  stranger.top = stranger
+  const frame = { opener: h.win, top: {}, postMessage: () => assert.fail('posted to a frame') }
+  h.emit(msg('ready', { versions: [1] }), { source: stranger })
+  h.emit(msg('ready', { versions: [1] }), { source: frame })
+  h.emit(msg('ready', { versions: [1] }), { source: h.win })
+  h.emit(msg('ready', { versions: [1] }), { origin: 'https://evil.example' })
+  // consent before the tab is known: ignored
+  h.emit(msg('consent', { allowed: true }))
+  assert.equal(h.posted.length, 0)
+  h.emit(msg('ready', { versions: [1] }))
+  assert.equal(h.posted.length, 1)
+  assert.equal(h.posted[0].data.type, 'offer')
+  // once the tab is picked, another opened window can't take over
+  const other = { opener: h.win, postMessage: () => assert.fail('posted to a second tab') }
+  other.top = other
+  h.emit(msg('ready', { versions: [1] }), { source: other })
+  h.emit(msg('consent', { allowed: true }), { source: other })
+  assert.equal(h.posted.length, 1)
+  h.emit(msg('consent', { allowed: true }))
+  assert.equal(h.posted[1].data.type, 'payload')
+  assert.ok(h.posted.every((p) => p.origin === 'https://browser.hax.cloud'))
+  h.emit(msg('result', { ok: true, name: 'my-site' }))
+  assert.deepEqual(await done, { ok: true, name: 'my-site' })
+  assert.equal(h.listeners.size, 0)
 })
 
 test('Open in HAX: a result before the offer, and a consent after the zip, are ignored', async () => {

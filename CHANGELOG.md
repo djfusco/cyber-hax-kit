@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Open in HAX when the tab is stopped.** Some browser extensions make
+  `window.open` return nothing, even with pop-ups allowed, so Chrome showed
+  "blocked". The wizard and the Lab Kit now offer an "Open HAX in a new tab"
+  link instead (`rel="opener"`, not a pop-up), and hand the site to the tab
+  it opens (`src/handoff.js` `haxLink`, `waitForHax`). That tab must be a
+  top-level window at the Workbench origin that this page opened; the other
+  sender rules are unchanged.
 - **Phase 5: lab updates** ([docs/add-your-lab.md, Updating a lab](docs/add-your-lab.md#updating-a-lab)).
   - **The version in runner addresses:** new lab pages ask for
     `labs/runner/?lab=<id>[&ai=..]&version=v<n>&layout=shared`
