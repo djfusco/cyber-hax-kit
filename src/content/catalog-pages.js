@@ -48,7 +48,7 @@ export function runnerEmbed(plan, id) {
   const lab = labById(id)
   // layout=shared: this page has the shared layout, so the runner shows only the tool, goals and check
   const source = runnerAddress(plan.kit.runner, id, { ai: lab.ai_part ? aiForLab(plan, id) : '', version: lab.version })
-  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' || lab.tool === 'web' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan) })
+  return embed(source, `the ${lab.title} lab`, lab.tool === 'none' || lab.tool === 'web' ? '760px' : '1100px', { localNetwork: Boolean(lab.ai_part) && offersOllama(plan), frameTitle: `${lab.title} lab` })
 }
 
 /**
@@ -84,10 +84,14 @@ export function exerciseHtml(plan, id) {
   }).trim()
 }
 
-/** A button per lab: what it is, and Open. Used on Start here, Skills and Missions. */
-export function labCards(ids) {
+/**
+ * A button per lab: what it is, and Open. Used on Start here, Skills and
+ * Missions. `heading` is the level for each lab's title: h3 under a section
+ * heading (Start here), h2 straight under the page title (Skills, Missions).
+ */
+export function labCards(ids, heading = h3) {
   return h(ids.map((id) => h(
-    h3(LAB_INFO[id].title),
+    heading(LAB_INFO[id].title),
     p(`${LAB_INFO[id].summary} ${facts(id)}`),
     cta(labSlug(id), `Open ${LAB_INFO[id].title}`),
   )))
@@ -99,7 +103,7 @@ export function sectionPage(plan, kind) {
     p(kind === 'mission'
       ? 'A mission is a real problem: you get a briefing and the evidence, and work out what happened. Use what you practised in the skills.'
       : 'Each skill teaches one thing by doing it. Open one and start: everything you need is on its page.'),
-    labCards(ids),
+    labCards(ids, h2),
   )
 }
 
@@ -262,7 +266,7 @@ export function myProgressPage(plan) {
     ) : '',
     !ex.length || runner.length ? h(
       ex.length ? p(`${runner.map((id) => LAB_INFO[id].title).join(' and ')} open${runner.length === 1 ? 's' : ''} from the Kit. Their results, from every site you make in this browser, show here. They stay in this browser unless you download them.`) : p('Every lab you check, in every site you make in this browser, shows here. It stays in this browser unless you download it.'),
-      embed(plan.kit.progress, 'My progress', '900px'),
+      embed(plan.kit.progress, 'My progress', '900px', { frameTitle: 'My progress' }),
     ) : '',
     note('info', 'Keep a copy', 'Browsers can clear saved data. Download your progress now and then, and keep the file wherever you like. Load it again here, or on another computer, to carry on.'),
   )

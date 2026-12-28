@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Skeleton accessibility (file Kit 26.12.2).** Skills and Missions list
+  each lab under an h2 (they skipped from h1 to h3), and every
+  `<iframe-loader>` has a `title` (`embed()` now requires `frameTitle`). A
+  test checks frame titles and heading order on every skeleton page.
 - **A lab version with half a surrogate pair is refused, not thrown.**
   `validateSupplier` put the version into the versions address before
   checking it, so `encodeURIComponent` threw a URIError. It now uses the

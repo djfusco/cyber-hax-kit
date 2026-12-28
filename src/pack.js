@@ -20,7 +20,7 @@ export const PACK_ID = KIT_IDS.embeds
 /** Generated once; never changes (plugin spec 2.1). */
 export const PACK_UUID = '5c518712-d99d-4bc8-aee1-69b15292f622'
 /** HAX's calendar scheme: year.month.release-in-month. */
-export const PACK_VERSION = '26.12.1'
+export const PACK_VERSION = '26.12.2'
 /** When this version was made. A fixed date, so a rebuild gives the same files. */
 export const PACK_DATE = '2026-12-17'
 export const PLUGIN_SPEC_VERSION = '0.1.0'
