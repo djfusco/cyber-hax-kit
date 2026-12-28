@@ -174,3 +174,26 @@ test('the CLI prints JSON and exits 1 on errors', async () => {
   assert.equal(ok.status, 0, ok.stdout)
   assert.match(ok.stdout, /1\/1 Kits pass/)
 })
+
+// Bryan's accessibility review of the skeleton (Dec 2026): every lab frame has a
+// title (WCAG 4.1.2, axe frame-title), and no page skips a heading level.
+test('the skeleton names every frame and never skips a heading level', () => {
+  const items = packSkeleton().build.items
+  let frames = 0
+  for (const it of items) {
+    const c = String(it.content || '')
+    for (const m of c.matchAll(/<iframe-loader\b[^>]*>/g)) {
+      frames++
+      const t = /\stitle="([^"]+)"/.exec(m[0])
+      assert.ok(t && t[1].trim(), `${it.title}: a frame with no title`)
+    }
+    let last = 1 // the page title is the h1
+    for (const [, n] of c.matchAll(/<h([1-6])\b/g)) {
+      assert.ok(Number(n) <= last + 1, `${it.title}: h${last} then h${n}`)
+      last = Number(n)
+    }
+  }
+  assert.ok(frames >= 7, `only ${frames} frames`)
+  const lab = items.find((i) => /<iframe-loader[^>]*labs\/runner/.test(i.content || ''))
+  assert.match(lab.content, new RegExp(`title="${lab.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} lab"`))
+})

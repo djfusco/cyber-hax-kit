@@ -88,9 +88,12 @@ export function steps(items) {
  * (`local-network`), off by default: only for a lab page whose AI may be the
  * learner's own Ollama. The browser still asks the learner, and Ollama still
  * answers only origins listed in OLLAMA_ORIGINS.
+ * `frameTitle` names the frame for screen readers (WCAG 4.1.2, axe
+ * frame-title); iframe-loader passes it to its iframe. Every frame needs one.
  */
-export function embed(src, title, height = '720px', { localNetwork = false } = {}) {
-  return raw(`<iframe-loader source="${esc(src)}" height="${esc(height)}" width="100%"${localNetwork ? ' local-network' : ''}></iframe-loader>\n<p>${out(ext(src, `Open ${title} in its own tab`))}: use this if the frame is too small, or for local Ollama if your browser blocks it inside the page.</p>`)
+export function embed(src, title, height = '720px', { localNetwork = false, frameTitle } = {}) {
+  if (!frameTitle) throw new Error('embed: a frame needs a title')
+  return raw(`<iframe-loader source="${esc(src)}" title="${esc(frameTitle)}" height="${esc(height)}" width="100%"${localNetwork ? ' local-network' : ''}></iframe-loader>\n<p>${out(ext(src, `Open ${title} in its own tab`))}: use this if the frame is too small, or for local Ollama if your browser blocks it inside the page.</p>`)
 }
 
 export function cta(link, label) {
