@@ -507,3 +507,25 @@ test('sites built before version 1: their lab elements still read the draft 0 fi
     assert.deepEqual([r.ok, r.labUrl, r.protocol, r.localAI, r.goals.length], [true, `${origin}/labs/soc/`, true, true, socLab({ origin, version: pkg.version }).goals.length], lab || 'no tool-lab')
   }
 })
+
+// djfusco/cyber-hax-kit#28: half of a surrogate pair in a version made the
+// versions check's encodeURIComponent throw (URIError), so one bad lab broke
+// the whole file instead of being refused.
+test('a version that cannot be put in an address is refused, never thrown', async () => {
+  const fc = (await import('fast-check')).default
+  const origin = 'https://labs.example.edu'
+  const at = `${origin}${SUPPLIER_PATH}`
+  const lab = { ...socLab({ origin, version: '1.2.0' }), versions: `${origin}/{version}/soc/` }
+  for (const version of ['\ud800', '\udc00', '1.2.0\ud800', '\ud800\ud800']) {
+    const r = validateSupplier({ labSupplier: 1, identity: ID, labs: [{ ...lab, version }] }, at)
+    assert.equal(r.ok, false, JSON.stringify(version))
+    assert.match(r.errors.join('; '), /labs\[0\]\.version must look like 1\.2\.0/)
+  }
+  // valid versions behave as before
+  assert.deepEqual(validateSupplier({ labSupplier: 1, identity: ID, labs: [{ ...lab, version: '2.0.1-beta.1' }] }, at).errors, [])
+  // any text at all, lone surrogates included (fixed seed, PRAW 4e5b2533)
+  fc.assert(fc.property(fc.string({ unit: 'binary', maxLength: 50 }), version => {
+    const r = validateSupplier({ labSupplier: 1, identity: ID, labs: [{ ...lab, version }] }, at)
+    assert.equal(typeof r.ok, 'boolean')
+  }), { seed: Number(process.env.FUZZ_SEED || 20261228), numRuns: Number(process.env.FUZZ_RUNS || 300) })
+})

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A lab version with half a surrogate pair is refused, not thrown.**
+  `validateSupplier` put the version into the versions address before
+  checking it, so `encodeURIComponent` threw a URIError. It now uses the
+  version only when it is valid (#28).
 - **Open in HAX when the tab is stopped.** Some browser extensions make
   `window.open` return nothing, even with pop-ups allowed, so Chrome showed
   "blocked". The wizard and the Lab Kit now offer an "Open HAX in a new tab"

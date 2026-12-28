@@ -189,8 +189,10 @@ function checkLab(m, { at, origin, local, bad, warn }) {
   if (own(m, 'icon')) sameOrigin('icon', m.icon)
   if (own(m, 'versions')) {
     if (typeof m.versions !== 'string' || !m.versions.includes('{version}')) bad(`${at}versions must be a URL with {version} in it`)
-    // checked with a version in place, the way a lab block builds it
-    else sameOrigin('versions', m.versions.replaceAll('{version}', encodeURIComponent(typeof m.version === 'string' && m.version ? m.version : '0.0.0')))
+    // checked with a version in place, the way a lab block builds it. Only a
+    // valid version goes in (a bad one is refused above): half a surrogate pair
+    // would make encodeURIComponent throw (djfusco/cyber-hax-kit#28).
+    else sameOrigin('versions', m.versions.replaceAll('{version}', encodeURIComponent(isVersion(m.version) ? m.version : '0.0.0')))
   }
 
   // reference links: kit-schema lineage shapes, any https address
