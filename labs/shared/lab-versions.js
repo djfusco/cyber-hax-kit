@@ -8,7 +8,7 @@
 // the learner presses "Update this lab" or "Keep my version", and that choice
 // is kept in this browser, never in the site.
 //
-// Pure, apart from the choice store at the end. Works in browsers and Node 24.
+// Pure, apart from the choice store at the end. Works in browsers and Node 26.
 
 /** The highest version a lab may have (catalog-validate.js LIMITS.version). */
 export const VERSION_MAX = 1000

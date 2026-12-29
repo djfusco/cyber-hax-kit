@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Node 26, the current LTS** (PRAW rule 92dfb3b2, updated Dec 29): `.nvmrc`, `engines` (Vercel builds with it) and the docs.
 - **Skeleton accessibility (file Kit 26.12.2).** Skills and Missions list
   each lab under an h2 (they skipped from h1 to h3), and every
   `<iframe-loader>` has a `title` (`embed()` now requires `frameTitle`). A

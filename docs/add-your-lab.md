@@ -31,7 +31,7 @@ A lab is three files in `catalog/skills/<id>/` (or `catalog/missions/<id>/`):
 
 ## Before you start
 
-- Node and git. CI uses Node 24 (`.nvmrc`); Node 22 works on your own
+- Node and git. CI uses Node 26 (`.nvmrc`); Node 22 works on your own
   computer. Run `node -v` to check.
 - A GitHub account. Fork https://github.com/djfusco/cyber-hax-kit, then:
 
