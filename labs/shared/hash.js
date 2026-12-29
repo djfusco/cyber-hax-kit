@@ -2,7 +2,7 @@
 //
 // An answer is normalized, then hashed as sha256("<lab id>:<answer>"). The lab
 // id salts the hash, so the same answer in two labs gives different hashes.
-// Works in browsers and Node 24 (both have crypto.subtle).
+// Works in browsers and Node 26 (both have crypto.subtle).
 
 /** Lower case, trimmed, inner whitespace collapsed, surrounding quotes and full stops dropped. */
 export function normalizeAnswer(text) {

@@ -68,28 +68,56 @@ test('hostile patterns are refused with a reason, never run', () => {
   for (const v of [null, undefined, 42, {}, ['a']]) assert.equal(compilePattern(v).ok, false)
 })
 
-test('the worst allowed patterns run in linear time on the largest evidence a tool can send', () => {
-  // 200 commands of 2000 characters (labs/shared/hax-lab.js LIMITS), the
-  // input that makes a backtracking engine blow up on these patterns
-  const commands = Array.from({ length: 200 }, () => 'a'.repeat(1999) + '!')
-  const worst = [
-    'a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b',
-    '(a|a|a|a|a|a|a|a)(a|a|a|a|a|a|a|a)b',
-    '[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*c',
-    '.*.*.*.*.*.*.*.*.*.*=',
-    'a{0,50}a{0,50}a{0,50}a{0,50}b',
-    '\\w*\\b\\w*\\b\\w*\\b\\w*z',
-    // exponential for a backtracking engine, with no nested quantifier
-    '(a|aa)+$',
-    '(a|a?)b',
-  ]
-  for (const p of worst) {
+// Time for the fastest of three runs, so one slow moment on a shared CI runner
+// doesn't count.
+function fastest(fn) {
+  let best = Infinity
+  for (let i = 0; i < 3; i++) {
+    const t0 = performance.now()
+    fn()
+    best = Math.min(best, performance.now() - t0)
+  }
+  return best
+}
+
+// Patterns that make a backtracking engine blow up on a long run of "a" with
+// no match at the end.
+const WORST = [
+  'a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b',
+  '(a|a|a|a|a|a|a|a)(a|a|a|a|a|a|a|a)b',
+  '[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*[a-z]*c',
+  '.*.*.*.*.*.*.*.*.*.*=',
+  'a{0,50}a{0,50}a{0,50}a{0,50}b',
+  '\\w*\\b\\w*\\b\\w*\\b\\w*z',
+  // exponential for a backtracking engine, with no nested quantifier
+  '(a|aa)+$',
+  '(a|a?)b',
+]
+const evidence = (length) => Array.from({ length: 200 }, () => 'a'.repeat(length - 1) + '!')
+
+test('the worst allowed patterns finish on the largest evidence a tool can send', () => {
+  // 200 commands of 2000 characters (labs/shared/hax-lab.js LIMITS). The
+  // ceiling only catches a hang; how the time grows is checked below, since a
+  // fixed number of milliseconds depends on the machine.
+  const commands = evidence(2000)
+  for (const p of WORST) {
     const r = compilePattern(p)
     assert.ok(r.ok, `${p}: ${r.error}`)
     const t0 = performance.now()
     assert.equal(anyCommandMatches(p, commands), false)
     const ms = performance.now() - t0
-    assert.ok(ms < 4000, `${p} took ${Math.round(ms)} ms`)
+    assert.ok(ms < 30000, `${p} took ${Math.round(ms)} ms`)
+  }
+})
+
+test('the worst allowed patterns take time linear in the evidence', () => {
+  // Doubling every command should about double the time. Quadratic would be
+  // 4x; a backtracking engine on these patterns is far worse. 3x leaves room
+  // for timer noise.
+  for (const p of WORST) {
+    const short = fastest(() => anyCommandMatches(p, evidence(1000)))
+    const long = fastest(() => anyCommandMatches(p, evidence(2000)))
+    assert.ok(long < 3 * short + 20, `${p}: ${Math.round(short)} ms, then ${Math.round(long)} ms at twice the length`)
   }
 })
 

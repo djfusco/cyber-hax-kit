@@ -63,7 +63,7 @@ share one link, and your students build their own sites from it.
 ## Run it
 
 ```bash
-nvm use               # Node 24 (.nvmrc)
+nvm use               # Node 26 (.nvmrc)
 npm install
 npm start             # builds dist/ and serves it at http://127.0.0.1:5173/
 npm test              # builds the catalog, then unit tests: no network, no model calls

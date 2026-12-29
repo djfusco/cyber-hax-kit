@@ -9,7 +9,7 @@
 //   carry: http://127.0.0.1:8080/start?lab=<encoded https address of that file>;
 // - the result file cyberAlfred saves, which My progress loads as untrusted
 //   input (readResultFile).
-// Pure: no DOM, no storage. Works in browsers and Node 24.
+// Pure: no DOM, no storage. Works in browsers and Node 26.
 
 import { plainTextProblem } from './catalog-validate.js'
 import { isLocalHost } from '../../vendor/lab-schema/rules.mjs'
