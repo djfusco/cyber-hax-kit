@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Node 26, the current LTS** (PRAW rule 92dfb3b2, updated Dec 29): `.nvmrc`, `engines` (Vercel builds with it) and the docs.
+- **The pattern-speed test checks growth, not milliseconds.** It failed once on a shared CI runner (4.6 s against a 4 s limit) after the move to Node 26. It now checks that doubling the evidence at most triples the time, which a backtracking engine fails by far (RegExp's `a*a*a*b`: 11x). A 30 s ceiling still catches a hang.
 - **Skeleton accessibility (file Kit 26.12.2).** Skills and Missions list
   each lab under an h2 (they skipped from h1 to h3), and every
   `<iframe-loader>` has a `title` (`embed()` now requires `frameTitle`). A
